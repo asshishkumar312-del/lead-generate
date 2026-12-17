@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+from typing import Literal, Optional
+from pydantic import BaseModel, Field, field_validator
+
+
+FreshnessMode = Literal["fast_directory", "balanced_crawl", "deep_crawl"]
+LeadStatus = Literal["new", "qualified", "contacted", "replied", "archived"]
+OutreachChannel = Literal["whatsapp", "email"]
+
+
+class GeocodePreviewRequest(BaseModel):
+    country: str = Field(..., min_length=2, max_length=80)
+    city: str = Field(..., min_length=2, max_length=100)
+    area: Optional[str] = Field(default="", max_length=120)
+
+    @field_validator("country", "city", mode="before")
+    @classmethod
+    def strip_required(cls, v: str) -> str:
+        return (v or "").strip()
+
+    @field_validator("area", mode="before")
+    @classmethod
+    def strip_optional(cls, v: Optional[str]) -> str:
+        return (v or "").strip()
+
+
+class GeocodePreviewResponse(BaseModel):
+    valid: bool
+    display_name: str
+    lat: float
+    lon: float
+    country_code: str
+    dial_code: str
+    bbox: list[float]
+    message: str
+
+
+class CreateRunRequest(BaseModel):
+    category: str = Field(..., min_length=2, max_length=80)
+    custom_keyword: Optional[str] = Field(default="", max_length=80)
+    country: str = Field(..., min_length=2, max_length=80)
+    city: str = Field(..., min_length=2, max_length=100)
+    area: Optional[str] = Field(default="", max_length=120)
+    radius_km: int = Field(default=6, ge=1, le=30)
+    target_count: int = Field(default=25, ge=5, le=80)
+    freshness_mode: FreshnessMode = "balanced_crawl"
+    require_phone_or_email: bool = False
+    only_missing_website: bool = False
+    deduplicate_across_runs: bool = False
+    pitch_goal: str = Field(..., min_length=3, max_length=240)
+    sender_name: str = Field(default="Alex", min_length=1, max_length=80)
+    sender_company: str = Field(default="Studio North", min_length=1, max_length=100)
+
+    @field_validator("category", "country", "city", "pitch_goal", "sender_name", "sender_company", mode="before")
+    @classmethod
+    def clean_str(cls, v: str) -> str:
+        return (v or "").strip()
+
+    @field_validator("custom_keyword", "area", mode="before")
+    @classmethod
+    def clean_opt(cls, v: Optional[str]) -> str:
+        return (v or "").strip()
+
+
+class LeadUpdateRequest(BaseModel):
+    status: Optional[LeadStatus] = None
+    contact_name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    notes: Optional[str] = None
+    personalized_email_subject: Optional[str] = None
+    personalized_email_body: Optional[str] = None
+    personalized_whatsapp: Optional[str] = None
+
+
+class OutreachLogRequest(BaseModel):
+    channel: OutreachChannel
+    recipient: str = Field(..., min_length=1, max_length=200)
+    subject: Optional[str] = None
+    message: str = Field(..., min_length=1, max_length=4000)
+
+
+class BulkStatusRequest(BaseModel):
+    lead_ids: list[str] = Field(..., min_length=1, max_length=200)
+    status: LeadStatus
+
+
+class LeadRecord(BaseModel):
+    id: str
+    run_id: str
+    business_name: str
+    category: str
+    sub_category: str = ""
+    contact_name: str = ""
+    phone: str = ""
+    whatsapp_number: str = ""
+    email: str = ""
+    website: str = ""
+    address: str = ""
+    area: str = ""
+    city: str = ""
+    country: str = ""
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    opening_hours: str = ""
+    instagram: str = ""
+    linkedin: str = ""
+    facebook: str = ""
+    lead_score: int = 50
+    signals: list[str] = Field(default_factory=list)
+    approach_strategy: str = ""
+    recommended_channel: OutreachChannel = "email"
+    personalized_email_subject: str = ""
+    personalized_email_body: str = ""
+    personalized_whatsapp: str = ""
+    status: LeadStatus = "new"
+    notes: str = ""
+    source: str = "OpenStreetMap + Public Web"
+    crawled_at: str = ""
+    last_contacted_at: Optional[str] = None

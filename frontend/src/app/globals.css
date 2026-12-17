@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument), Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --canvas: #FAF9F5;
+  --surface: #FFFFFF;
+  --surface-subtle: #F3F1EA;
+  --border-hairline: #E4E1D8;
+  --ink-primary: #111216;
+  --ink-secondary: #4B4F5C;
+  --ink-muted: #7C8190;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+}
+
+button,
+a,
+select {
+  cursor: pointer;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp light architectural grid */
+.light-grid {
+  background-image:
+    linear-gradient(to right, rgba(17, 18, 22, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 18, 22, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Crisp elevated paper card */
+.paper-card {
+  background: #FFFFFF;
+  border: 1px solid #E4E1D8;
+  box-shadow: 0 1px 2px rgba(17, 18, 22, 0.04), 0 16px 36px -22px rgba(17, 18, 22, 0.11);
+}
+
+/* Infinite marquee track */
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 34s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Clean light scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #FAF9F5;
+}
+::-webkit-scrollbar-thumb {
+  background: #D5D1C5;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B8B3A4;
+}

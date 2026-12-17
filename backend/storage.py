@@ -1,0 +1,472 @@
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+DB_PATH = Path(__file__).resolve().parent / "data" / "leads.db"
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def get_conn() -> sqlite3.Connection:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA foreign_keys=ON;")
+    return conn
+
+
+def init_db() -> None:
+    conn = get_conn()
+    try:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS runs (
+                id TEXT PRIMARY KEY,
+                category TEXT NOT NULL,
+                custom_keyword TEXT DEFAULT '',
+                country TEXT NOT NULL,
+                city TEXT NOT NULL,
+                area TEXT DEFAULT '',
+                radius_km INTEGER DEFAULT 6,
+                target_count INTEGER DEFAULT 25,
+                freshness_mode TEXT DEFAULT 'balanced_crawl',
+                require_phone_or_email INTEGER DEFAULT 0,
+                only_missing_website INTEGER DEFAULT 0,
+                pitch_goal TEXT NOT NULL,
+                sender_name TEXT DEFAULT '',
+                sender_company TEXT DEFAULT '',
+                resolved_location TEXT DEFAULT '',
+                status TEXT DEFAULT 'queued',
+                progress_pct INTEGER DEFAULT 0,
+                current_stage TEXT DEFAULT 'Initializing',
+                logs_json TEXT DEFAULT '[]',
+                error_message TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                completed_at TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS leads (
+                id TEXT PRIMARY KEY,
+                run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+                business_name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                sub_category TEXT DEFAULT '',
+                contact_name TEXT DEFAULT '',
+                phone TEXT DEFAULT '',
+                whatsapp_number TEXT DEFAULT '',
+                email TEXT DEFAULT '',
+                website TEXT DEFAULT '',
+                address TEXT DEFAULT '',
+                area TEXT DEFAULT '',
+                city TEXT DEFAULT '',
+                country TEXT DEFAULT '',
+                lat REAL,
+                lon REAL,
+                opening_hours TEXT DEFAULT '',
+                instagram TEXT DEFAULT '',
+                linkedin TEXT DEFAULT '',
+                facebook TEXT DEFAULT '',
+                lead_score INTEGER DEFAULT 50,
+                signals_json TEXT DEFAULT '[]',
+                approach_strategy TEXT DEFAULT '',
+                recommended_channel TEXT DEFAULT 'email',
+                personalized_email_subject TEXT DEFAULT '',
+                personalized_email_body TEXT DEFAULT '',
+                personalized_whatsapp TEXT DEFAULT '',
+                status TEXT DEFAULT 'new',
+                notes TEXT DEFAULT '',
+                source TEXT DEFAULT 'OpenStreetMap + Public Web',
+                crawled_at TEXT NOT NULL,
+                last_contacted_at TEXT
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_leads_run_id ON leads(run_id);
+            CREATE INDEX IF NOT EXISTS idx_leads_score ON leads(lead_score DESC);
+
+            CREATE TABLE IF NOT EXISTS outreach_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+                channel TEXT NOT NULL,
+                recipient TEXT NOT NULL,
+                subject TEXT DEFAULT '',
+                message TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def create_run(run_data: dict[str, Any]) -> None:
+    conn = get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO runs (
+                id, category, custom_keyword, country, city, area, radius_km,
+                target_count, freshness_mode, require_phone_or_email, only_missing_website,
+                pitch_goal, sender_name, sender_company, resolved_location,
+                status, progress_pct, current_stage, logs_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_data["id"],
+                run_data["category"],
+                run_data.get("custom_keyword", ""),
+                run_data["country"],
+                run_data["city"],
+                run_data.get("area", ""),
+                run_data.get("radius_km", 6),
+                run_data.get("target_count", 25),
+                run_data.get("freshness_mode", "balanced_crawl"),
+                1 if run_data.get("require_phone_or_email") else 0,
+                1 if run_data.get("only_missing_website") else 0,
+                run_data["pitch_goal"],
+                run_data.get("sender_name", ""),
+                run_data.get("sender_company", ""),
+                run_data.get("resolved_location", ""),
+                run_data.get("status", "queued"),
+                run_data.get("progress_pct", 0),
+                run_data.get("current_stage", "Queued"),
+                json.dumps(run_data.get("logs", [])),
+                run_data["created_at"],
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def update_run_progress(
+    run_id: str,
+    *,
+    status: Optional[str] = None,
+    progress_pct: Optional[int] = None,
+    current_stage: Optional[str] = None,
+    log_line: Optional[str] = None,
+    resolved_location: Optional[str] = None,
+    error_message: Optional[str] = None,
+    completed_at: Optional[str] = None,
+) -> None:
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT logs_json FROM runs WHERE id = ?", (run_id,)).fetchone()
+        if not row:
+            return
+        logs = json.loads(row["logs_json"] or "[]")
+        if log_line:
+            logs.append({"ts": utc_now(), "message": log_line})
+            logs = logs[-80:]
+
+        fields: list[str] = ["logs_json = ?"]
+        params: list[Any] = [json.dumps(logs)]
+
+        if status is not None:
+            fields.append("status = ?")
+            params.append(status)
+        if progress_pct is not None:
+            fields.append("progress_pct = ?")
+            params.append(progress_pct)
+        if current_stage is not None:
+            fields.append("current_stage = ?")
+            params.append(current_stage)
+        if resolved_location is not None:
+            fields.append("resolved_location = ?")
+            params.append(resolved_location)
+        if error_message is not None:
+            fields.append("error_message = ?")
+            params.append(error_message)
+        if completed_at is not None:
+            fields.append("completed_at = ?")
+            params.append(completed_at)
+
+        params.append(run_id)
+        conn.execute(f"UPDATE runs SET {', '.join(fields)} WHERE id = ?", params)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def insert_leads(leads: list[dict[str, Any]]) -> None:
+    if not leads:
+        return
+    conn = get_conn()
+    try:
+        conn.executemany(
+            """
+            INSERT OR REPLACE INTO leads (
+                id, run_id, business_name, category, sub_category, contact_name,
+                phone, whatsapp_number, email, website, address, area, city, country,
+                lat, lon, opening_hours, instagram, linkedin, facebook,
+                lead_score, signals_json, approach_strategy, recommended_channel,
+                personalized_email_subject, personalized_email_body, personalized_whatsapp,
+                status, notes, source, crawled_at, last_contacted_at
+            ) VALUES (
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            )
+            """,
+            [
+                (
+                    item["id"],
+                    item["run_id"],
+                    item["business_name"],
+                    item["category"],
+                    item.get("sub_category", ""),
+                    item.get("contact_name", ""),
+                    item.get("phone", ""),
+                    item.get("whatsapp_number", ""),
+                    item.get("email", ""),
+                    item.get("website", ""),
+                    item.get("address", ""),
+                    item.get("area", ""),
+                    item.get("city", ""),
+                    item.get("country", ""),
+                    item.get("lat"),
+                    item.get("lon"),
+                    item.get("opening_hours", ""),
+                    item.get("instagram", ""),
+                    item.get("linkedin", ""),
+                    item.get("facebook", ""),
+                    item.get("lead_score", 50),
+                    json.dumps(item.get("signals", [])),
+                    item.get("approach_strategy", ""),
+                    item.get("recommended_channel", "email"),
+                    item.get("personalized_email_subject", ""),
+                    item.get("personalized_email_body", ""),
+                    item.get("personalized_whatsapp", ""),
+                    item.get("status", "new"),
+                    item.get("notes", ""),
+                    item.get("source", "OpenStreetMap + Public Web"),
+                    item["crawled_at"],
+                    item.get("last_contacted_at"),
+                )
+                for item in leads
+            ],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _hydrate_lead(row: sqlite3.Row) -> dict[str, Any]:
+    d = dict(row)
+    d["signals"] = json.loads(d.pop("signals_json", "[]") or "[]")
+    return d
+
+
+def _hydrate_run(row: sqlite3.Row, lead_count: Optional[int] = None) -> dict[str, Any]:
+    d = dict(row)
+    d["logs"] = json.loads(d.pop("logs_json", "[]") or "[]")
+    d["require_phone_or_email"] = bool(d.get("require_phone_or_email"))
+    d["only_missing_website"] = bool(d.get("only_missing_website"))
+    if lead_count is not None:
+        d["lead_count"] = lead_count
+    return d
+
+
+def get_run(run_id: str) -> Optional[dict[str, Any]]:
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+        if not row:
+            return None
+        leads_rows = conn.execute(
+            "SELECT * FROM leads WHERE run_id = ? ORDER BY lead_score DESC, business_name ASC",
+            (run_id,),
+        ).fetchall()
+        run_dict = _hydrate_run(row, lead_count=len(leads_rows))
+        run_dict["leads"] = [_hydrate_lead(r) for r in leads_rows]
+        return run_dict
+    finally:
+        conn.close()
+
+
+def list_runs(limit: int = 20) -> list[dict[str, Any]]:
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            """
+            SELECT r.*, COUNT(l.id) AS lead_count
+            FROM runs r
+            LEFT JOIN leads l ON l.run_id = r.id
+            GROUP BY r.id
+            ORDER BY r.created_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        return [_hydrate_run(r, lead_count=r["lead_count"]) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_lead(lead_id: str) -> Optional[dict[str, Any]]:
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
+        if not row:
+            return None
+        lead = _hydrate_lead(row)
+        events = conn.execute(
+            "SELECT * FROM outreach_events WHERE lead_id = ? ORDER BY created_at DESC",
+            (lead_id,),
+        ).fetchall()
+        lead["outreach_events"] = [dict(e) for e in events]
+        run_row = conn.execute(
+            "SELECT id, category, city, country, pitch_goal, sender_name, sender_company FROM runs WHERE id = ?",
+            (lead["run_id"],),
+        ).fetchone()
+        if run_row:
+            lead["run_context"] = dict(run_row)
+        return lead
+    finally:
+        conn.close()
+
+
+def update_lead(lead_id: str, updates: dict[str, Any]) -> Optional[dict[str, Any]]:
+    allowed = {
+        "status",
+        "contact_name",
+        "email",
+        "phone",
+        "notes",
+        "personalized_email_subject",
+        "personalized_email_body",
+        "personalized_whatsapp",
+    }
+    clean = {k: v for k, v in updates.items() if k in allowed and v is not None}
+    if not clean:
+        return get_lead(lead_id)
+
+    conn = get_conn()
+    try:
+        fields = [f"{k} = ?" for k in clean]
+        params = list(clean.values()) + [lead_id]
+        conn.execute(f"UPDATE leads SET {', '.join(fields)} WHERE id = ?", params)
+        conn.commit()
+    finally:
+        conn.close()
+    return get_lead(lead_id)
+
+
+def get_existing_business_names() -> set[str]:
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT DISTINCT LOWER(business_name) AS bn FROM leads").fetchall()
+        return {r["bn"] for r in rows if r["bn"]}
+    finally:
+        conn.close()
+
+
+def bulk_update_lead_status(lead_ids: list[str], status: str) -> int:
+    if not lead_ids:
+        return 0
+    conn = get_conn()
+    try:
+        placeholders = ",".join("?" for _ in lead_ids)
+        cur = conn.execute(
+            f"UPDATE leads SET status = ? WHERE id IN ({placeholders})",
+            [status, *lead_ids],
+        )
+        conn.commit()
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def get_usage_stats() -> dict[str, int]:
+    conn = get_conn()
+    try:
+        total_leads = conn.execute("SELECT COUNT(*) AS c FROM leads").fetchone()["c"]
+        total_runs = conn.execute("SELECT COUNT(*) AS c FROM runs WHERE status = 'completed'").fetchone()["c"]
+        total_outreach = conn.execute("SELECT COUNT(*) AS c FROM outreach_events").fetchone()["c"]
+        return {
+            "total_leads": int(total_leads),
+            "total_runs": int(total_runs),
+            "total_outreach": int(total_outreach),
+        }
+    finally:
+        conn.close()
+
+
+def log_outreach(
+    lead_id: str,
+    *,
+    channel: str,
+    recipient: str,
+    subject: str,
+    message: str,
+) -> Optional[dict[str, Any]]:
+    now = utc_now()
+    conn = get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO outreach_events (lead_id, channel, recipient, subject, message, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (lead_id, channel, recipient, subject, message, now),
+        )
+        conn.execute(
+            """
+            UPDATE leads
+            SET status = CASE WHEN status = 'replied' THEN 'replied' ELSE 'contacted' END,
+                last_contacted_at = ?
+            WHERE id = ?
+            """,
+            (now, lead_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return get_lead(lead_id)
+
+
+def get_existing_business_names() -> set[str]:
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT DISTINCT LOWER(business_name) AS bn FROM leads").fetchall()
+        return {r["bn"] for r in rows if r["bn"]}
+    finally:
+        conn.close()
+
+
+def bulk_update_lead_status(lead_ids: list[str], status: str) -> int:
+    if not lead_ids:
+        return 0
+    conn = get_conn()
+    try:
+        placeholders = ",".join("?" for _ in lead_ids)
+        cur = conn.execute(
+            f"UPDATE leads SET status = ? WHERE id IN ({placeholders})",
+            [status, *lead_ids],
+        )
+        conn.commit()
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def get_usage_stats() -> dict[str, int]:
+    conn = get_conn()
+    try:
+        total_leads = conn.execute("SELECT COUNT(*) AS c FROM leads").fetchone()["c"]
+        total_runs = conn.execute("SELECT COUNT(*) AS c FROM runs WHERE status = 'completed'").fetchone()["c"]
+        total_outreach = conn.execute("SELECT COUNT(*) AS c FROM outreach_events").fetchone()["c"]
+        return {
+            "total_leads": int(total_leads),
+            "total_runs": int(total_runs),
+            "total_outreach": int(total_outreach),
+        }
+    finally:
+        conn.close()

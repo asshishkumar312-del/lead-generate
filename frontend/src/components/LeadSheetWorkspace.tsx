@@ -1,0 +1,585 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpDown,
+  Download,
+  FileSpreadsheet,
+  Globe,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Search,
+  Sparkles,
+  Table2,
+  X,
+} from "lucide-react";
+import { bulkUpdateLeadStatus, getExportUrl, patchLead } from "@/lib/api";
+import type { CrawlRunDetail, LeadRecord, LeadStatus } from "@/lib/types";
+import { LeadMapCanvas } from "./LeadMapCanvas";
+import { OutreachStudio } from "./OutreachStudio";
+
+interface LeadSheetWorkspaceProps {
+  initialRun: CrawlRunDetail;
+}
+
+type FilterMode = "all" | "has_email" | "whatsapp" | "no_website" | "contacted";
+type SortField = "score" | "name";
+type ViewMode = "table" | "map";
+
+const STATUS_STYLE: Record<LeadStatus, string> = {
+  new: "bg-[#F3F1EA] text-[#111216] border border-[#E4E1D8]",
+  qualified: "bg-blue-50 text-blue-800 border border-blue-200",
+  contacted: "bg-amber-50 text-amber-800 border border-amber-200",
+  replied: "bg-emerald-100 text-emerald-800 border border-emerald-200",
+  archived: "bg-gray-100 text-gray-500 border border-gray-200",
+};
+
+export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
+  const [run, setRun] = useState<CrawlRunDetail>(initialRun);
+  const [search, setSearch] = useState("");
+  const [filterMode, setFilterMode] = useState<FilterMode>("all");
+  const [sortBy, setSortBy] = useState<SortField>("score");
+  const [viewMode, setViewMode] = useState<ViewMode>("table");
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  const selectedLead = useMemo(
+    () => run.leads.find((l) => l.id === selectedLeadId) || null,
+    [run.leads, selectedLeadId]
+  );
+
+  const metrics = useMemo(() => {
+    const total = run.leads.length;
+    const withEmail = run.leads.filter((l) => Boolean(l.email)).length;
+    const withPhone = run.leads.filter((l) => Boolean(l.phone)).length;
+    const withWa = run.leads.filter((l) => Boolean(l.whatsapp_number)).length;
+    const contacted = run.leads.filter(
+      (l) => l.status === "contacted" || l.status === "replied"
+    ).length;
+    const avgScore =
+      total > 0
+        ? Math.round(run.leads.reduce((acc, l) => acc + l.lead_score, 0) / total)
+        : 0;
+    return { total, withEmail, withPhone, withWa, contacted, avgScore };
+  }, [run.leads]);
+
+  const filteredLeads = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = run.leads.filter((lead) => {
+      if (filterMode === "has_email" && !lead.email) return false;
+      if (filterMode === "whatsapp" && !lead.whatsapp_number) return false;
+      if (filterMode === "no_website" && lead.website) return false;
+      if (
+        filterMode === "contacted" &&
+        lead.status !== "contacted" &&
+        lead.status !== "replied"
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        lead.business_name.toLowerCase().includes(q) ||
+        lead.email.toLowerCase().includes(q) ||
+        lead.phone.toLowerCase().includes(q) ||
+        lead.address.toLowerCase().includes(q) ||
+        lead.contact_name.toLowerCase().includes(q)
+      );
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "name") {
+        return a.business_name.localeCompare(b.business_name);
+      }
+      return b.lead_score - a.lead_score;
+    });
+  }, [run.leads, search, filterMode, sortBy]);
+
+  function handleLeadUpdated(updated: LeadRecord) {
+    setRun((prev) => ({
+      ...prev,
+      leads: prev.leads.map((l) => (l.id === updated.id ? updated : l)),
+    }));
+  }
+
+  async function handleQuickStatus(leadId: string, nextStatus: LeadStatus) {
+    const updated = await patchLead(leadId, { status: nextStatus });
+    handleLeadUpdated(updated);
+  }
+
+  function toggleRowCheck(leadId: string) {
+    setCheckedIds((prev) =>
+      prev.includes(leadId) ? prev.filter((id) => id !== leadId) : [...prev, leadId]
+    );
+  }
+
+  function toggleSelectAll() {
+    const filteredIds = filteredLeads.map((l) => l.id);
+    const allSelected =
+      filteredIds.length > 0 && filteredIds.every((id) => checkedIds.includes(id));
+    if (allSelected) {
+      setCheckedIds((prev) => prev.filter((id) => !filteredIds.includes(id)));
+    } else {
+      setCheckedIds(Array.from(new Set([...checkedIds, ...filteredIds])));
+    }
+  }
+
+  async function handleBulkStatus(status: LeadStatus) {
+    if (checkedIds.length === 0) return;
+    setBulkBusy(true);
+    try {
+      await bulkUpdateLeadStatus(checkedIds, status);
+      const idSet = new Set(checkedIds);
+      setRun((prev) => ({
+        ...prev,
+        leads: prev.leads.map((l) => (idSet.has(l.id) ? { ...l, status } : l)),
+      }));
+      setCheckedIds([]);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  function handleNextUncontacted() {
+    const next = filteredLeads.find(
+      (l) => l.id !== selectedLeadId && (l.status === "new" || l.status === "qualified")
+    );
+    if (next) {
+      setSelectedLeadId(next.id);
+    }
+  }
+
+  const allFilteredChecked =
+    filteredLeads.length > 0 &&
+    filteredLeads.every((l) => checkedIds.includes(l.id));
+
+  return (
+    <div className="mx-auto max-w-[1400px] px-4 py-7 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E1D8] pb-5">
+        <div>
+          <Link
+            href="/runs"
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#4B4F5C] hover:text-[#111216]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            All Campaigns
+          </Link>
+          <h1 className="mt-1.5 text-[24px] font-extrabold tracking-[-0.02em] text-[#111216] sm:text-[30px]">
+            {run.leads[0]?.category || run.category} · {run.city}, {run.country}
+          </h1>
+          <p className="mt-1 text-[13px] text-[#4B4F5C]">
+            Pitch: <span className="font-semibold text-[#111216]">{run.pitch_goal}</span>
+            {run.resolved_location ? (
+              <span className="ml-2 font-mono text-[11.5px] text-[#7C8190]">
+                · {run.resolved_location}
+              </span>
+            ) : null}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <a
+            href={getExportUrl(run.id, "csv")}
+            download
+            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E1D8] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#111216] transition-colors hover:border-[#111216]"
+          >
+            <Download className="h-4 w-4 text-[#4B4F5C]" />
+            Export CSV
+          </a>
+          <a
+            href={getExportUrl(run.id, "xlsx")}
+            download
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            Export Excel (.xlsx)
+          </a>
+        </div>
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {[
+          { label: "Total Leads", val: metrics.total, accent: "text-[#111216]" },
+          { label: "Verified Emails", val: metrics.withEmail, accent: "text-blue-700" },
+          { label: "Direct Phones", val: metrics.withPhone, accent: "text-[#111216]" },
+          { label: "WhatsApp Ready", val: metrics.withWa, accent: "text-emerald-700" },
+          { label: "Avg Score / Sent", val: `${metrics.avgScore} · ${metrics.contacted}`, accent: "text-amber-700" },
+        ].map((kpi) => (
+          <div key={kpi.label} className="paper-card rounded-xl px-4 py-3.5">
+            <span className="block font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#7C8190]">
+              {kpi.label}
+            </span>
+            <span className={`mt-1 block font-mono text-[22px] font-bold tabular-nums ${kpi.accent}`}>
+              {kpi.val}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* Filter, Search, and View Switcher Toolbar */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border border-b-0 border-[#E4E1D8] bg-white px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7C8190]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter business, email, street..."
+              className="w-60 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] py-1.5 pl-8 pr-3 text-[12.5px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                ["all", "All"],
+                ["has_email", "Has Email"],
+                ["whatsapp", "WhatsApp Ready"],
+                ["no_website", "No Website"],
+                ["contacted", "Contacted"],
+              ] as [FilterMode, string][]
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setFilterMode(mode)}
+                className={`rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                  filterMode === mode
+                    ? "bg-[#111216] text-white font-semibold"
+                    : "bg-[#FAF9F5] text-[#4B4F5C] hover:text-[#111216]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-0.5">
+            {(
+              [
+                ["table", "Spreadsheet", Table2],
+                ["map", "Map Pins", MapPin],
+              ] as const
+            ).map(([mode, label, Icon]) => {
+              const active = viewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  className={`relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                    active ? "text-white" : "text-[#4B4F5C] hover:text-[#111216]"
+                  }`}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="sheetViewPill"
+                      className="absolute inset-0 rounded-md bg-emerald-600"
+                      transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                    />
+                  ) : null}
+                  <Icon className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSortBy((prev) => (prev === "score" ? "name" : "score"))}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1 text-[12px] font-medium text-[#111216] hover:border-[#111216]"
+          >
+            <ArrowUpDown className="h-3.5 w-3.5" />
+            {sortBy === "score" ? "Score" : "A–Z"}
+          </button>
+        </div>
+      </div>
+
+      {/* Bulk Action Bar when rows are checked */}
+      {checkedIds.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-b-0 border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[12.5px]">
+          <div className="flex items-center gap-2 font-semibold text-emerald-900">
+            <span>{checkedIds.length} leads selected</span>
+            <button
+              type="button"
+              onClick={() => setCheckedIds([])}
+              className="text-[11.5px] font-medium text-emerald-700 underline"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkStatus("qualified")}
+              className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-semibold text-blue-800 hover:bg-blue-50"
+            >
+              Mark Qualified
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkStatus("contacted")}
+              className="rounded-lg border border-amber-200 bg-white px-2.5 py-1 font-semibold text-amber-800 hover:bg-amber-50"
+            >
+              Mark Contacted
+            </button>
+            <a
+              href={getExportUrl(run.id, "csv", checkedIds)}
+              download
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 font-semibold text-[#111216] hover:border-[#111216]"
+            >
+              <Download className="h-3 w-3" /> Selected CSV
+            </a>
+            <a
+              href={getExportUrl(run.id, "xlsx", checkedIds)}
+              download
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-700"
+            >
+              <FileSpreadsheet className="h-3 w-3" /> Selected .XLSX
+            </a>
+          </div>
+        </div>
+      ) : null}
+
+      {viewMode === "map" ? (
+        <LeadMapCanvas
+          leads={filteredLeads}
+          selectedLeadId={selectedLeadId}
+          onSelectLead={(id) => setSelectedLeadId(id)}
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-b-2xl border border-[#E4E1D8] bg-white shadow-sm">
+          {filteredLeads.length === 0 ? (
+            <div className="px-6 py-14 text-center">
+              <p className="text-[15px] font-semibold text-[#111216]">
+                No leads match your current filter.
+              </p>
+              <p className="mt-1 text-[13px] text-[#4B4F5C]">
+                {run.leads.length === 0
+                  ? "This search returned 0 public businesses in that radius. Try a wider radius."
+                  : "Clear your search or switch filter chips above."}
+              </p>
+            </div>
+          ) : (
+            <table className="w-full min-w-[1080px] border-collapse text-left">
+              <thead className="sticky top-0 z-10 bg-[#FAF9F5]">
+                <tr className="border-b border-[#E4E1D8] font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7C8190]">
+                  <th className="w-10 px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredChecked}
+                      onChange={toggleSelectAll}
+                      aria-label="Select all visible leads"
+                      className="h-4 w-4 rounded accent-emerald-600"
+                    />
+                  </th>
+                  <th className="px-3 py-3 font-semibold">Business &amp; Area</th>
+                  <th className="px-4 py-3 font-semibold">Contact / Owner</th>
+                  <th className="px-4 py-3 font-semibold">Phone / WhatsApp</th>
+                  <th className="px-4 py-3 font-semibold">Email &amp; Web</th>
+                  <th className="px-4 py-3 font-semibold">How to Approach</th>
+                  <th className="px-4 py-3 font-semibold text-center">Score</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold text-right">Outreach</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#ECE9E0] text-[13px]">
+                {filteredLeads.map((lead) => (
+                  <tr
+                    key={lead.id}
+                    onClick={() => setSelectedLeadId(lead.id)}
+                    className={`cursor-pointer transition-colors hover:bg-[#FAF9F5] ${
+                      selectedLeadId === lead.id ? "bg-emerald-50/70" : ""
+                    }`}
+                  >
+                    <td
+                      className="px-4 py-3.5 align-top"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checkedIds.includes(lead.id)}
+                        onChange={() => toggleRowCheck(lead.id)}
+                        aria-label={`Select ${lead.business_name}`}
+                        className="mt-0.5 h-4 w-4 rounded accent-emerald-600"
+                      />
+                    </td>
+
+                    <td className="px-3 py-3.5 align-top">
+                      <div className="font-semibold text-[#111216]">
+                        {lead.business_name}
+                      </div>
+                      <div className="mt-0.5 text-[11.5px] text-[#4B4F5C]">
+                        {lead.sub_category ? `${lead.sub_category} · ` : ""}
+                        {lead.area || lead.city}
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top">
+                      {lead.contact_name ? (
+                        <span className="font-medium text-[#111216]">{lead.contact_name}</span>
+                      ) : (
+                        <span className="text-[12px] text-[#7C8190]">Owner / GM</span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top font-mono text-[12px]">
+                      {lead.phone ? (
+                        <div className="flex flex-col gap-1">
+                          <span className="inline-flex items-center gap-1 text-[#111216]">
+                            <Phone className="h-3 w-3 text-[#7C8190]" />
+                            {lead.phone}
+                          </span>
+                          {lead.whatsapp_number ? (
+                            <span className="inline-flex w-fit items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                              <MessageCircle className="h-2.5 w-2.5" />
+                              WA Ready
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span className="text-[#7C8190]">—</span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="flex flex-col gap-1">
+                        {lead.email ? (
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[12px] text-blue-700">
+                            <Mail className="h-3 w-3 shrink-0" />
+                            {lead.email}
+                          </span>
+                        ) : (
+                          <span className="text-[12px] text-[#7C8190]">No email found</span>
+                        )}
+                        {lead.website ? (
+                          <span className="inline-flex items-center gap-1 text-[11.5px] text-[#4B4F5C]">
+                            <Globe className="h-3 w-3 shrink-0" />
+                            {lead.website.replace(/^https?:\/\/(www\.)?/, "").slice(0, 26)}
+                          </span>
+                        ) : (
+                          <span className="inline-flex w-fit items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-800">
+                            No website
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="max-w-[260px] px-4 py-3.5 align-top">
+                      <p className="line-clamp-2 text-[12px] leading-snug text-[#4B4F5C]">
+                        {lead.approach_strategy}
+                      </p>
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top text-center">
+                      <span
+                        className={`inline-flex items-center justify-center rounded px-2 py-0.5 font-mono text-[11.5px] font-semibold ${
+                          lead.lead_score >= 75
+                            ? "bg-emerald-100 text-emerald-800"
+                            : lead.lead_score >= 55
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-[#F3F1EA] text-[#4B4F5C]"
+                        }`}
+                      >
+                        {lead.lead_score}
+                      </span>
+                    </td>
+
+                    <td
+                      className="px-4 py-3.5 align-top"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <select
+                        value={lead.status}
+                        onChange={(e) =>
+                          handleQuickStatus(lead.id, e.target.value as LeadStatus)
+                        }
+                        aria-label={`Status for ${lead.business_name}`}
+                        className={`rounded-md px-2 py-1 text-[11.5px] font-semibold outline-none ${
+                          STATUS_STYLE[lead.status]
+                        }`}
+                      >
+                        <option value="new">New</option>
+                        <option value="qualified">Qualified</option>
+                        <option value="contacted">Contacted</option>
+                        <option value="replied">Replied</option>
+                        <option value="archived">Archived</option>
+                      </select>
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedLeadId(lead.id);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[12px] font-semibold text-[#111216] hover:border-emerald-600 hover:text-emerald-700"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        Reach Out
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {selectedLead ? (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-[#111216]/35 backdrop-blur-[2px]"
+          onClick={() => setSelectedLeadId(null)}
+        >
+          <div
+            className="h-full w-full max-w-[700px] overflow-y-auto border-l border-[#E4E1D8] bg-[#FAF9F5] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-700">
+                Lead Outreach Studio
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleNextUncontacted}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  Next Uncontacted
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedLeadId(null)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 text-[12px] font-medium text-[#111216] hover:border-[#111216]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Close
+                </button>
+              </div>
+            </div>
+            <OutreachStudio
+              lead={selectedLead}
+              onLeadUpdated={handleLeadUpdated}
+              showFullPageLink
+            />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
