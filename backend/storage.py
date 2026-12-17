@@ -1,16 +1,55 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-DB_PATH = Path(__file__).resolve().parent / "data" / "leads.db"
+DB_PATH = (
+    Path("/tmp/vantage_leads.db")
+    if os.getenv("VERCEL")
+    else Path(__file__).resolve().parent / "data" / "leads.db"
+)
+
+USE_BLOB = bool(os.getenv("BLOB_READ_WRITE_TOKEN") or os.getenv("BLOB_STORE_ID"))
+
+_MEM_RUNS: dict[str, dict[str, Any]] = {}
+_MEM_LEAD_TO_RUN: dict[str, str] = {}
+_STARTED_RUNS: set[str] = set()
 
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _blob_sync():
+    from vercel.blob import sync as blob_sync
+    return blob_sync
+
+
+def _blob_put_json(pathname: str, payload: Any) -> None:
+    b = _blob_sync()
+    raw = json.dumps(payload).encode("utf-8")
+    b.put_blob(
+        pathname,
+        raw,
+        access="public",
+        content_type="application/json",
+        add_random_suffix=False,
+        allow_overwrite=True,
+        cache_control_max_age=0,
+    )
+
+
+def _blob_get_json(pathname: str) -> Optional[Any]:
+    b = _blob_sync()
+    try:
+        res = b.get_blob(pathname, access="public")
+        return json.loads(res.body.decode("utf-8"))
+    except Exception:
+        return None
 
 
 def get_conn() -> sqlite3.Connection:
@@ -23,6 +62,8 @@ def get_conn() -> sqlite3.Connection:
 
 
 def init_db() -> None:
+    if USE_BLOB:
+        return
     conn = get_conn()
     try:
         conn.executescript(
@@ -82,7 +123,7 @@ def init_db() -> None:
                 personalized_whatsapp TEXT DEFAULT '',
                 status TEXT DEFAULT 'new',
                 notes TEXT DEFAULT '',
-                source TEXT DEFAULT 'OpenStreetMap + Public Web',
+                source TEXT DEFAULT 'Public Business Directory',
                 crawled_at TEXT NOT NULL,
                 last_contacted_at TEXT
             );
@@ -106,7 +147,46 @@ def init_db() -> None:
         conn.close()
 
 
+def mark_run_started(run_id: str) -> bool:
+    """Returns True if this process hasn't started the crawl yet."""
+    if run_id in _STARTED_RUNS:
+        return False
+    _STARTED_RUNS.add(run_id)
+    return True
+
+
 def create_run(run_data: dict[str, Any]) -> None:
+    if USE_BLOB:
+        record = {
+            "id": run_data["id"],
+            "category": run_data["category"],
+            "custom_keyword": run_data.get("custom_keyword", ""),
+            "country": run_data["country"],
+            "city": run_data["city"],
+            "area": run_data.get("area", ""),
+            "radius_km": run_data.get("radius_km", 6),
+            "target_count": run_data.get("target_count", 25),
+            "freshness_mode": run_data.get("freshness_mode", "balanced_crawl"),
+            "require_phone_or_email": bool(run_data.get("require_phone_or_email")),
+            "only_missing_website": bool(run_data.get("only_missing_website")),
+            "pitch_goal": run_data["pitch_goal"],
+            "sender_name": run_data.get("sender_name", ""),
+            "sender_company": run_data.get("sender_company", ""),
+            "resolved_location": run_data.get("resolved_location", ""),
+            "status": run_data.get("status", "queued"),
+            "progress_pct": run_data.get("progress_pct", 0),
+            "current_stage": run_data.get("current_stage", "Queued"),
+            "logs": list(run_data.get("logs", [])),
+            "error_message": "",
+            "created_at": run_data["created_at"],
+            "completed_at": None,
+            "leads": [],
+            "request_payload": run_data.get("request_payload"),
+        }
+        _MEM_RUNS[record["id"]] = record
+        _blob_put_json(f"vantage/runs/{record['id']}.json", record)
+        return
+
     conn = get_conn()
     try:
         conn.execute(
@@ -157,6 +237,32 @@ def update_run_progress(
     error_message: Optional[str] = None,
     completed_at: Optional[str] = None,
 ) -> None:
+    if USE_BLOB:
+        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
+        if not run:
+            return
+        _MEM_RUNS[run_id] = run
+        logs = run.get("logs") or []
+        if log_line:
+            logs.append({"ts": utc_now(), "message": log_line})
+            run["logs"] = logs[-80:]
+        if status is not None:
+            run["status"] = status
+        if progress_pct is not None:
+            run["progress_pct"] = progress_pct
+        if current_stage is not None:
+            run["current_stage"] = current_stage
+        if resolved_location is not None:
+            run["resolved_location"] = resolved_location
+        if error_message is not None:
+            run["error_message"] = error_message
+        if completed_at is not None:
+            run["completed_at"] = completed_at
+
+        if status in ("completed", "failed"):
+            _blob_put_json(f"vantage/runs/{run_id}.json", run)
+        return
+
     conn = get_conn()
     try:
         row = conn.execute("SELECT logs_json FROM runs WHERE id = ?", (run_id,)).fetchone()
@@ -199,6 +305,26 @@ def update_run_progress(
 def insert_leads(leads: list[dict[str, Any]]) -> None:
     if not leads:
         return
+    if USE_BLOB:
+        run_id = leads[0]["run_id"]
+        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
+        if not run:
+            return
+        hydrated = []
+        for item in leads:
+            lead_copy = {**item}
+            lead_copy.setdefault("status", "new")
+            lead_copy.setdefault("notes", "")
+            lead_copy.setdefault("last_contacted_at", None)
+            lead_copy.setdefault("outreach_events", [])
+            hydrated.append(lead_copy)
+            _MEM_LEAD_TO_RUN[item["id"]] = run_id
+            _blob_put_json(f"vantage/leads/{item['id']}.json", {"run_id": run_id})
+        run["leads"] = hydrated
+        _MEM_RUNS[run_id] = run
+        _blob_put_json(f"vantage/runs/{run_id}.json", run)
+        return
+
     conn = get_conn()
     try:
         conn.executemany(
@@ -246,7 +372,7 @@ def insert_leads(leads: list[dict[str, Any]]) -> None:
                     item.get("personalized_whatsapp", ""),
                     item.get("status", "new"),
                     item.get("notes", ""),
-                    item.get("source", "OpenStreetMap + Public Web"),
+                    item.get("source", "Public Business Directory"),
                     item["crawled_at"],
                     item.get("last_contacted_at"),
                 )
@@ -275,6 +401,18 @@ def _hydrate_run(row: sqlite3.Row, lead_count: Optional[int] = None) -> dict[str
 
 
 def get_run(run_id: str) -> Optional[dict[str, Any]]:
+    if USE_BLOB:
+        run = _MEM_RUNS.get(run_id)
+        if not run:
+            run = _blob_get_json(f"vantage/runs/{run_id}.json")
+            if run:
+                _MEM_RUNS[run_id] = run
+        if not run:
+            return None
+        out = {k: v for k, v in run.items() if k != "request_payload"}
+        out["lead_count"] = len(out.get("leads", []))
+        return out
+
     conn = get_conn()
     try:
         row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
@@ -291,7 +429,37 @@ def get_run(run_id: str) -> Optional[dict[str, Any]]:
         conn.close()
 
 
+def get_run_request_payload(run_id: str) -> Optional[dict[str, Any]]:
+    if USE_BLOB:
+        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
+        return (run or {}).get("request_payload")
+    return None
+
+
 def list_runs(limit: int = 20) -> list[dict[str, Any]]:
+    if USE_BLOB:
+        runs_map: dict[str, dict[str, Any]] = {}
+        for rid, r in _MEM_RUNS.items():
+            runs_map[rid] = r
+        try:
+            b = _blob_sync()
+            for item in b.query_blobs(prefix="vantage/runs/", page_size=50):
+                rid = item.pathname.split("/")[-1].replace(".json", "")
+                if rid not in runs_map:
+                    data = _blob_get_json(item.pathname)
+                    if data:
+                        runs_map[rid] = data
+                        _MEM_RUNS[rid] = data
+        except Exception:
+            pass
+        summaries = []
+        for r in runs_map.values():
+            s = {k: v for k, v in r.items() if k not in ("leads", "request_payload")}
+            s["lead_count"] = len(r.get("leads", []))
+            summaries.append(s)
+        summaries.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+        return summaries[:limit]
+
     conn = get_conn()
     try:
         rows = conn.execute(
@@ -311,6 +479,36 @@ def list_runs(limit: int = 20) -> list[dict[str, Any]]:
 
 
 def get_lead(lead_id: str) -> Optional[dict[str, Any]]:
+    if USE_BLOB:
+        run_id = _MEM_LEAD_TO_RUN.get(lead_id)
+        if not run_id:
+            meta = _blob_get_json(f"vantage/leads/{lead_id}.json")
+            if meta:
+                run_id = meta.get("run_id")
+        run = (_MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")) if run_id else None
+        if not run:
+            for r in list_runs(limit=25):
+                full = get_run(r["id"])
+                if full and any(l["id"] == lead_id for l in full.get("leads", [])):
+                    run = full
+                    break
+        if not run:
+            return None
+        for l in run.get("leads", []):
+            if l["id"] == lead_id:
+                lead = {**l}
+                lead["run_context"] = {
+                    "id": run["id"],
+                    "category": run["category"],
+                    "city": run["city"],
+                    "country": run["country"],
+                    "pitch_goal": run["pitch_goal"],
+                    "sender_name": run.get("sender_name", ""),
+                    "sender_company": run.get("sender_company", ""),
+                }
+                return lead
+        return None
+
     conn = get_conn()
     try:
         row = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
@@ -348,6 +546,21 @@ def update_lead(lead_id: str, updates: dict[str, Any]) -> Optional[dict[str, Any
     if not clean:
         return get_lead(lead_id)
 
+    if USE_BLOB:
+        lead = get_lead(lead_id)
+        if not lead:
+            return None
+        run_id = lead["run_id"]
+        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
+        if run:
+            for item in run.get("leads", []):
+                if item["id"] == lead_id:
+                    item.update(clean)
+                    break
+            _MEM_RUNS[run_id] = run
+            _blob_put_json(f"vantage/runs/{run_id}.json", run)
+        return get_lead(lead_id)
+
     conn = get_conn()
     try:
         fields = [f"{k} = ?" for k in clean]
@@ -359,46 +572,6 @@ def update_lead(lead_id: str, updates: dict[str, Any]) -> Optional[dict[str, Any
     return get_lead(lead_id)
 
 
-def get_existing_business_names() -> set[str]:
-    conn = get_conn()
-    try:
-        rows = conn.execute("SELECT DISTINCT LOWER(business_name) AS bn FROM leads").fetchall()
-        return {r["bn"] for r in rows if r["bn"]}
-    finally:
-        conn.close()
-
-
-def bulk_update_lead_status(lead_ids: list[str], status: str) -> int:
-    if not lead_ids:
-        return 0
-    conn = get_conn()
-    try:
-        placeholders = ",".join("?" for _ in lead_ids)
-        cur = conn.execute(
-            f"UPDATE leads SET status = ? WHERE id IN ({placeholders})",
-            [status, *lead_ids],
-        )
-        conn.commit()
-        return cur.rowcount
-    finally:
-        conn.close()
-
-
-def get_usage_stats() -> dict[str, int]:
-    conn = get_conn()
-    try:
-        total_leads = conn.execute("SELECT COUNT(*) AS c FROM leads").fetchone()["c"]
-        total_runs = conn.execute("SELECT COUNT(*) AS c FROM runs WHERE status = 'completed'").fetchone()["c"]
-        total_outreach = conn.execute("SELECT COUNT(*) AS c FROM outreach_events").fetchone()["c"]
-        return {
-            "total_leads": int(total_leads),
-            "total_runs": int(total_runs),
-            "total_outreach": int(total_outreach),
-        }
-    finally:
-        conn.close()
-
-
 def log_outreach(
     lead_id: str,
     *,
@@ -408,6 +581,36 @@ def log_outreach(
     message: str,
 ) -> Optional[dict[str, Any]]:
     now = utc_now()
+    if USE_BLOB:
+        lead = get_lead(lead_id)
+        if not lead:
+            return None
+        run_id = lead["run_id"]
+        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
+        if run:
+            for item in run.get("leads", []):
+                if item["id"] == lead_id:
+                    events = item.setdefault("outreach_events", [])
+                    events.insert(
+                        0,
+                        {
+                            "id": len(events) + 1,
+                            "lead_id": lead_id,
+                            "channel": channel,
+                            "recipient": recipient,
+                            "subject": subject,
+                            "message": message,
+                            "created_at": now,
+                        },
+                    )
+                    if item.get("status") != "replied":
+                        item["status"] = "contacted"
+                    item["last_contacted_at"] = now
+                    break
+            _MEM_RUNS[run_id] = run
+            _blob_put_json(f"vantage/runs/{run_id}.json", run)
+        return get_lead(lead_id)
+
     conn = get_conn()
     try:
         conn.execute(
@@ -433,6 +636,15 @@ def log_outreach(
 
 
 def get_existing_business_names() -> set[str]:
+    if USE_BLOB:
+        names: set[str] = set()
+        for r in list_runs(limit=25):
+            full = get_run(r["id"])
+            for l in (full or {}).get("leads", []):
+                if l.get("business_name"):
+                    names.add(l["business_name"].lower())
+        return names
+
     conn = get_conn()
     try:
         rows = conn.execute("SELECT DISTINCT LOWER(business_name) AS bn FROM leads").fetchall()
@@ -444,6 +656,28 @@ def get_existing_business_names() -> set[str]:
 def bulk_update_lead_status(lead_ids: list[str], status: str) -> int:
     if not lead_ids:
         return 0
+    if USE_BLOB:
+        id_set = set(lead_ids)
+        touched_runs: dict[str, dict[str, Any]] = {}
+        count = 0
+        for lid in lead_ids:
+            lead = get_lead(lid)
+            if not lead:
+                continue
+            rid = lead["run_id"]
+            if rid not in touched_runs:
+                run = _MEM_RUNS.get(rid) or _blob_get_json(f"vantage/runs/{rid}.json")
+                if run:
+                    touched_runs[rid] = run
+        for rid, run in touched_runs.items():
+            for item in run.get("leads", []):
+                if item["id"] in id_set:
+                    item["status"] = status
+                    count += 1
+            _MEM_RUNS[rid] = run
+            _blob_put_json(f"vantage/runs/{rid}.json", run)
+        return count
+
     conn = get_conn()
     try:
         placeholders = ",".join("?" for _ in lead_ids)
@@ -458,6 +692,16 @@ def bulk_update_lead_status(lead_ids: list[str], status: str) -> int:
 
 
 def get_usage_stats() -> dict[str, int]:
+    if USE_BLOB:
+        runs = list_runs(limit=50)
+        total_leads = sum(r.get("lead_count", 0) for r in runs)
+        total_runs = sum(1 for r in runs if r.get("status") == "completed")
+        return {
+            "total_leads": int(total_leads),
+            "total_runs": int(total_runs),
+            "total_outreach": 0,
+        }
+
     conn = get_conn()
     try:
         total_leads = conn.execute("SELECT COUNT(*) AS c FROM leads").fetchone()["c"]

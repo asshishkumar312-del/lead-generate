@@ -18,9 +18,9 @@ import {
   Zap,
 } from "lucide-react";
 import {
-  API_BASE,
   createCrawlRun,
   fetchCategories,
+  getApiBase,
   previewGeocode,
 } from "@/lib/api";
 import type {
@@ -312,7 +312,7 @@ export function IntakeWorkbench() {
         logs: [{ ts: new Date().toISOString(), message: "Brief accepted. Starting pipeline..." }],
       });
 
-      const es = new EventSource(`${API_BASE}/api/runs/${encodeURIComponent(run_id)}/stream`);
+      const es = new EventSource(`${getApiBase()}/api/runs/${encodeURIComponent(run_id)}/stream`);
       es.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data) as Partial<CrawlRunSummary>;

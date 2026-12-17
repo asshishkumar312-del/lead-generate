@@ -27,10 +27,12 @@ from storage import (
     create_run,
     get_lead,
     get_run,
+    get_run_request_payload,
     get_usage_stats,
     init_db,
     list_runs,
     log_outreach,
+    mark_run_started,
     update_lead,
     utc_now,
 )
@@ -175,9 +177,12 @@ async def start_run(payload: CreateRunRequest, background_tasks: BackgroundTasks
             "current_stage": "Initializing crawl job",
             "logs": [{"ts": now, "message": "Job validated and queued."}],
             "created_at": now,
+            "request_payload": payload.model_dump(),
         }
     )
-    background_tasks.add_task(execute_crawl_run, run_id, payload)
+    if not os.getenv("VERCEL"):
+        mark_run_started(run_id)
+        background_tasks.add_task(execute_crawl_run, run_id, payload)
     return {"run_id": run_id, "status": "queued"}
 
 
@@ -198,6 +203,13 @@ async def get_run_detail(run_id: str) -> dict[str, object]:
 async def stream_run(run_id: str) -> StreamingResponse:
     async def event_gen():
         last_payload = ""
+        crawl_task = None
+        initial_run = get_run(run_id)
+        if initial_run and initial_run.get("status") == "queued" and mark_run_started(run_id):
+            req_data = get_run_request_payload(run_id)
+            if req_data:
+                crawl_task = asyncio.create_task(execute_crawl_run(run_id, CreateRunRequest(**req_data)))
+
         while True:
             run = get_run(run_id)
             if not run:
@@ -218,8 +230,10 @@ async def stream_run(run_id: str) -> StreamingResponse:
                 last_payload = encoded
                 yield f"data: {encoded}\n\n"
             if run["status"] in ("completed", "failed"):
+                if crawl_task:
+                    await crawl_task
                 break
-            await asyncio.sleep(0.6)
+            await asyncio.sleep(0.5)
 
     return StreamingResponse(
         event_gen(),

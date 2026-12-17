@@ -9,11 +9,20 @@ import type {
   OutreachChannel,
 } from "./types";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "") || "http://127.0.0.1:8000";
+export function getApiBase(): string {
+  const envBase = process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "");
+  if (envBase) return envBase;
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") {
+      return "";
+    }
+  }
+  return "http://127.0.0.1:8000";
+}
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
@@ -146,7 +155,7 @@ export async function bulkUpdateLeadStatus(
 }
 
 export function getSampleExportUrl(): string {
-  return `${API_BASE}/api/sample-export`;
+  return `${getApiBase()}/api/sample-export`;
 }
 
 export function getExportUrl(
@@ -158,5 +167,5 @@ export function getExportUrl(
   if (selectedIds && selectedIds.length > 0) {
     qs.set("ids", selectedIds.join(","));
   }
-  return `${API_BASE}/api/runs/${encodeURIComponent(runId)}/export?${qs.toString()}`;
+  return `${getApiBase()}/api/runs/${encodeURIComponent(runId)}/export?${qs.toString()}`;
 }
