@@ -1,0 +1,34 @@
+#!/bin/bash
+# Owner-only settings, typed on the server so keys never pass through chat or git.
+#   configure razorpay    asks for Key ID, Key Secret, webhook secret and test-buyer emails
+#   configure admin       asks for the super-admin email (the account must already exist)
+set -euo pipefail
+ENV=/srv/toolyconvert-leads/shared/.env
+put() { # name value
+  local text; text=$(grep -v "^$1=" "$ENV")
+  (umask 077; printf '%s\n%s=%s\n' "$text" "$1" "$2" >"$ENV.new")
+  chown root:leads "$ENV.new"; chmod 640 "$ENV.new"; mv "$ENV.new" "$ENV"
+}
+clean() { [[ "$1" =~ ^[A-Za-z0-9_.@+,-]*$ ]] || { echo "Unexpected characters. Nothing saved."; exit 1; }; }
+case "${1:-}" in
+  razorpay)
+    read -rp "Key ID (rzp_test_... or rzp_live_...): " id
+    read -rsp "Key Secret (hidden): " secret; echo
+    read -rsp "Webhook secret (hidden): " hook; echo
+    read -rp "Emails allowed to buy while on test keys (comma separated): " emails
+    clean "$id"; clean "$secret"; clean "$hook"; clean "$emails"
+    [[ "$id" =~ ^rzp_(test|live)_ && -n "$secret" ]] || { echo "Key ID or secret missing. Nothing saved."; exit 1; }
+    put RAZORPAY_KEY_ID "$id"; put RAZORPAY_KEY_SECRET "$secret"
+    put RAZORPAY_WEBHOOK_SECRET "$hook"; put BILLING_TEST_EMAILS "$emails" ;;
+  admin)
+    read -rp "Super-admin email: " email; email=${email,,}; clean "$email"
+    [[ "$email" == *@*.* && "$email" != *,* ]] || { echo "That is not one email address."; exit 1; }
+    # Emails are not confirmed while email is off, so refuse one nobody has registered yet.
+    n=$(mysql --defaults-extra-file=/srv/toolyconvert-leads/shared/backup.cnf -N leadgen \
+      -e "SELECT COUNT(*) FROM users WHERE email='$email'")
+    [[ "$n" == "1" ]] || { echo "No account uses that email. Sign up on the site first, then run this again."; exit 1; }
+    put ADMIN_EMAILS "$email" ;;
+  *) sed -n '2,4p' "$0"; exit 1 ;;
+esac
+systemctl restart leads-api
+echo "Saved, and the API was restarted."

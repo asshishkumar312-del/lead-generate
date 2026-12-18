@@ -1,0 +1,52 @@
+#!/bin/bash
+# Unpacks an uploaded release, migrates, switches, health-checks, rolls back on failure.
+#   activate-release <version>     (expects incoming/<version>.tar.gz)
+# Old releases are kept; remove them by hand when disk space is needed.
+set -euo pipefail
+ROOT=/srv/toolyconvert-leads
+version=${1:?version}
+[[ "$version" =~ ^[0-9a-zA-Z-]+$ ]] || { echo "bad version"; exit 1; }
+exec 9>"$ROOT/.activate.lock"; flock -n 9 || { echo "another release is running"; exit 1; }
+rel="$ROOT/releases/$version"
+[[ ! -e "$rel" ]] || { echo "release exists: $rel"; exit 1; }
+previous=""; [[ -L "$ROOT/current" ]] && previous=$(readlink -f "$ROOT/current")
+
+mkdir -p "$rel"
+tar -xzf "$ROOT/incoming/$version.tar.gz" -C "$rel" --no-same-owner
+# One virtualenv per set of pinned packages, shared by releases.
+venv="$ROOT/venvs/$(sha256sum "$rel/backend/requirements.lock" | cut -c1-16)"
+if [[ ! -f "$venv/.complete" ]]; then
+  python3 -m venv --clear "$venv"
+  "$venv/bin/pip" install --quiet --disable-pip-version-check --no-cache-dir -r "$rel/backend/requirements.lock"
+  touch "$venv/.complete"
+fi
+ln -s "$venv" "$rel/venv"
+chown -R root:leads "$rel" "$venv"; chmod -R u=rwX,g=rX,o= "$rel" "$venv"
+
+[[ -z "$previous" ]] || runuser -u leads -- "$ROOT/bin/backup-db" "pre-$version"
+url=$(sed -n 's/^MIGRATE_DATABASE_URL=//p' "$ROOT/shared/migrate.env")
+export MIGRATE_DATABASE_URL="$url" PYTHONDONTWRITEBYTECODE=1
+(cd "$rel/backend" && runuser -u leads -- "$rel/venv/bin/python" -m alembic upgrade head)
+unset MIGRATE_DATABASE_URL
+
+switch() {
+  ln -sfn "$1" "$ROOT/current.new"; mv -T "$ROOT/current.new" "$ROOT/current"
+  systemctl restart leads-api leads-web leads-worker
+}
+healthy() {
+  for _ in $(seq 1 40); do
+    if curl -fsS -m 3 -o /dev/null http://127.0.0.1:4200/api/health 2>/dev/null &&
+       curl -fsS -m 3 -o /dev/null http://127.0.0.1:4201/ 2>/dev/null &&
+       systemctl is-active --quiet leads-worker; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+switch "$rel"
+if ! healthy; then
+  echo "release $version is NOT healthy"
+  journalctl -u leads-api -u leads-web -u leads-worker -n 40 --no-pager || true
+  if [[ -n "$previous" ]]; then echo "rolling back to $previous"; switch "$previous"; fi
+  exit 1
+fi
+echo "release $version is live"

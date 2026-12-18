@@ -66,8 +66,8 @@ else:
                 DATABASE_URL,
                 pool_pre_ping=True,
                 pool_recycle=1800,
-                pool_size=5,
-                max_overflow=5,
+                pool_size=int(os.getenv("DB_POOL_SIZE", "5")),
+                max_overflow=int(os.getenv("DB_POOL_OVERFLOW", "5")),
             )
         SQLITE_PATH.parent.mkdir(parents=True, exist_ok=True)
         eng = create_engine(f"sqlite:///{SQLITE_PATH}", connect_args={"check_same_thread": False})

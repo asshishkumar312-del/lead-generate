@@ -1,0 +1,11 @@
+# 03:00 IST every night, after Studio's 02:30 backup.
+[Unit]
+Description=Nightly Toolyconvert Leads database backup
+
+[Timer]
+OnCalendar=*-*-* 21:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

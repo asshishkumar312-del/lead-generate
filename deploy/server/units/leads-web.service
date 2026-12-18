@@ -1,0 +1,32 @@
+# Toolyconvert Leads website (Next.js standalone server, 127.0.0.1:4201).
+[Unit]
+Description=Toolyconvert Leads web
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=leads
+Group=leads
+WorkingDirectory=/srv/toolyconvert-leads/current/web
+Environment=NODE_ENV=production PORT=4201 HOSTNAME=127.0.0.1 NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/bin/node --max-old-space-size=200 server.js
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+MemoryMax=300M
+CPUWeight=60
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

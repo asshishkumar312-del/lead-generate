@@ -1,0 +1,39 @@
+# Toolyconvert Leads search worker. It opens business websites, so it has an
+# OS-level network sandbox (same rules as Studio's worker) on top of safe_http.py.
+# It reaches MySQL through the Unix socket, so loopback stays blocked.
+[Unit]
+Description=Toolyconvert Leads search worker
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=leads
+Group=leads
+WorkingDirectory=/srv/toolyconvert-leads/current/backend
+EnvironmentFile=/srv/toolyconvert-leads/shared/.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/toolyconvert-leads/current/venv/bin/python worker.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+# Low priority: the other sites always win the single CPU.
+Nice=10
+CPUWeight=20
+MemoryMax=400M
+IPAddressDeny=localhost link-local multicast 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 240.0.0.0/4 ::/128 fc00::/7 2001:db8::/32 64:ff9b::/96 ::ffff:0:0/96 2002::/16 200.97.166.50/32
+IPAddressAllow=127.0.0.53/32
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
