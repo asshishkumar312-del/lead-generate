@@ -613,11 +613,11 @@ export function IntakeWorkbench() {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <button
               type="button"
               onClick={() => setStep(3)}
-              className="rounded-xl border border-[#E4E1D8] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#111216] hover:border-[#111216]"
+              className="flex-1 rounded-xl border border-[#E4E1D8] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#111216] hover:border-[#111216] sm:flex-none"
             >
               Review Options
             </button>
@@ -625,7 +625,7 @@ export function IntakeWorkbench() {
               type="button"
               disabled={submitting}
               onClick={() => launchSearch(user)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60 sm:flex-none"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Find Leads Now
@@ -695,10 +695,10 @@ export function IntakeWorkbench() {
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">
         {/* MAIN FORM WORKBENCH */}
         <section className="lg:col-span-8">
-          <div className="paper-card rounded-3xl p-6 sm:p-8">
-            {/* HORIZONTAL INTERACTIVE STEP PILLS */}
+          <div className="paper-card rounded-2xl p-4 sm:rounded-3xl sm:p-8">
+            {/* INTERACTIVE STEP PILLS */}
             {!activeRunId ? (
-              <div className="mb-6 grid grid-cols-3 gap-2 rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-1.5">
+              <div className="mb-6 grid grid-cols-1 gap-1.5 rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-1.5 sm:grid-cols-3 sm:gap-2">
                 {stepsMeta.map((s) => {
                   const active = step === s.num;
                   return (
@@ -730,7 +730,7 @@ export function IntakeWorkbench() {
                       </span>
                       <div className="min-w-0">
                         <div className="truncate text-[12.5px] font-bold">{s.title}</div>
-                        <div className="hidden truncate text-[11px] text-[#7C8190] sm:block">
+                        <div className="truncate text-[11px] text-[#7C8190]">
                           {s.value}
                         </div>
                       </div>
@@ -850,7 +850,7 @@ export function IntakeWorkbench() {
                     </p>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
                     {categories.map((cat) => {
                       const selected = category === cat.id;
                       return (
@@ -883,7 +883,7 @@ export function IntakeWorkbench() {
                     <button
                       type="button"
                       onClick={() => handleSelectCategory("custom")}
-                      className={`col-span-2 flex items-center justify-between rounded-xl border border-dashed px-3.5 py-2.5 text-left transition-all sm:col-span-3 ${
+                      className={`col-span-1 flex items-center justify-between rounded-xl border border-dashed px-3.5 py-2.5 text-left transition-all sm:col-span-2 md:col-span-3 ${
                         category === "custom"
                           ? "border-emerald-600 bg-emerald-50/80 ring-1 ring-emerald-600"
                           : "border-[#C9C5B9] bg-[#FAF9F5] hover:border-[#111216]"
@@ -1041,7 +1041,7 @@ export function IntakeWorkbench() {
                         {radiusKm} km radius
                       </span>
                     </div>
-                    <div className="mt-2 grid grid-cols-4 gap-2">
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {RADIUS_OPTIONS.map((r) => (
                         <button
                           key={r.km}
@@ -1168,7 +1168,7 @@ export function IntakeWorkbench() {
                           </span>
                         ) : null}
                       </div>
-                      <div className="mt-2 grid grid-cols-4 gap-2">
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {[15, 20, 40, 60].map((cnt) => {
                           const trialLocked = user?.plan === "free_trial" && cnt > 20;
                           const active = targetCount === cnt;
@@ -1259,7 +1259,7 @@ export function IntakeWorkbench() {
 
             {/* ACTION FOOTER */}
             {!activeRunId ? (
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#ECE9E0] pt-5">
+              <div className="mt-7 flex flex-col-reverse items-stretch gap-3 border-t border-[#ECE9E0] pt-5 sm:flex-row sm:items-center sm:justify-between">
                 {step > 1 ? (
                   <button
                     type="button"
@@ -1267,24 +1267,24 @@ export function IntakeWorkbench() {
                       setErrorMsg(null);
                       setStep((prev) => (prev - 1) as 1 | 2 | 3);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-white px-4 py-2.5 text-[13px] font-semibold text-[#111216] hover:border-[#111216]"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-white px-4 py-2.5 text-[13px] font-semibold text-[#111216] hover:border-[#111216] sm:w-auto"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Back
                   </button>
                 ) : (
-                  <span className="text-[12px] text-[#7C8190]">
+                  <span className="text-center text-[12px] text-[#7C8190] sm:text-left">
                     Ready in ~12 seconds · Exportable to Excel &amp; WhatsApp
                   </span>
                 )}
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex w-full items-center gap-2.5 sm:w-auto">
                   {step < 3 ? (
                     <button
                       type="button"
                       onClick={handleContinueStep}
                       disabled={geoLoading}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#111216] px-5 py-2.5 text-[13.5px] font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#111216] px-5 py-2.5 text-[13.5px] font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60 sm:w-auto"
                     >
                       {geoLoading ? (
                         <>
@@ -1303,7 +1303,7 @@ export function IntakeWorkbench() {
                       type="button"
                       onClick={() => launchSearch(user)}
                       disabled={submitting}
-                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-[14px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-[14px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60 sm:w-auto"
                     >
                       {submitting ? (
                         <>
@@ -1326,7 +1326,7 @@ export function IntakeWorkbench() {
 
         {/* RIGHT SIDEBAR: LIVE OUTPUT & SAMPLE MESSAGE PREVIEW */}
         <aside className="lg:col-span-4">
-          <div className="paper-card sticky top-24 space-y-5 rounded-3xl p-5 sm:p-6">
+          <div className="paper-card space-y-5 rounded-2xl p-5 sm:rounded-3xl sm:p-6 lg:sticky lg:top-24">
             <div className="flex items-center justify-between border-b border-[#ECE9E0] pb-3.5">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#111216]">
                 Live Sheet Preview

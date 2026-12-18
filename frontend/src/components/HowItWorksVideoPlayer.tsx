@@ -151,17 +151,17 @@ export function HowItWorksVideoPlayer() {
         </div>
 
         {/* 16:9 Animated Video Viewport */}
-        <div className="relative bg-gradient-to-br from-[#F4F3ED] via-[#FAF9F5] to-[#EDF5F1] p-5 sm:p-10">
+        <div className="relative bg-gradient-to-br from-[#F4F3ED] via-[#FAF9F5] to-[#EDF5F1] p-3 sm:p-10">
           <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-[#DFDCD2] bg-white shadow-[0_24px_60px_-20px_rgba(17,18,22,0.16)]">
             {/* Simulated Browser Top Bar */}
-            <div className="flex items-center justify-between border-b border-[#ECE9E0] bg-[#FAF9F5] px-4 py-2.5">
-              <div className="flex items-center gap-1.5">
+            <div className="flex items-center justify-between gap-2 border-b border-[#ECE9E0] bg-[#FAF9F5] px-3.5 py-2.5 sm:px-4">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#E57373]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#FBBF24]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#34D399]" />
               </div>
-              <span className="font-mono text-[11px] text-[#7C8190]">
-                app.vantage.io / walkthrough / {chapter.title.toLowerCase()}
+              <span className="hidden truncate font-mono text-[11px] text-[#7C8190] sm:inline">
+                vantage / walkthrough / {chapter.title.toLowerCase()}
               </span>
               <span className="rounded bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
                 WALKTHROUGH
@@ -169,7 +169,7 @@ export function HowItWorksVideoPlayer() {
             </div>
 
             {/* Animated Scene Body */}
-            <div className="relative min-h-[320px] p-6 sm:p-8">
+            <div className="relative min-h-[260px] p-4 sm:min-h-[320px] sm:p-8">
               <AnimatePresence mode="wait">
                 {chapterIdx === 0 ? (
                   <motion.div
@@ -292,31 +292,33 @@ export function HowItWorksVideoPlayer() {
                       </span>
                     </div>
 
-                    <div className="overflow-hidden rounded-xl border border-[#E4E1D8]">
-                      <div className="grid grid-cols-4 bg-[#FAF9F5] px-4 py-2 font-mono text-[10.5px] font-semibold uppercase text-[#7C8190]">
-                        <span>Business</span>
-                        <span>WhatsApp</span>
-                        <span>Email</span>
-                        <span className="text-right">Score</span>
+                    <div className="overflow-x-auto rounded-xl border border-[#E4E1D8]">
+                      <div className="min-w-[460px]">
+                        <div className="grid grid-cols-4 bg-[#FAF9F5] px-4 py-2 font-mono text-[10.5px] font-semibold uppercase text-[#7C8190]">
+                          <span>Business</span>
+                          <span>WhatsApp</span>
+                          <span>Email</span>
+                          <span className="text-right">Score</span>
+                        </div>
+                        {[
+                          ["Bouldin Creek Cafe", "+1 512 416 1601", "info@bouldincreek.com", "86"],
+                          ["Hoboken Pie", "+1 512 477 4256", "yo@hobokenpie.com", "86"],
+                          ["Las Palomas Dining", "+1 512 327 9889", "info@laspalomas...", "86"],
+                        ].map((row, idx) => (
+                          <motion.div
+                            key={row[0]}
+                            initial={{ opacity: 0, x: -8 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: idx * 0.14 }}
+                            className="grid grid-cols-4 items-center border-t border-[#ECE9E0] px-4 py-2.5 text-[12.5px]"
+                          >
+                            <span className="font-semibold text-[#111216]">{row[0]}</span>
+                            <span className="font-mono text-[11.5px] text-emerald-700">{row[1]}</span>
+                            <span className="truncate font-mono text-[11.5px] text-blue-700">{row[2]}</span>
+                            <span className="text-right font-mono font-bold text-emerald-700">{row[3]}</span>
+                          </motion.div>
+                        ))}
                       </div>
-                      {[
-                        ["Bouldin Creek Cafe", "+1 512 416 1601", "info@bouldincreek.com", "86"],
-                        ["Hoboken Pie", "+1 512 477 4256", "yo@hobokenpie.com", "86"],
-                        ["Las Palomas Dining", "+1 512 327 9889", "info@laspalomas...", "86"],
-                      ].map((row, idx) => (
-                        <motion.div
-                          key={row[0]}
-                          initial={{ opacity: 0, x: -8 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: idx * 0.14 }}
-                          className="grid grid-cols-4 items-center border-t border-[#ECE9E0] px-4 py-2.5 text-[12.5px]"
-                        >
-                          <span className="font-semibold text-[#111216]">{row[0]}</span>
-                          <span className="font-mono text-[11.5px] text-emerald-700">{row[1]}</span>
-                          <span className="truncate font-mono text-[11.5px] text-blue-700">{row[2]}</span>
-                          <span className="text-right font-mono font-bold text-emerald-700">{row[3]}</span>
-                        </motion.div>
-                      ))}
                     </div>
                   </motion.div>
                 ) : (

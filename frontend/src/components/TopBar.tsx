@@ -9,9 +9,11 @@ import {
   CreditCard,
   FolderKanban,
   LogIn,
+  Menu,
   Radar,
   Sparkles,
   UserCheck,
+  X,
 } from "lucide-react";
 import {
   fetchCurrentUser,
@@ -30,6 +32,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
   const [engineOnline, setEngineOnline] = useState<boolean | null>(null);
   const [user, setUser] = useState<UserAccount | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -84,10 +87,19 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6 lg:px-8">
-        <div className="mx-auto flex h-14 max-w-[1320px] items-center justify-between rounded-2xl border border-[#E4E1D8] bg-white/90 px-4 shadow-[0_10px_30px_-14px_rgba(17,18,22,0.12)] backdrop-blur-xl sm:px-5">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="group flex items-center gap-2.5">
+      <header className="sticky top-0 z-40 px-3 pt-2.5 sm:px-6 sm:pt-3 lg:px-8">
+        <div className="mx-auto flex h-14 max-w-[1320px] items-center justify-between gap-2 rounded-2xl border border-[#E4E1D8] bg-white/95 px-3 shadow-[0_10px_30px_-14px_rgba(17,18,22,0.12)] backdrop-blur-xl sm:px-5">
+          <div className="flex min-w-0 items-center gap-3 md:gap-6">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] text-[#111216] md:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+
+            <Link href="/" className="group flex shrink-0 items-center gap-2">
               <span className="relative flex h-7 w-7 items-center justify-center rounded-lg bg-[#111216] text-emerald-400 shadow-sm transition-transform duration-200 group-hover:scale-105">
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.65" />
@@ -171,6 +183,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[12px] font-semibold text-[#111216] hover:border-[#111216]"
                 >
                   <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="sm:hidden font-mono text-[11px]">{user.credits_remaining}</span>
                   <span className="hidden sm:inline">{user.name.split(" ")[0]}</span>
                 </Link>
               </>
@@ -178,14 +191,14 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
               <>
                 <Link
                   href="/login"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-3 py-1.5 text-[12.5px] font-semibold text-[#111216] hover:border-[#111216]"
+                  className="hidden items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-3 py-1.5 text-[12.5px] font-semibold text-[#111216] hover:border-[#111216] sm:inline-flex"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   Log In
                 </Link>
                 <Link
                   href="/register"
-                  className="hidden items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[12.5px] font-semibold text-emerald-800 hover:bg-emerald-100 sm:inline-flex"
+                  className="hidden items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[12.5px] font-semibold text-emerald-800 hover:bg-emerald-100 md:inline-flex"
                 >
                   Start Free (25 Credits)
                 </Link>
@@ -194,14 +207,78 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
 
             <Link
               href="/workspace"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-[12.5px] font-semibold text-white shadow-sm transition-all hover:bg-emerald-700"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 sm:px-3.5 sm:text-[12.5px]"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Find Leads
-              <ArrowRight className="h-3.5 w-3.5" />
+              <span>Find Leads</span>
+              <ArrowRight className="hidden h-3.5 w-3.5 sm:inline" />
             </Link>
           </div>
         </div>
+
+        {/* MOBILE NAVIGATION DRAWER */}
+        {mobileMenuOpen ? (
+          <div className="mx-auto mt-2 max-w-[1320px] rounded-2xl border border-[#E4E1D8] bg-white p-4 shadow-xl md:hidden">
+            <nav className="grid grid-cols-2 gap-2">
+              {navItems.map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-[13px] font-semibold ${
+                      isActive
+                        ? "bg-[#111216] text-white"
+                        : "border border-[#E4E1D8] bg-[#FAF9F5] text-[#111216]"
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {"badge" in item && typeof item.badge === "number" && item.badge > 0 ? (
+                      <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] text-emerald-800">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#ECE9E0] pt-3">
+              {user ? (
+                <Link
+                  href="/account"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex w-full items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[13px] font-semibold text-emerald-900"
+                >
+                  <span>
+                    {user.name} · {user.plan_label}
+                  </span>
+                  <span className="font-mono font-bold">
+                    {user.credits_remaining.toLocaleString()} credits
+                  </span>
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex-1 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] py-2.5 text-center text-[13px] font-semibold text-[#111216]"
+                  >
+                    Log In
+                  </Link>
+                  <Link
+                    href="/register"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-center text-[13px] font-bold text-white"
+                  >
+                    Start Free (25 Credits)
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        ) : null}
       </header>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </>

@@ -183,11 +183,11 @@ export function InteractiveGlobe3D({
   }, [selectedCityId]);
 
   return (
-    <div className="relative flex flex-col items-center justify-center">
+    <div className="relative flex flex-col items-center justify-center overflow-hidden">
       {/* Soft luminous mint halo behind light 3D globe */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute h-[400px] w-[400px] rounded-full opacity-70 blur-[80px]"
+        className="pointer-events-none absolute h-[260px] w-[260px] rounded-full opacity-70 blur-[70px] sm:h-[400px] sm:w-[400px] sm:blur-[80px]"
         style={{
           background:
             "radial-gradient(circle, rgba(16,185,129,0.16) 0%, rgba(37,99,235,0.08) 50%, transparent 75%)",
@@ -195,7 +195,7 @@ export function InteractiveGlobe3D({
       />
 
       {/* Interactive WebGL Canvas */}
-      <div className="relative aspect-square w-full max-w-[490px]">
+      <div className="relative aspect-square w-full max-w-[330px] sm:max-w-[490px]">
         <canvas
           ref={canvasRef}
           onPointerDown={(e) => {
@@ -235,7 +235,7 @@ export function InteractiveGlobe3D({
         </div>
 
         {/* Floating Bottom-Right Live Lead Beacon Card */}
-        <div className="absolute bottom-4 right-1 left-1 sm:left-auto sm:right-2 sm:w-[290px]">
+        <div className="hidden sm:block sm:absolute sm:bottom-4 sm:right-2 sm:w-[290px]">
           <div className="rounded-2xl border border-[#E4E1D8] bg-white/95 p-3.5 shadow-[0_18px_40px_-12px_rgba(17,18,22,0.18)] backdrop-blur-md">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase text-emerald-700">
@@ -253,6 +253,27 @@ export function InteractiveGlobe3D({
               {activeNode.sampleEmail}
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* Mobile Lead Beacon Card below Globe so globe stays unobstructed */}
+      <div className="mb-3 w-full max-w-[330px] sm:hidden">
+        <div className="rounded-2xl border border-[#E4E1D8] bg-white p-3.5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase text-emerald-700">
+              <CheckCircle2 className="h-3 w-3" />
+              {activeNode.city} · {activeNode.dial}
+            </span>
+            <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+              {activeNode.sampleScore}/100
+            </span>
+          </div>
+          <p className="mt-1 text-[13.5px] font-bold text-[#111216]">
+            {activeNode.sampleBiz}
+          </p>
+          <p className="truncate font-mono text-[11px] text-blue-700">
+            {activeNode.sampleEmail}
+          </p>
         </div>
       </div>
 

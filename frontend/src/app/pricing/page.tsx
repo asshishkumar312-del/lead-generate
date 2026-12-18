@@ -270,7 +270,7 @@ export default function PricingPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 lg:col-span-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-6">
               <div className="rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-5">
                 <span className="font-mono text-[10.5px] uppercase text-[#7C8190]">
                   Monthly Leads
@@ -304,7 +304,7 @@ export default function PricingPage() {
                 </span>
               </div>
 
-              <div className="col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-4 py-3 sm:col-span-2">
                 <span className="flex items-center gap-2 text-[12.5px] text-[#4B4F5C]">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
                   Ready to run your first live city search?

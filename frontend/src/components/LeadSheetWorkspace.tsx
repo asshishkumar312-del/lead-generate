@@ -320,15 +320,15 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
 
       {/* Filter, Search, and 3-View Switcher Toolbar */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border border-b-0 border-[#E4E1D8] bg-white px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+          <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7C8190]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter business, email, street..."
-              className="w-56 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] py-1.5 pl-8 pr-3 text-[12.5px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
+              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] py-1.5 pl-8 pr-3 text-[12.5px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
             />
           </div>
 
@@ -565,7 +565,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           })}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-b-2xl border border-[#E4E1D8] bg-white shadow-sm">
+        <div className="rounded-b-2xl border border-[#E4E1D8] bg-white shadow-sm">
           {filteredLeads.length === 0 ? (
             <div className="px-6 py-14 text-center">
               <p className="text-[15px] font-semibold text-[#111216]">
@@ -578,7 +578,131 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               </p>
             </div>
           ) : (
-            <table className="w-full min-w-[1080px] border-collapse text-left">
+            <>
+              {/* MOBILE CARD LIST (< md) */}
+              <div className="space-y-3 p-3 md:hidden">
+                {filteredLeads.map((lead) => {
+                  const locked = Boolean(lead.locked);
+                  return (
+                    <div
+                      key={lead.id}
+                      onClick={() =>
+                        locked
+                          ? openUpgrade(
+                              `Unlock this ${lead.sub_category || lead.category} match in ${lead.area || lead.city} (Score ${lead.lead_score}) and all ${run.locked_count || "remaining"} blurred leads.`
+                            )
+                          : setSelectedLeadId(lead.id)
+                      }
+                      className={`rounded-2xl border p-4 transition-colors ${
+                        locked
+                          ? "border-dashed border-emerald-300/80 bg-[#FAF9F5]/80"
+                          : "border-[#E4E1D8] bg-white"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div
+                            className={`truncate text-[15px] font-bold text-[#111216] ${
+                              locked ? "select-none blur-[5px]" : ""
+                            }`}
+                          >
+                            {lead.business_name}
+                          </div>
+                          <div className="mt-0.5 text-[12px] text-[#4B4F5C]">
+                            {lead.sub_category ? `${lead.sub_category} · ` : ""}
+                            {lead.area || lead.city}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded px-2 py-0.5 font-mono text-[11px] font-bold ${
+                            lead.lead_score >= 75
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {lead.lead_score}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-2 font-mono text-[11.5px]">
+                        {lead.phone ? (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-md bg-[#FAF9F5] px-2 py-1 text-[#111216] ${
+                              locked ? "select-none blur-[4.5px]" : ""
+                            }`}
+                          >
+                            <Phone className="h-3 w-3 text-[#7C8190]" />
+                            {lead.phone}
+                          </span>
+                        ) : null}
+                        {(lead.email || lead.has_email) ? (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 text-blue-700 ${
+                              locked ? "select-none blur-[4.5px]" : ""
+                            }`}
+                          >
+                            <Mail className="h-3 w-3" />
+                            {lead.email || "email@business.com"}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div
+                        className="mt-3 flex items-center justify-between gap-2 border-t border-[#ECE9E0] pt-3"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {locked ? (
+                          <>
+                            <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-emerald-800">
+                              <Lock className="h-3.5 w-3.5" />
+                              Blurred on Free Trial
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openUpgrade()}
+                              className="inline-flex items-center gap-1 rounded-xl bg-[#111216] px-3 py-1.5 text-[12px] font-bold text-white"
+                            >
+                              <Lock className="h-3 w-3 text-emerald-400" />
+                              Unlock Lead
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <select
+                              value={lead.status}
+                              onChange={(e) =>
+                                handleQuickStatus(lead.id, e.target.value as LeadStatus)
+                              }
+                              aria-label={`Status for ${lead.business_name}`}
+                              className={`rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold outline-none ${
+                                STATUS_STYLE[lead.status]
+                              }`}
+                            >
+                              <option value="new">New</option>
+                              <option value="qualified">Qualified</option>
+                              <option value="contacted">Contacted</option>
+                              <option value="replied">Replied</option>
+                              <option value="archived">Archived</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedLeadId(lead.id)}
+                              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-[12px] font-bold text-white"
+                            >
+                              <Sparkles className="h-3.5 w-3.5" />
+                              Reach Out
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* DESKTOP SPREADSHEET TABLE (>= md) */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[1080px] border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-[#FAF9F5]">
                 <tr className="border-b border-[#E4E1D8] font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7C8190]">
                   <th className="w-10 px-4 py-3">
@@ -807,6 +931,8 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                 })}
               </tbody>
             </table>
+              </div>
+            </>
           )}
         </div>
       )}
@@ -817,10 +943,10 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           onClick={() => setSelectedLeadId(null)}
         >
           <div
-            className="h-full w-full max-w-[700px] overflow-y-auto border-l border-[#E4E1D8] bg-[#FAF9F5] p-6 shadow-2xl"
+            className="h-full w-full max-w-[700px] overflow-y-auto border-l border-[#E4E1D8] bg-[#FAF9F5] p-4 shadow-2xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-700">
                 Lead Outreach Studio
               </span>

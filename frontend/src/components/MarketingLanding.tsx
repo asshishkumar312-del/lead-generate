@@ -309,37 +309,37 @@ export function MarketingLanding() {
               </div>
             </form>
 
-            <div className="mt-7 flex flex-wrap items-center gap-6 border-t border-[#E4E1D8] pt-6">
+            <div className="mt-7 flex flex-wrap items-center gap-4 border-t border-[#E4E1D8] pt-6 sm:gap-6">
               <div>
-                <span className="block font-mono text-[20px] font-bold text-[#111216]">
+                <span className="block font-mono text-[18px] font-bold text-[#111216] sm:text-[20px]">
                   12+ Industries
                 </span>
-                <span className="text-[12px] text-[#4B4F5C]">
+                <span className="text-[11.5px] text-[#4B4F5C] sm:text-[12px]">
                   Or Any Custom Business Type
                 </span>
               </div>
-              <div className="h-7 w-px bg-[#E4E1D8]" />
+              <div className="hidden h-7 w-px bg-[#E4E1D8] sm:block" />
               <div>
-                <span className="block font-mono text-[20px] font-bold text-emerald-700">
+                <span className="block font-mono text-[18px] font-bold text-emerald-700 sm:text-[20px]">
                   Excel &amp; CSV
                 </span>
-                <span className="text-[12px] text-[#4B4F5C]">
+                <span className="text-[11.5px] text-[#4B4F5C] sm:text-[12px]">
                   Ready-to-Open Sheets
                 </span>
               </div>
-              <div className="h-7 w-px bg-[#E4E1D8]" />
+              <div className="hidden h-7 w-px bg-[#E4E1D8] sm:block" />
               <div>
-                <span className="block font-mono text-[20px] font-bold text-blue-700">
+                <span className="block font-mono text-[18px] font-bold text-blue-700 sm:text-[20px]">
                   1-Click Send
                 </span>
-                <span className="text-[12px] text-[#4B4F5C]">
+                <span className="text-[11.5px] text-[#4B4F5C] sm:text-[12px]">
                   WhatsApp, Email &amp; Pipeline
                 </span>
               </div>
               <a
                 href={getSampleExportUrl()}
                 download
-                className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-[#DFDCD2] bg-white px-3.5 py-2 text-[12px] font-semibold text-[#111216] shadow-xs transition-colors hover:border-emerald-600 hover:text-emerald-700"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#DFDCD2] bg-white px-3.5 py-2.5 text-[12px] font-semibold text-[#111216] shadow-xs transition-colors hover:border-emerald-600 hover:text-emerald-700 sm:ml-auto sm:w-auto sm:py-2"
               >
                 <Download className="h-3.5 w-3.5 text-emerald-600" />
                 Download Sample Excel
@@ -675,7 +675,7 @@ export function MarketingLanding() {
         </div>
 
         <div className="paper-card mt-8 overflow-hidden rounded-2xl">
-          <div className="grid grid-cols-3 border-b border-[#E4E1D8] bg-[#FAF9F5] px-5 py-3.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#7C8190]">
+          <div className="hidden border-b border-[#E4E1D8] bg-[#FAF9F5] px-5 py-3.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#7C8190] sm:grid sm:grid-cols-3">
             <span>What You Need</span>
             <span>The Old Manual Way</span>
             <span className="text-emerald-700">With Vantage</span>
@@ -685,8 +685,11 @@ export function MarketingLanding() {
               key={label}
               className="grid grid-cols-1 gap-2 border-b border-[#ECE9E0] px-5 py-4 text-[13.5px] last:border-b-0 sm:grid-cols-3 sm:items-center"
             >
-              <span className="font-semibold text-[#111216]">{label}</span>
-              <span className="text-[#7C8190]">{manual}</span>
+              <span className="font-bold text-[#111216] sm:font-semibold">{label}</span>
+              <span className="text-[12.5px] text-[#7C8190] sm:text-[13.5px]">
+                <span className="mr-1 font-semibold sm:hidden">Old way:</span>
+                {manual}
+              </span>
               <span className="inline-flex items-center gap-2 font-semibold text-emerald-700">
                 <Check className="h-4 w-4 shrink-0" />
                 {vantage}
