@@ -1,6 +1,6 @@
 # Toolyconvert Leads: launch and growth plan
 
-Written 2026-12-18. Status: **local build done, nothing deployed, nothing committed.**
+Written 2026-12-18. Status: **live at leads.toolyconvert.com since 2026-12-19 (hidden from Google, payments not configured). See docs/deployment.md.**
 Decisions for the owner are marked **D1..D8** (my recommendation first).
 
 ## 1. What was done locally (2026-12-18)

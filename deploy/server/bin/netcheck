@@ -1,0 +1,10 @@
+#!/bin/bash
+# Runs netcheck.py with exactly the worker's service settings (root only).
+set -euo pipefail
+sed -e 's/^Type=.*/Type=oneshot/' -e '/^Restart/d' \
+  -e 's#^ExecStart=.*#ExecStart=/srv/toolyconvert-leads/current/venv/bin/python /srv/toolyconvert-leads/bin/netcheck.py#' \
+  /etc/systemd/system/leads-worker.service >/run/systemd/system/leads-netcheck.service
+systemctl daemon-reload
+rc=0; systemctl start leads-netcheck || rc=$?
+journalctl -u leads-netcheck -n 12 --no-pager -o cat
+exit $rc
