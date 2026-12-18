@@ -3,15 +3,19 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
+  ArrowRight,
+  Building2,
   Check,
   CreditCard,
   Lock,
+  Mail,
   ShieldCheck,
   Sparkles,
+  User,
   X,
   Zap,
 } from "lucide-react";
-import { selectUserPlan } from "@/lib/api";
+import { loginUser, registerUser, selectUserPlan } from "@/lib/api";
 import type { PlanId, UserAccount } from "@/lib/types";
 
 interface UpgradeModalProps {
@@ -78,6 +82,13 @@ export function UpgradeModal({
   const [busyPlan, setBusyPlan] = useState<PlanId | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [authTab, setAuthTab] = useState<"register" | "login">("register");
+  const [name, setName] = useState("");
+  const [company, setCompany] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+
   if (!open) return null;
 
   async function handleSelect(planId: PlanId) {
@@ -96,6 +107,29 @@ export function UpgradeModal({
     }
   }
 
+  async function handleInlineAuth(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setAuthBusy(true);
+    try {
+      const res =
+        authTab === "register"
+          ? await registerUser({
+              name: name.trim() || "Business Owner",
+              company: company.trim() || "Independent",
+              email,
+              password,
+            })
+          : await loginUser({ email, password });
+      if (onUpgraded) onUpgraded(res.user);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Authentication failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#111216]/55 p-4 backdrop-blur-sm"
@@ -108,63 +142,158 @@ export function UpgradeModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close upgrade modal"
+          aria-label="Close modal"
           className="absolute right-5 top-5 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-1.5 text-[#4B4F5C] hover:text-[#111216]"
         >
           <X className="h-4 w-4" />
         </button>
 
         <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-800">
-          <Lock className="h-3.5 w-3.5" />
-          {lockedCount > 0
-            ? `${lockedCount} Verified Leads Ready to Unlock`
-            : "Unlock Full Vantage Access"}
+          {!user ? (
+            <>
+              <Sparkles className="h-3.5 w-3.5" />
+              25 Free Trial Credits Waiting
+            </>
+          ) : (
+            <>
+              <Lock className="h-3.5 w-3.5" />
+              {lockedCount > 0
+                ? `${lockedCount} Verified Leads Ready to Unlock`
+                : "Unlock Full Vantage Access"}
+            </>
+          )}
         </div>
 
-        <h2 className="mt-3 text-[26px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[32px]">
-          {reason || "Reveal every blurred phone, email, and Excel row instantly."}
+        <h2 className="mt-3 text-[24px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[30px]">
+          {reason ||
+            (!user
+              ? "Sign up free in 10 seconds to launch your search."
+              : "Reveal every blurred phone, email, and Excel row instantly.")}
         </h2>
 
-        <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-          Free Trial accounts unlock the first 5 leads per campaign so you can verify quality first. Pick a plan below to reveal every locked lead in this sheet right away.
-        </p>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-[12.5px] text-amber-900">
-          <CreditCard className="h-4 w-4 shrink-0 text-amber-700" />
-          <span>
-            <strong>Beta Access Notice:</strong> Live Stripe / Razorpay checkout is coming soon. Activate any plan below now to grant instant credits to your account with no card required.
-          </span>
-        </div>
+        {user ? (
+          <>
+            <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
+              Free Trial accounts unlock the first 5 leads per campaign so you can verify quality first. Pick a plan below to reveal every locked lead right away.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-[12.5px] text-amber-900">
+              <CreditCard className="h-4 w-4 shrink-0 text-amber-700" />
+              <span>
+                <strong>Beta Access Notice:</strong> Live Stripe / Razorpay checkout is coming soon. Activate any plan below now to grant instant credits to your account with no card required.
+              </span>
+            </div>
+          </>
+        ) : (
+          <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
+            Your search settings stay saved. Claim 25 Free Trial credits (first 5 unlocked leads per list, extra matches shown blurred) — no card required.
+          </p>
+        )}
 
         {error ? (
-          <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700">
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700">
             {error}
           </div>
         ) : null}
 
         {!user ? (
-          <div className="mt-6 rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-6 text-center">
-            <h3 className="text-[18px] font-bold text-[#111216]">
-              Create a free account to unlock leads &amp; save campaigns
-            </h3>
-            <p className="mt-1.5 text-[13.5px] text-[#4B4F5C]">
-              Sign up in 10 seconds to receive 25 Free Trial credits, or log in to an existing account.
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href="/register"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-[13.5px] font-bold text-white hover:bg-emerald-700"
+          <div className="mt-6 rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-5 sm:p-6">
+            <div className="mb-4 inline-flex rounded-xl border border-[#E4E1D8] bg-white p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab("register");
+                  setError(null);
+                }}
+                className={`rounded-lg px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+                  authTab === "register"
+                    ? "bg-emerald-600 text-white"
+                    : "text-[#4B4F5C] hover:text-[#111216]"
+                }`}
               >
-                <Sparkles className="h-4 w-4" />
                 Create Free Account
-              </Link>
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#E4E1D8] bg-white px-5 py-2.5 text-[13.5px] font-semibold text-[#111216] hover:border-[#111216]"
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab("login");
+                  setError(null);
+                }}
+                className={`rounded-lg px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+                  authTab === "login"
+                    ? "bg-[#111216] text-white"
+                    : "text-[#4B4F5C] hover:text-[#111216]"
+                }`}
               >
-                Log In
-              </Link>
+                I Already Have an Account
+              </button>
             </div>
+
+            <form onSubmit={handleInlineAuth} className="space-y-3">
+              {authTab === "register" ? (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="relative">
+                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Your full name *"
+                      className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[13.5px] text-[#111216] outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                  <div className="relative">
+                    <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+                    <input
+                      type="text"
+                      value={company}
+                      onChange={(e) => setCompany(e.target.value)}
+                      placeholder="Company or Agency (optional)"
+                      className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[13.5px] text-[#111216] outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Work email *"
+                    className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[13.5px] text-[#111216] outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={authTab === "register" ? "Password (min 6 chars) *" : "Password *"}
+                    className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[13.5px] text-[#111216] outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={authBusy}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-[14px] font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+              >
+                {authBusy
+                  ? "Signing in..."
+                  : authTab === "register"
+                  ? "Claim 25 Free Credits & Continue"
+                  : "Log In & Continue"}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
           </div>
         ) : (
           <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
