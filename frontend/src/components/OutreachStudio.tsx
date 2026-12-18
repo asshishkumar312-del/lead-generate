@@ -170,7 +170,7 @@ export function OutreachStudio({
       setEmailSubject(updated.personalized_email_subject);
       setEmailBody(updated.personalized_email_body);
       setWaMessage(updated.personalized_whatsapp);
-      setActionFeedback(`Updated Email & WhatsApp tone to "${tone.replace("_", " ")}".`);
+      setActionFeedback("The messages now use the new tone.");
     } finally {
       setRegeneratingTone(null);
     }
@@ -196,7 +196,7 @@ export function OutreachStudio({
       message: waMessage,
     });
     onLeadUpdated(updated);
-    setActionFeedback("Opened WhatsApp composer & marked lead as Contacted.");
+    setActionFeedback("WhatsApp opened. This business is marked as contacted.");
   }
 
   async function handleLaunchEmail() {
@@ -216,7 +216,7 @@ export function OutreachStudio({
       message: emailBody,
     });
     onLeadUpdated(updated);
-    setActionFeedback("Opened default email client & marked lead as Contacted.");
+    setActionFeedback("Your email app opened. This business is marked as contacted.");
   }
 
   return (
@@ -225,19 +225,19 @@ export function OutreachStudio({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="rounded border border-[#E4E1D8] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[11px] font-medium text-[#4B4F5C]">
+              <span className="rounded border border-[#E4E1D8] bg-[#FAF9F5] px-2 py-0.5 text-[12px] font-medium text-[#4B4F5C]">
                 {lead.sub_category || lead.category}
               </span>
-              <span className="font-mono text-[11px] font-bold tabular-nums text-emerald-700">
-                SCORE {lead.lead_score}/100
+              <span className="text-[12px] font-bold tabular-nums text-emerald-700">
+                Score {lead.lead_score} of 100
               </span>
             </div>
             <h2 className="mt-2 text-[22px] font-bold tracking-[-0.02em] text-[#111216]">
               {lead.business_name}
             </h2>
             {lead.address ? (
-              <p className="mt-1 flex items-start gap-1.5 text-[13px] text-[#4B4F5C]">
-                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7C8190]" />
+              <p className="mt-1 flex items-start gap-1.5 text-[14px] text-[#4B4F5C]">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#5F6472]" />
                 <span>{lead.address}</span>
               </p>
             ) : null}
@@ -248,7 +248,7 @@ export function OutreachStudio({
               value={lead.status}
               onChange={(e) => handleStatusChange(e.target.value as LeadStatus)}
               aria-label="Lead status"
-              className="rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#111216] outline-none focus:border-emerald-600"
+              className="rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#111216] outline-none focus:border-emerald-600"
             >
               {STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -259,9 +259,9 @@ export function OutreachStudio({
             {showFullPageLink ? (
               <Link
                 href={`/leads/${lead.id}`}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#111216] hover:border-[#111216]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[#111216] hover:border-[#111216]"
               >
-                Full View
+                Full page
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             ) : null}
@@ -274,15 +274,15 @@ export function OutreachStudio({
               href={lead.website}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 text-[12px] font-medium text-blue-700 hover:border-blue-600"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 text-[13px] font-medium text-blue-700 hover:border-blue-600"
             >
               <Globe className="h-3.5 w-3.5" />
               {lead.website.replace(/^https?:\/\/(www\.)?/, "").slice(0, 34)}
               <ExternalLink className="h-3 w-3 opacity-70" />
             </a>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[12px] font-medium text-amber-800">
-              No public website listed
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[13px] font-medium text-amber-800">
+              No website listed
             </span>
           )}
           {mapUrl ? (
@@ -290,10 +290,10 @@ export function OutreachStudio({
               href={mapUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 text-[12px] font-medium text-[#4B4F5C] hover:border-[#111216] hover:text-[#111216]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 text-[13px] font-medium text-[#4B4F5C] hover:border-[#111216] hover:text-[#111216]"
             >
               <Compass className="h-3.5 w-3.5" />
-              Map Pin
+              Map
             </a>
           ) : null}
           {lead.instagram ? (
@@ -301,9 +301,9 @@ export function OutreachStudio({
               href={lead.instagram}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-pink-200 bg-pink-50 px-2.5 py-1 text-[11.5px] font-medium text-pink-800"
+              className="inline-flex items-center gap-1 rounded-lg border border-pink-200 bg-pink-50 px-2.5 py-1 text-[12px] font-medium text-pink-800"
             >
-              Instagram ↗
+              Instagram
             </a>
           ) : null}
           {lead.linkedin ? (
@@ -311,9 +311,9 @@ export function OutreachStudio({
               href={lead.linkedin}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11.5px] font-medium text-blue-800"
+              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[12px] font-medium text-blue-800"
             >
-              LinkedIn ↗
+              LinkedIn
             </a>
           ) : null}
           {lead.facebook ? (
@@ -321,13 +321,13 @@ export function OutreachStudio({
               href={lead.facebook}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11.5px] font-medium text-indigo-800"
+              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[12px] font-medium text-indigo-800"
             >
-              Facebook ↗
+              Facebook
             </a>
           ) : null}
           {lead.opening_hours ? (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 font-mono text-[11px] text-[#4B4F5C]">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 text-[12px] text-[#4B4F5C]">
               <Clock className="h-3 w-3" />
               {lead.opening_hours}
             </span>
@@ -337,14 +337,20 @@ export function OutreachStudio({
 
       <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald-800">
-            How to Approach
+          <span className="text-[12px] font-semibold text-emerald-800">
+            What to say
           </span>
-          <span className="rounded border border-emerald-200 bg-white px-2 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-800">
-            BEST: {lead.recommended_channel.toUpperCase()}
+          <span className="rounded border border-emerald-200 bg-white px-2 py-0.5 text-[12px] font-semibold text-emerald-800">
+            {lead.recommended_channel === "whatsapp" && lead.whatsapp_number
+              ? "Start on WhatsApp"
+              : lead.email
+              ? "Start by email"
+              : lead.phone
+              ? "Start with a call"
+              : "Visit or use their website"}
           </span>
         </div>
-        <p className="mt-2 text-[13.5px] leading-relaxed text-[#111216]">
+        <p className="mt-2 text-[14px] leading-relaxed text-[#111216]">
           {lead.approach_strategy}
         </p>
         {lead.signals && lead.signals.length > 0 ? (
@@ -352,7 +358,7 @@ export function OutreachStudio({
             {lead.signals.map((sig) => (
               <span
                 key={sig}
-                className="rounded border border-emerald-200 bg-white px-2 py-0.5 text-[11px] text-[#4B4F5C]"
+                className="rounded border border-emerald-200 bg-white px-2 py-0.5 text-[12px] text-[#4B4F5C]"
               >
                 {sig}
               </span>
@@ -363,8 +369,8 @@ export function OutreachStudio({
 
       <div className="rounded-xl border border-[#E4E1D8] bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4B4F5C]">
-            Contact Record
+          <span className="text-[12px] font-semibold text-[#4B4F5C]">
+            Contact details
           </span>
           <div className="flex items-center gap-2">
             {lead.website ? (
@@ -372,21 +378,21 @@ export function OutreachStudio({
                 type="button"
                 onClick={handleDeepScan}
                 disabled={enriching}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11.5px] font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[12px] font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-60"
               >
                 {enriching ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Radar className="h-3.5 w-3.5" />
                 )}
-                {enriching ? "Scanning..." : "Deep-Scan Site"}
+                {enriching ? "Reading the website..." : "Look for more details"}
               </button>
             ) : null}
             <button
               type="button"
               onClick={handleSaveEdits}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1 text-[12px] font-medium text-[#111216] hover:border-[#111216] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1 text-[13px] font-medium text-[#111216] hover:border-[#111216] disabled:opacity-60"
             >
               {savedFlag ? (
                 <>
@@ -396,7 +402,7 @@ export function OutreachStudio({
               ) : (
                 <>
                   <Save className="h-3.5 w-3.5" />
-                  {saving ? "Saving..." : "Save Details"}
+                  {saving ? "Saving..." : "Save"}
                 </>
               )}
             </button>
@@ -405,39 +411,39 @@ export function OutreachStudio({
 
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="block">
-            <span className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[#4B4F5C]">
-              <User className="h-3 w-3" /> Contact / Owner
+            <span className="mb-1 flex items-center gap-1 text-[12px] font-medium text-[#4B4F5C]">
+              <User className="h-3 w-3" /> Owner or manager
             </span>
             <input
               type="text"
               value={contactName}
               onChange={(e) => setContactName(e.target.value)}
-              placeholder="Owner / Manager"
-              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[13px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
+              placeholder="Not listed"
+              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[14px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
             />
           </label>
           <label className="block">
-            <span className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[#4B4F5C]">
-              <Phone className="h-3 w-3" /> Phone / WhatsApp
+            <span className="mb-1 flex items-center gap-1 text-[12px] font-medium text-[#4B4F5C]">
+              <Phone className="h-3 w-3" /> Phone
             </span>
             <input
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+1 512 555 0199"
-              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 font-mono text-[12.5px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
+              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[13px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
             />
           </label>
           <label className="block">
-            <span className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[#4B4F5C]">
-              <Mail className="h-3 w-3" /> Email Address
+            <span className="mb-1 flex items-center gap-1 text-[12px] font-medium text-[#4B4F5C]">
+              <Mail className="h-3 w-3" /> Email
             </span>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="owner@business.com"
-              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 font-mono text-[12.5px] text-[#111216] outline-none focus:border-blue-600 focus:bg-white"
+              placeholder="Not listed"
+              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[13px] text-[#111216] outline-none focus:border-blue-600 focus:bg-white"
             />
           </label>
         </div>
@@ -447,19 +453,19 @@ export function OutreachStudio({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECE9E0] pb-3">
           <div>
             <h3 className="text-[14px] font-bold text-[#111216]">
-              Choose Outreach Channel
+              Your message
             </h3>
-            <p className="text-[12px] text-[#4B4F5C]">
-              Switch follow-up day or tone, then launch directly on WhatsApp or Email.
+            <p className="text-[13px] text-[#4B4F5C]">
+              Edit the text if you like. You send it from your own account.
             </p>
           </div>
           <div className="inline-flex rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-1">
             <button
               type="button"
               onClick={() => setChannel("whatsapp")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-semibold transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition-all ${
                 channel === "whatsapp"
-                  ? "bg-emerald-600 text-white"
+                  ? "bg-emerald-700 text-white"
                   : "text-[#4B4F5C] hover:text-[#111216]"
               }`}
             >
@@ -469,7 +475,7 @@ export function OutreachStudio({
             <button
               type="button"
               onClick={() => setChannel("email")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-semibold transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition-all ${
                 channel === "email"
                   ? "bg-blue-600 text-white"
                   : "text-[#4B4F5C] hover:text-[#111216]"
@@ -484,37 +490,37 @@ export function OutreachStudio({
         {/* 3-Step Follow-up Sequence Selector */}
         {sequence.length > 0 ? (
           <div className="mt-3 flex flex-wrap items-center gap-1.5 border-b border-[#ECE9E0] pb-3">
-            <span className="mr-1 inline-flex items-center gap-1 font-mono text-[10.5px] uppercase text-[#7C8190]">
+            <span className="mr-1 inline-flex items-center gap-1 text-[12px] text-[#5F6472]">
               <CalendarClock className="h-3 w-3" />
-              Sequence:
+              When
             </span>
             {sequence.map((step, idx) => (
               <button
                 key={step.step}
                 type="button"
                 onClick={() => handleSelectSequenceTouch(idx)}
-                className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
                   activeTouchIdx === idx
                     ? "bg-[#111216] text-white"
                     : "border border-[#E4E1D8] bg-[#FAF9F5] text-[#4B4F5C] hover:text-[#111216]"
                 }`}
               >
-                {step.step}
+                {step.step.split(" · ")[0]}
               </button>
             ))}
           </div>
         ) : null}
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="flex items-center gap-1 font-mono text-[10.5px] uppercase text-[#7C8190]">
+          <span className="flex items-center gap-1 text-[12px] text-[#5F6472]">
             <RefreshCw className="h-3 w-3" />
-            Tone:
+            Tone
           </span>
           {(
             [
               ["consultative", "Consultative"],
-              ["casual", "Direct & Casual"],
-              ["ultra_short", "Ultra-Short 2-Liner"],
+              ["casual", "Casual"],
+              ["ultra_short", "Very short"],
             ] as const
           ).map(([tId, tLabel]) => (
             <button
@@ -522,7 +528,7 @@ export function OutreachStudio({
               type="button"
               disabled={regeneratingTone !== null}
               onClick={() => handleRegenerateTone(tId)}
-              className="inline-flex items-center gap-1 rounded-md border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1 text-[11.5px] font-medium text-[#111216] hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-md border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1 text-[12px] font-medium text-[#111216] hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50"
             >
               {regeneratingTone === tId ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -534,17 +540,17 @@ export function OutreachStudio({
 
         {channel === "whatsapp" ? (
           <div className="mt-4 space-y-3">
-            <div className="flex items-center justify-between text-[12px]">
+            <div className="flex items-center justify-between gap-3 text-[14px]">
               <span className="text-[#4B4F5C]">
-                Target WhatsApp:{" "}
-                <strong className="font-mono text-emerald-700">
-                  {normalizedWaDigits ? `+${normalizedWaDigits}` : "Not available — enter phone above"}
+                To{" "}
+                <strong className="text-emerald-700">
+                  {normalizedWaDigits ? `+${normalizedWaDigits}` : "No WhatsApp number. Add one above."}
                 </strong>
               </span>
               <button
                 type="button"
                 onClick={() => handleCopy("wa", waMessage)}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#4B4F5C] hover:text-[#111216]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[14px] font-medium text-[#4B4F5C] hover:text-[#111216]"
               >
                 {copiedKey === "wa" ? (
                   <>
@@ -558,43 +564,43 @@ export function OutreachStudio({
               </button>
             </div>
             <textarea
-              rows={5}
+              rows={7}
               value={waMessage}
               onChange={(e) => setWaMessage(e.target.value)}
-              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-3 text-[13.5px] leading-relaxed text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
+              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-3 text-[14px] leading-relaxed text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
             />
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button
                 type="button"
                 onClick={handleSaveEdits}
-                className="rounded-lg border border-[#E4E1D8] px-3 py-2 text-[12.5px] font-medium text-[#111216] hover:border-[#111216]"
+                className="rounded-lg border border-[#E4E1D8] px-3 py-2 text-[13px] font-medium text-[#111216] hover:border-[#111216]"
               >
-                Save Draft
+                Save text
               </button>
               <button
                 type="button"
                 onClick={handleLaunchWhatsApp}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-emerald-700"
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-[14px] font-bold text-white transition-colors hover:bg-emerald-800"
               >
                 <MessageCircle className="h-4 w-4" />
-                Open &amp; Send on WhatsApp
+                Open in WhatsApp
                 <ArrowUpRight className="h-4 w-4" />
               </button>
             </div>
           </div>
         ) : (
           <div className="mt-4 space-y-3">
-            <div className="flex items-center justify-between text-[12px]">
+            <div className="flex items-center justify-between gap-3 text-[14px]">
               <span className="text-[#4B4F5C]">
-                Recipient:{" "}
-                <strong className="font-mono text-blue-700">
-                  {email || "No email captured — add above"}
+                To{" "}
+                <strong className="text-blue-700">
+                  {email || "No email. Add one above."}
                 </strong>
               </span>
               <button
                 type="button"
                 onClick={() => handleCopy("email", `Subject: ${emailSubject}\n\n${emailBody}`)}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#4B4F5C] hover:text-[#111216]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[14px] font-medium text-[#4B4F5C] hover:text-[#111216]"
               >
                 {copiedKey === "email" ? (
                   <>
@@ -608,38 +614,38 @@ export function OutreachStudio({
               </button>
             </div>
             <div>
-              <span className="mb-1 block text-[11px] font-medium text-[#4B4F5C]">Subject Line</span>
+              <span className="mb-1 block text-[12px] font-medium text-[#4B4F5C]">Subject</span>
               <input
                 type="text"
                 value={emailSubject}
                 onChange={(e) => setEmailSubject(e.target.value)}
-                className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-3 py-2 text-[13px] font-medium text-[#111216] outline-none focus:border-blue-600 focus:bg-white"
+                className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-3 py-2 text-[14px] font-medium text-[#111216] outline-none focus:border-blue-600 focus:bg-white"
               />
             </div>
             <div>
-              <span className="mb-1 block text-[11px] font-medium text-[#4B4F5C]">Email Body</span>
+              <span className="mb-1 block text-[12px] font-medium text-[#4B4F5C]">Message</span>
               <textarea
                 rows={7}
                 value={emailBody}
                 onChange={(e) => setEmailBody(e.target.value)}
-                className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-3 text-[13.5px] leading-relaxed text-[#111216] outline-none focus:border-blue-600 focus:bg-white"
+                className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-3 text-[14px] leading-relaxed text-[#111216] outline-none focus:border-blue-600 focus:bg-white"
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button
                 type="button"
                 onClick={handleSaveEdits}
-                className="rounded-lg border border-[#E4E1D8] px-3 py-2 text-[12.5px] font-medium text-[#111216] hover:border-[#111216]"
+                className="rounded-lg border border-[#E4E1D8] px-3 py-2 text-[13px] font-medium text-[#111216] hover:border-[#111216]"
               >
-                Save Draft
+                Save text
               </button>
               <button
                 type="button"
                 onClick={handleLaunchEmail}
-                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-blue-700"
+                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-[14px] font-bold text-white transition-colors hover:bg-blue-700"
               >
                 <Mail className="h-4 w-4" />
-                Open in Mail Client
+                Open in email
                 <ArrowUpRight className="h-4 w-4" />
               </button>
             </div>
@@ -647,38 +653,38 @@ export function OutreachStudio({
         )}
 
         {actionFeedback ? (
-          <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12px] font-medium text-emerald-900">
+          <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] font-medium text-emerald-900">
             {actionFeedback}
           </p>
         ) : null}
       </div>
 
       <div className="rounded-xl border border-[#E4E1D8] bg-white p-4">
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4B4F5C]">
-          Internal Notes
+        <span className="text-[12px] font-semibold text-[#4B4F5C]">
+          Notes
         </span>
         <textarea
           rows={2}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Log call outcome, best time to follow up, or decision-maker details..."
-          className="mt-2 w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-2.5 text-[13px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
+          placeholder="What they said, when to call again, who to ask for"
+          className="mt-2 w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-2.5 text-[14px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
         />
 
         {lead.outreach_events && lead.outreach_events.length > 0 ? (
           <div className="mt-4 border-t border-[#ECE9E0] pt-3">
-            <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#7C8190]">
-              Outreach History
+            <span className="text-[12px] font-semibold text-[#5F6472]">
+              Messages opened
             </span>
             <ul className="mt-2 space-y-2">
               {lead.outreach_events.map((ev) => (
                 <li
                   key={ev.id}
-                  className="flex items-center justify-between rounded-lg border border-[#ECE9E0] bg-[#FAF9F5] px-3 py-2 text-[12px]"
+                  className="flex items-center justify-between rounded-lg border border-[#ECE9E0] bg-[#FAF9F5] px-3 py-2 text-[13px]"
                 >
                   <div className="flex items-center gap-2">
                     <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                      className={`rounded px-1.5 py-0.5 text-[12px] font-semibold ${
                         ev.channel === "whatsapp"
                           ? "bg-emerald-100 text-emerald-800"
                           : "bg-blue-100 text-blue-800"
@@ -686,9 +692,9 @@ export function OutreachStudio({
                     >
                       {ev.channel}
                     </span>
-                    <span className="font-mono text-[#111216]">{ev.recipient}</span>
+                    <span className="text-[#111216]">{ev.recipient}</span>
                   </div>
-                  <span className="font-mono text-[11px] text-[#7C8190]">
+                  <span className="text-[12px] text-[#5F6472]">
                     {new Date(ev.created_at).toLocaleString()}
                   </span>
                 </li>

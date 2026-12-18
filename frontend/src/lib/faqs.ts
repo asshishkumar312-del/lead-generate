@@ -14,7 +14,7 @@ export const FAQS = [
   },
   {
     q: "What comes inside the Excel and CSV download?",
-    a: "Business name, category, contact name, phone, WhatsApp-ready number, email, website, social links, address, lead score, buying clues, approach tips and a ready-made email and WhatsApp message. CSV is free; Excel (.xlsx) with a campaign summary tab comes with any credit pack.",
+    a: "Business name, type, phone, WhatsApp link for mobile numbers, email, website, best way to contact, owner name when it is public, address, opening hours, social links, lead score, notes on what we noticed, and a ready-made email and WhatsApp message. CSV is free; Excel (.xlsx), with separate sheets for leads, messages and a summary, comes with any credit pack.",
   },
   {
     q: "What if a business has no email at first?",

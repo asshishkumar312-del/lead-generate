@@ -2,7 +2,7 @@
 
 import createGlobe from "cobe";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Globe2, MapPin } from "lucide-react";
+import { CheckCircle2, MapPin } from "lucide-react";
 
 export interface GlobeCityNode {
   id: string;
@@ -26,8 +26,8 @@ export const GLOBE_NODES: GlobeCityNode[] = [
     presetId: "austin-restaurants",
     coords: [30.2672, -97.7431],
     dial: "+1",
-    sampleBiz: "Bouldin Creek Cafe",
-    sampleEmail: "info@bouldincreek.com",
+    sampleBiz: "Juniper Table",
+    sampleEmail: "+1 512-555-0101",
     sampleScore: 86,
   },
   {
@@ -38,8 +38,8 @@ export const GLOBE_NODES: GlobeCityNode[] = [
     presetId: "london-dental",
     coords: [51.5072, -0.1276],
     dial: "+44",
-    sampleBiz: "Soho Smile Studio",
-    sampleEmail: "appointments@sohosmile.co.uk",
+    sampleBiz: "Example Dental Studio",
+    sampleEmail: "+44 20 7946 0018",
     sampleScore: 92,
   },
   {
@@ -50,8 +50,8 @@ export const GLOBE_NODES: GlobeCityNode[] = [
     presetId: "dubai-hotels",
     coords: [25.2048, 55.2708],
     dial: "+971",
-    sampleBiz: "XVA Art Hotel",
-    sampleEmail: "stay@xvahotel.com",
+    sampleBiz: "Example Courtyard Hotel",
+    sampleEmail: "hello@hotel.example.com",
     sampleScore: 89,
   },
   {
@@ -62,8 +62,8 @@ export const GLOBE_NODES: GlobeCityNode[] = [
     presetId: "bengaluru-cafes",
     coords: [12.9716, 77.5946],
     dial: "+91",
-    sampleBiz: "Third Wave Indiranagar",
-    sampleEmail: "hello@thirdwave.in",
+    sampleBiz: "Example Coffee House",
+    sampleEmail: "hello@coffee.example.com",
     sampleScore: 88,
   },
 ];
@@ -223,33 +223,22 @@ export function InteractiveGlobe3D({
           style={{ contain: "layout paint size" }}
         />
 
-        {/* Floating Top-Left Coordinate Pill */}
-        <div className="pointer-events-none absolute left-2 top-6 hidden rounded-xl border border-[#E4E1D8] bg-white/92 px-3 py-2 shadow-sm backdrop-blur-md sm:block">
-          <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold text-emerald-700">
-            <Globe2 className="h-3 w-3" />
-            DRAG TO ROTATE 3D GLOBE
-          </div>
-          <div className="mt-0.5 font-mono text-[11px] font-medium text-[#111216]">
-            {activeNode.coords[0].toFixed(2)}° N · {activeNode.coords[1].toFixed(2)}° E
-          </div>
-        </div>
-
         {/* Floating Bottom-Right Live Lead Beacon Card */}
         <div className="hidden sm:block sm:absolute sm:bottom-4 sm:right-2 sm:w-[290px]">
           <div className="rounded-2xl border border-[#E4E1D8] bg-white/95 p-3.5 shadow-[0_18px_40px_-12px_rgba(17,18,22,0.18)] backdrop-blur-md">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase text-emerald-700">
+              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">
                 <CheckCircle2 className="h-3 w-3" />
-                {activeNode.city} · {activeNode.dial}
+                Example in {activeNode.city}
               </span>
-              <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[12px] font-bold text-emerald-800">
                 {activeNode.sampleScore}/100
               </span>
             </div>
             <p className="mt-1.5 text-[14px] font-bold text-[#111216]">
               {activeNode.sampleBiz}
             </p>
-            <p className="truncate font-mono text-[11px] text-blue-700">
+            <p className="truncate text-[13px] text-[#4B4F5C]">
               {activeNode.sampleEmail}
             </p>
           </div>
@@ -260,18 +249,18 @@ export function InteractiveGlobe3D({
       <div className="mb-3 w-full max-w-[330px] sm:hidden">
         <div className="rounded-2xl border border-[#E4E1D8] bg-white p-3.5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase text-emerald-700">
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">
               <CheckCircle2 className="h-3 w-3" />
-              {activeNode.city} · {activeNode.dial}
+              Example in {activeNode.city}
             </span>
-            <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[12px] font-bold text-emerald-800">
               {activeNode.sampleScore}/100
             </span>
           </div>
-          <p className="mt-1 text-[13.5px] font-bold text-[#111216]">
+          <p className="mt-1 text-[14px] font-bold text-[#111216]">
             {activeNode.sampleBiz}
           </p>
-          <p className="truncate font-mono text-[11px] text-blue-700">
+          <p className="truncate text-[13px] text-[#4B4F5C]">
             {activeNode.sampleEmail}
           </p>
         </div>
@@ -286,9 +275,9 @@ export function InteractiveGlobe3D({
               key={node.id}
               type="button"
               onClick={() => onSelectCity(node)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium transition-all ${
+              className={`inline-flex items-center min-h-10 gap-1.5 rounded-full border px-3.5 py-1 text-[14px] font-medium transition-all ${
                 active
-                  ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
+                  ? "border-emerald-700 bg-emerald-700 text-white shadow-sm"
                   : "border-[#E4E1D8] bg-white text-[#4B4F5C] hover:border-[#111216] hover:text-[#111216]"
               }`}
             >

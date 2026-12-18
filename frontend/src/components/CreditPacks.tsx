@@ -13,11 +13,11 @@ import type { BillingInfo, CreditPack, Currency, UserAccount } from "@/lib/types
  */
 export const PACK_FEATURES = [
   "Every lead in full: name, phone, email, website and address",
-  "1 credit = 1 business found. Credits never expire",
-  "Excel (.xlsx) export with a campaign summary tab, plus CSV",
+  "1 credit shows 1 business in full. Credits never expire",
+  "Excel file with leads, messages and a summary, plus CSV",
   "Deep website scan for owner names, emails and WhatsApp links",
   "Ready-to-send email and WhatsApp messages in 3 tones",
-  "3-step follow-up plan and a pipeline board to track replies",
+  "Two follow-up messages, and a board to track replies",
   "Skips businesses you already have, so every search brings new ones",
 ];
 
@@ -96,7 +96,7 @@ export function CreditPacks({
               type="button"
               aria-pressed={currency === cur}
               onClick={() => setCurrency(cur)}
-              className={`rounded-full px-4 py-1.5 text-[12.5px] font-semibold transition-all ${
+              className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all ${
                 currency === cur ? "bg-[#111216] text-white" : "text-[#4B4F5C] hover:text-[#111216]"
               }`}
             >
@@ -104,11 +104,11 @@ export function CreditPacks({
             </button>
           ))}
         </div>
-        <span className="text-[12px] text-[#7C8190]">One-time payment. No subscription.</span>
+        <span className="text-[13px] text-[#5F6472]">One-time payment. No subscription.</span>
       </div>
 
       {info.test_mode ? (
-        <p className="mx-auto mt-3 max-w-md rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-center text-[12px] text-amber-900">
+        <p className="mx-auto mt-3 max-w-md rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-center text-[13px] text-amber-900">
           Test mode: payments use Razorpay test cards and no real money moves.
         </p>
       ) : null}
@@ -125,30 +125,30 @@ export function CreditPacks({
               }`}
             >
               {pack.popular ? (
-                <span className="absolute -top-2.5 right-4 rounded-full bg-emerald-600 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
+                <span className="absolute -top-2.5 right-4 rounded-full bg-emerald-700 px-2.5 py-0.5 text-[12px] font-semibold text-white">
                   Best value
                 </span>
               ) : null}
               <h3 className="text-[17px] font-bold text-[#111216]">{pack.label}</h3>
-              {!compact ? <p className="mt-1 text-[13px] text-[#4B4F5C]">{pack.blurb}</p> : null}
+              {!compact ? <p className="mt-1 text-[14px] text-[#4B4F5C]">{pack.blurb}</p> : null}
               <p className="mt-4 flex items-baseline gap-1.5">
                 <span className="text-[34px] font-extrabold tracking-[-0.03em] text-[#111216]">{formatMoney(price, currency)}</span>
-                <span className="text-[12.5px] text-[#7C8190]">one time</span>
+                <span className="text-[13px] text-[#5F6472]">one time</span>
               </p>
-              <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-[12px] font-semibold text-emerald-800">
+              <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-800">
                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                {pack.credits.toLocaleString("en-IN")} lead credits
+                {pack.credits.toLocaleString("en-IN")} credits
               </p>
-              <p className="mt-1.5 text-[11.5px] text-[#7C8190]">
+              <p className="mt-1.5 text-[12px] text-[#5F6472]">
                 About {currency === "INR" ? `₹${perLead.toFixed(2)}` : `${(perLead * 100).toFixed(1)}¢`} per business
               </p>
               <button
                 type="button"
                 onClick={() => buy(pack)}
                 disabled={busy !== null || !info.checkout_enabled}
-                className={`mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl text-[13.5px] font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
                   pack.popular
-                    ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                    ? "bg-emerald-700 text-white hover:bg-emerald-800"
                     : "border border-[#E4E1D8] bg-[#FAF9F5] text-[#111216] hover:bg-[#F3F1EA]"
                 }`}
               >
@@ -163,7 +163,7 @@ export function CreditPacks({
       {notice ? (
         <p
           role="status"
-          className={`mt-4 rounded-lg px-3 py-2 text-center text-[13px] ${
+          className={`mt-4 rounded-lg px-3 py-2 text-center text-[14px] ${
             notice.kind === "ok" ? "border border-emerald-200 bg-emerald-50 text-emerald-900" : "border border-red-200 bg-red-50 text-red-800"
           }`}
         >
@@ -174,10 +174,10 @@ export function CreditPacks({
       {!compact ? (
         <div className="mt-8 grid gap-6 rounded-2xl border border-[#E4E1D8] bg-white p-6 md:grid-cols-2">
           <div>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-emerald-700">Every pack includes</p>
+            <p className="text-[13px] font-semibold text-emerald-700">Every pack includes</p>
             <ul className="mt-3 space-y-2">
               {PACK_FEATURES.map((f) => (
-                <li key={f} className="flex gap-2 text-[13.5px] text-[#111216]">
+                <li key={f} className="flex gap-2 text-[14px] text-[#111216]">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
                   {f}
                 </li>
@@ -185,16 +185,16 @@ export function CreditPacks({
             </ul>
           </div>
           <div>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#7C8190]">Free</p>
+            <p className="text-[13px] font-semibold text-[#5F6472]">Free</p>
             <ul className="mt-3 space-y-2">
               {FREE_FEATURES(info).map((f) => (
-                <li key={f} className="flex gap-2 text-[13.5px] text-[#4B4F5C]">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#7C8190]" aria-hidden="true" />
+                <li key={f} className="flex gap-2 text-[14px] text-[#4B4F5C]">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#5F6472]" aria-hidden="true" />
                   {f}
                 </li>
               ))}
             </ul>
-            <p className="mt-5 flex gap-2 text-[12px] text-[#7C8190]">
+            <p className="mt-5 flex gap-2 text-[13px] text-[#5F6472]">
               <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
               Secure payment by Razorpay (cards, UPI, net banking). We never see your card details.
             </p>

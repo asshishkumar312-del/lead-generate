@@ -3,12 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  ArrowRight,
   Building2,
   Lock,
   Mail,
   ShieldCheck,
-  Sparkles,
   User,
   X,
 } from "lucide-react";
@@ -73,39 +71,23 @@ export function UpgradeModal({
       onClick={onClose}
     >
       <div
-        className="paper-card relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl p-6 sm:p-8"
+        className="paper-card relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl p-5 sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close modal"
-          className="absolute right-5 top-5 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-1.5 text-[#4B4F5C] hover:text-[#111216]"
+          className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-1.5 text-[#4B4F5C] hover:text-[#111216]"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-800">
-          {!user ? (
-            <>
-              <Sparkles className="h-3.5 w-3.5" />
-              25 Free Credits Waiting
-            </>
-          ) : (
-            <>
-              <Lock className="h-3.5 w-3.5" />
-              {lockedCount > 0
-                ? `${lockedCount} More Leads Ready to Unlock`
-                : "Unlock Full Toolyconvert Leads Access"}
-            </>
-          )}
-        </div>
-
-        <h2 className="mt-3 text-[24px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[30px]">
+        <h2 className="pr-10 text-[22px] leading-tight font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[30px]">
           {reason ||
             (!user
-              ? "Sign up free in 10 seconds to launch your search."
-              : "Reveal every blurred phone, email, and Excel row instantly.")}
+              ? "Create a free account to run your search"
+              : "See every business in full")}
         </h2>
 
         {user ? (
@@ -122,7 +104,7 @@ export function UpgradeModal({
         )}
 
         {error ? (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700">
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[14px] font-medium text-rose-700">
             {error}
           </div>
         ) : null}
@@ -136,13 +118,13 @@ export function UpgradeModal({
                   setAuthTab("register");
                   setError(null);
                 }}
-                className={`rounded-lg px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+                className={`rounded-lg px-4 py-1.5 text-[13px] font-bold transition-colors ${
                   authTab === "register"
-                    ? "bg-emerald-600 text-white"
+                    ? "bg-emerald-700 text-white"
                     : "text-[#4B4F5C] hover:text-[#111216]"
                 }`}
               >
-                Create Free Account
+                Sign up
               </button>
               <button
                 type="button"
@@ -150,13 +132,13 @@ export function UpgradeModal({
                   setAuthTab("login");
                   setError(null);
                 }}
-                className={`rounded-lg px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+                className={`rounded-lg px-4 py-1.5 text-[13px] font-bold transition-colors ${
                   authTab === "login"
                     ? "bg-[#111216] text-white"
                     : "text-[#4B4F5C] hover:text-[#111216]"
                 }`}
               >
-                I Already Have an Account
+                Log in
               </button>
             </div>
 
@@ -164,24 +146,24 @@ export function UpgradeModal({
               {authTab === "register" ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="relative">
-                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6472]" />
                     <input
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Your full name *"
-                      className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[13.5px] text-[#111216] outline-none focus:border-emerald-600"
+                      className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[14px] text-[#111216] outline-none focus:border-emerald-600"
                     />
                   </div>
                   <div className="relative">
-                    <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+                    <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6472]" />
                     <input
                       type="text"
                       value={company}
                       onChange={(e) => setCompany(e.target.value)}
                       placeholder="Company or Agency (optional)"
-                      className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[13.5px] text-[#111216] outline-none focus:border-emerald-600"
+                      className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[14px] text-[#111216] outline-none focus:border-emerald-600"
                     />
                   </div>
                 </div>
@@ -189,18 +171,18 @@ export function UpgradeModal({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6472]" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Work email *"
-                    className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[13.5px] text-[#111216] outline-none focus:border-emerald-600"
+                    className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[14px] text-[#111216] outline-none focus:border-emerald-600"
                   />
                 </div>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6472]" />
                   <input
                     type="password"
                     required
@@ -208,7 +190,7 @@ export function UpgradeModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={authTab === "register" ? "Password (min 6 chars) *" : "Password *"}
-                    className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[13.5px] text-[#111216] outline-none focus:border-emerald-600"
+                    className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[14px] text-[#111216] outline-none focus:border-emerald-600"
                   />
                 </div>
               </div>
@@ -216,14 +198,13 @@ export function UpgradeModal({
               <button
                 type="submit"
                 disabled={authBusy}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-[14px] font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-[14px] font-bold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-60"
               >
                 {authBusy
                   ? "Signing in..."
                   : authTab === "register"
-                  ? "Claim 25 Free Credits & Continue"
-                  : "Log In & Continue"}
-                <ArrowRight className="h-4 w-4" />
+                  ? "Create account and continue"
+                  : "Log in and continue"}
               </button>
             </form>
           </div>
@@ -239,13 +220,13 @@ export function UpgradeModal({
           </div>
         )}
 
-        <div className="mt-5 flex items-center justify-between border-t border-[#ECE9E0] pt-4 text-[12px] text-[#7C8190]">
+        <div className="mt-5 flex items-center justify-between border-t border-[#ECE9E0] pt-4 text-[13px] text-[#5F6472]">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
             Blurred leads you already found unlock as soon as you buy a pack
           </span>
-          <Link href="/pricing" onClick={onClose} className="font-semibold text-blue-700 hover:underline">
-            See pricing →
+          <Link href="/pricing" onClick={onClose} className="font-semibold shrink-0 text-emerald-700 underline">
+            See pricing
           </Link>
         </div>
       </div>

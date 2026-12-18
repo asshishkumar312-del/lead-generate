@@ -248,10 +248,10 @@ def score_and_craft_outreach(
 
     if has_email:
         score += 22
-        signals.append("Direct public email verified")
+        signals.append("Public email found")
     if has_phone:
         score += 18
-        signals.append("Direct phone number available")
+        signals.append("Phone number available")
     if has_wa:
         score += 6
     if site_audit.get("wa_on_site"):
@@ -342,10 +342,12 @@ def score_and_craft_outreach(
         strategy_parts.append(
             "Send a short plain-text email first with one specific idea, then follow up on WhatsApp or phone 2 days later."
         )
-    else:
+    elif has_phone:
         strategy_parts.append(
-            "No email or WhatsApp captured yet — call the listed phone number during off-peak hours and ask for the best email."
+            "This looks like a landline: call during off-peak hours and ask for the best email or mobile."
         )
+    else:
+        strategy_parts.append("No phone or email is public: visit in person or message them on social media.")
 
     approach_strategy = " ".join(strategy_parts)
 

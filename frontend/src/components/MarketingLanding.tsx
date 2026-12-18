@@ -7,18 +7,13 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
-  CalendarClock,
   Check,
   ChevronDown,
-  Download,
   FileSpreadsheet,
   Kanban,
-  MapPin,
   MessageCircle,
   Search,
   Sparkles,
-  X,
-  Zap,
 } from "lucide-react";
 import { getSampleExportUrl } from "@/lib/api";
 import { CreditPacks } from "./CreditPacks";
@@ -26,41 +21,30 @@ import { HowItWorksVideoPlayer } from "./HowItWorksVideoPlayer";
 import { GLOBE_NODES, InteractiveGlobe3D } from "./InteractiveGlobe3D";
 import { SpotlightCard } from "./SpotlightCard";
 
-const MARQUEE_ITEMS = [
-  "12+ LOCAL INDUSTRIES",
-  "PUBLIC PHONES & EMAILS",
-  "READY-TO-SEND WHATSAPP",
-  "3-DAY FOLLOW-UP MESSAGES",
-  "VISUAL PIPELINE BOARD",
-  "CLEAN EXCEL DOWNLOADS",
-  "WORKS WORLDWIDE",
-  "ZERO TECH SKILLS NEEDED",
-];
-
 const SIMPLE_STEPS = [
   {
     step: "01",
     title: "Pick who you want to sell to",
     description:
-      "Choose an industry (like Restaurants, Dental Clinics, or Salons), type any city or area, and write a one-line note about your offer.",
+      "Pick a business type, such as restaurants or dental clinics, type a city, and say what you offer.",
     icon: Search,
     accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
   },
   {
     step: "02",
-    title: "Get public contacts & buying clues",
+    title: "Get their public contacts",
     description:
-      "Toolyconvert Leads gathers listed phone numbers, emails, WhatsApp links, and social pages — and spots easy wins like missing booking buttons.",
+      "We collect the phone numbers, emails and social pages that businesses publish, and note things you can help with, like a missing website.",
     icon: Sparkles,
-    accent: "text-blue-700 bg-blue-50 border-blue-200",
+    accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
   },
   {
     step: "03",
-    title: "Export Excel or message in 1 click",
+    title: "Download or send a message",
     description:
-      "Download a neat Excel file, track deals on your visual Pipeline Board, or open WhatsApp & Email pre-filled with a custom 3-day follow-up plan.",
+      "Download the list for Excel, or open WhatsApp or email with the message already written.",
     icon: MessageCircle,
-    accent: "text-amber-700 bg-amber-50 border-amber-200",
+    accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
   },
 ];
 
@@ -69,28 +53,28 @@ const SIMPLE_STEPS = [
 const COMPARISON_ROWS = [
   [
     "Finding local businesses",
-    "Scrolling maps & copying names one by one",
-    "Enter industry + city & get dozens at once",
+    "Scroll a map and copy names one by one",
+    "Type a business and a city once",
   ],
   [
-    "Getting emails & WhatsApp numbers",
-    "Opening 40 websites by hand",
-    "Phones, emails & socials gathered automatically",
+    "Getting emails and phone numbers",
+    "Open each website by hand",
+    "Collected for you from public pages",
   ],
   [
-    "Organizing your list",
-    "Messy copy-pasted spreadsheets",
-    "Spreadsheet, Pipeline Board, Map & clean .XLSX",
+    "Keeping the list in order",
+    "Copy and paste into a spreadsheet",
+    "Table, board, map, CSV and Excel",
   ],
   [
     "Writing the first message",
-    "Sending identical, ignored copy-paste pitches",
-    "Custom pitch + 3-day follow-up plan per lead",
+    "Send everyone the same text",
+    "A message and two follow-ups for each business",
   ],
   [
     "Reaching out",
-    "Typing numbers & formatting country codes manually",
-    "1-Click WhatsApp & Email launch with status tracking",
+    "Type numbers and country codes",
+    "Opens in your WhatsApp or email app",
   ],
 ];
 
@@ -117,7 +101,7 @@ export function MarketingLanding() {
   return (
     <div className="relative overflow-hidden bg-[#FAF9F5]">
       {/* HERO SECTION */}
-      <section className="relative border-b border-[#E4E1D8] light-grid pt-8 pb-20 sm:pt-12 lg:pb-24">
+      <section className="relative border-b border-[#E4E1D8] pt-8 pb-12 sm:pt-12 lg:pb-16">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -134,23 +118,12 @@ export function MarketingLanding() {
             transition={{ duration: 0.55 }}
             className="lg:col-span-6"
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-600" />
-              <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-emerald-800">
-                Built for Business Owners, Agencies &amp; Sales Teams
-              </span>
-            </div>
-
-            <h1 className="mt-6 text-[40px] font-extrabold leading-[1.06] tracking-[-0.035em] text-[#111216] sm:text-[54px] xl:text-[60px]">
-              Find real business customers in any city —{" "}
-              <span className="font-serif italic font-normal text-emerald-700">
-                ready to message
-              </span>{" "}
-              in seconds.
+            <h1 className="text-balance text-[36px] font-extrabold leading-[1.1] tracking-[-0.03em] text-[#111216] sm:text-[52px] xl:text-[58px]">
+              Find businesses to sell to, in any city
             </h1>
 
-            <p className="mt-5 max-w-xl text-[15.5px] leading-[1.65] text-[#4B4F5C] sm:text-[17px]">
-              Pick who you sell to (like Restaurants, Clinics, or Salons), choose any city, and get public phone numbers, emails, Excel downloads, and 1-click WhatsApp &amp; Email messages — zero tech skills required.
+            <p className="mt-5 max-w-xl text-[16px] leading-[1.65] text-[#4B4F5C] sm:text-[17px]">
+              Choose a business type and a city. You get a list with public phone numbers, emails and websites, and a message ready to send to each one.
             </p>
 
             {/* HERO QUICK-LAUNCH SEARCH BAR */}
@@ -160,14 +133,14 @@ export function MarketingLanding() {
             >
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                 <div className="sm:col-span-4">
-                  <label className="block px-2.5 pt-1 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#7C8190]">
-                    Who Do You Sell To?
+                  <label className="block px-2.5 pt-1 text-[12px] font-semibold text-[#5F6472]">
+                    Business type
                   </label>
                   <select
                     value={quickCategory}
                     onChange={(e) => setQuickCategory(e.target.value)}
-                    aria-label="Target business category"
-                    className="w-full bg-transparent px-2.5 pb-1.5 text-[13px] font-semibold text-[#111216] outline-none"
+                    aria-label="Business type"
+                    className="h-9 w-full bg-transparent px-2.5 text-[16px] sm:text-[15px] font-semibold text-[#111216] outline-none"
                   >
                     <option value="restaurants">Restaurants</option>
                     <option value="cafes">Cafes &amp; Bakeries</option>
@@ -185,16 +158,17 @@ export function MarketingLanding() {
                 </div>
 
                 <div className="border-t border-[#ECE9E0] sm:col-span-4 sm:border-l sm:border-t-0">
-                  <label className="block px-2.5 pt-1 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#7C8190]">
-                    City &amp; Country
+                  <label className="block px-2.5 pt-1 text-[12px] font-semibold text-[#5F6472]">
+                    City and country
                   </label>
-                  <div className="flex items-center gap-1 px-2.5 pb-1.5">
+                  <div className="flex items-center gap-1 px-2.5">
                     <input
                       type="text"
                       value={quickCity}
                       onChange={(e) => setQuickCity(e.target.value)}
                       placeholder="City"
-                      className="w-1/2 bg-transparent text-[13px] font-semibold text-[#111216] outline-none placeholder:text-[#9CA3AF]"
+                      aria-label="City"
+                      className="h-9 w-1/2 min-w-0 bg-transparent text-[16px] sm:text-[15px] font-semibold text-[#111216] outline-none placeholder:text-[#5F6472]"
                     />
                     <span className="text-[#D5D1C5]">/</span>
                     <input
@@ -202,7 +176,8 @@ export function MarketingLanding() {
                       value={quickCountry}
                       onChange={(e) => setQuickCountry(e.target.value)}
                       placeholder="Country"
-                      className="w-1/2 bg-transparent text-[13px] text-[#4B4F5C] outline-none placeholder:text-[#9CA3AF]"
+                      aria-label="Country"
+                      className="h-9 w-1/2 min-w-0 bg-transparent text-[16px] sm:text-[15px] text-[#4B4F5C] outline-none placeholder:text-[#5F6472]"
                     />
                   </div>
                 </div>
@@ -210,52 +185,28 @@ export function MarketingLanding() {
                 <div className="sm:col-span-4">
                   <button
                     type="submit"
-                    className="flex h-full w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-emerald-700"
+                    className="flex h-full w-full items-center justify-center gap-2 min-h-12 rounded-xl bg-emerald-700 px-4 py-3 text-[16px] font-bold text-white transition-colors hover:bg-emerald-800"
                   >
                     <Search className="h-4 w-4" />
-                    Find My Leads
-                    <ArrowRight className="h-4 w-4" />
+                    Find leads
                   </button>
                 </div>
               </div>
             </form>
 
-            <div className="mt-7 flex flex-wrap items-center gap-4 border-t border-[#E4E1D8] pt-6 sm:gap-6">
-              <div>
-                <span className="block font-mono text-[18px] font-bold text-[#111216] sm:text-[20px]">
-                  12+ Industries
-                </span>
-                <span className="text-[11.5px] text-[#4B4F5C] sm:text-[12px]">
-                  Or Any Custom Business Type
-                </span>
-              </div>
-              <div className="hidden h-7 w-px bg-[#E4E1D8] sm:block" />
-              <div>
-                <span className="block font-mono text-[18px] font-bold text-emerald-700 sm:text-[20px]">
-                  Excel &amp; CSV
-                </span>
-                <span className="text-[11.5px] text-[#4B4F5C] sm:text-[12px]">
-                  Ready-to-Open Sheets
-                </span>
-              </div>
-              <div className="hidden h-7 w-px bg-[#E4E1D8] sm:block" />
-              <div>
-                <span className="block font-mono text-[18px] font-bold text-blue-700 sm:text-[20px]">
-                  1-Click Send
-                </span>
-                <span className="text-[11.5px] text-[#4B4F5C] sm:text-[12px]">
-                  WhatsApp, Email &amp; Pipeline
-                </span>
-              </div>
-              <a
-                href={getSampleExportUrl()}
-                download
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#DFDCD2] bg-white px-3.5 py-2.5 text-[12px] font-semibold text-[#111216] shadow-xs transition-colors hover:border-emerald-600 hover:text-emerald-700 sm:ml-auto sm:w-auto sm:py-2"
-              >
-                <Download className="h-3.5 w-3.5 text-emerald-600" />
-                Download Sample Excel
+            <p className="mt-4 text-[15px] text-[#4B4F5C]">
+              Your first search is free and needs no account.
+            </p>
+            <p className="mt-1 text-[15px] text-[#4B4F5C]">
+              See a sample file first:{" "}
+              <a href={getSampleExportUrl("xlsx")} download className="inline-block py-1 font-semibold text-emerald-700 underline underline-offset-2">
+                Excel
+              </a>{" "}
+              or{" "}
+              <a href={getSampleExportUrl("csv")} download className="inline-block py-1 font-semibold text-emerald-700 underline underline-offset-2">
+                CSV
               </a>
-            </div>
+            </p>
           </motion.div>
 
           <motion.div
@@ -276,43 +227,14 @@ export function MarketingLanding() {
         </div>
       </section>
 
-      {/* MARQUEE STRIP */}
-      <div className="overflow-hidden border-b border-[#E4E1D8] bg-white py-3.5">
-        <div className="animate-marquee flex items-center gap-10 whitespace-nowrap">
-          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
-            <div
-              key={idx}
-              className="flex items-center gap-3 font-mono text-[11px] font-semibold tracking-[0.14em] text-[#4B4F5C]"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-              <span>{item}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
       {/* PLAIN-ENGLISH 3-STEP HOW IT WORKS FOR BUSINESS OWNERS */}
-      <section className="mx-auto max-w-[1320px] px-4 pt-16 pb-4 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-[1320px] px-4 pt-12 pb-4 sm:px-6 sm:pt-16 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-              How It Works in 3 Simple Steps
-            </span>
-            <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-              From blank screen to{" "}
-              <span className="font-serif italic font-normal text-emerald-700">
-                booked customer calls
-              </span>{" "}
-              in 2 minutes.
+            <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
+              How it works
             </h2>
           </div>
-          <Link
-            href="/workspace"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#111216] px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-emerald-700"
-          >
-            Try It Free Now
-            <ArrowRight className="h-4 w-4" />
-          </Link>
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -330,14 +252,14 @@ export function MarketingLanding() {
                     >
                       <Icon className="h-5 w-5" />
                     </span>
-                    <span className="font-mono text-[12px] font-bold text-[#7C8190]">
-                      STEP {item.step}
+                    <span className="text-[13px] font-bold text-[#5F6472]">
+                      Step {Number(item.step)}
                     </span>
                   </div>
                   <h3 className="mt-5 text-[19px] font-bold text-[#111216]">
                     {item.title}
                   </h3>
-                  <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
                     {item.description}
                   </p>
                 </div>
@@ -354,135 +276,111 @@ export function MarketingLanding() {
       <section className="mx-auto max-w-[1320px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700">
-              Everything Inside Toolyconvert Leads
-            </span>
-            <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-              Built so anyone can win{" "}
-              <span className="font-serif italic font-normal text-blue-700">
-                local business clients
-              </span>
-              .
+            <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
+              What you can do with a list
             </h2>
           </div>
           <Link
             href="/workspace"
-            className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-emerald-700 hover:text-emerald-800"
+            className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-emerald-700 hover:text-emerald-800"
           >
-            Open Lead Studio <ArrowRight className="h-4 w-4" />
+            Find leads <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
           <SpotlightCard className="group overflow-hidden p-0 md:col-span-7">
             <div className="grid h-full grid-cols-1 sm:grid-cols-12">
-              <div className="p-7 sm:col-span-7">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-emerald-700">
-                    <Sparkles className="h-4 w-4" />
-                    Smart Contact Finder
-                  </span>
-                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
-                    WEBSITE CHECKUP
-                  </span>
-                </div>
-                <h3 className="mt-4 text-[22px] font-bold text-[#111216]">
-                  Collects direct emails, WhatsApp links, and website opportunities for you.
+              <div className="p-5 sm:p-7 sm:col-span-7">
+                <h3 className="text-[20px] leading-snug sm:text-[22px] font-bold text-[#111216]">
+                  See who to contact and why
                 </h3>
-                <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-                  Toolyconvert Leads checks business pages automatically to find real emails, owner names, and Instagram/Facebook handles — plus easy selling points like missing online booking or outdated sites. Need more detail? Hit <strong>Deep-Scan Site</strong> on any lead.
+                <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
+                  We read the public pages of each business for emails, owner names and social profiles. We also note what is missing, such as online booking, so you know what to offer.
                 </p>
-                <div className="mt-5 flex flex-wrap gap-2 font-mono text-[11px]">
-                  <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-emerald-800">
-                    ✓ Emails &amp; WhatsApp links
+                <div className="mt-5 flex flex-wrap gap-2 text-[12px]">
+                  <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[#3C404B]">
+                    Emails &amp; WhatsApp links
                   </span>
-                  <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-blue-800">
-                    ✓ Social media links
+                  <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[#3C404B]">
+                    Social media links
                   </span>
-                  <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-amber-800">
-                    ✓ Buying clues spotted
+                  <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[#3C404B]">
+                    What is missing
                   </span>
                 </div>
               </div>
               <div className="relative min-h-[220px] overflow-hidden border-t border-[#E4E1D8] sm:col-span-5 sm:border-l sm:border-t-0">
                 <img
                   src="/images/light-team.jpg"
-                  alt="Sales team using Toolyconvert Leads together"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  alt="A small team planning together at a table"
+                  className="h-full w-full object-cover"
                 />
               </div>
             </div>
           </SpotlightCard>
 
           <SpotlightCard
-            className="p-7 md:col-span-5"
+            className="p-5 sm:p-7 md:col-span-5"
             spotlightColor="rgba(37, 99, 235, 0.08)"
           >
-            <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-blue-700">
-              <MapPin className="h-4 w-4" />
-              City &amp; Dial-Code Check
-            </span>
-            <h3 className="mt-4 text-[22px] font-bold text-[#111216]">
-              Confirms the exact neighborhood and formats WhatsApp numbers automatically.
+            <h3 className="text-[20px] leading-snug sm:text-[22px] font-bold text-[#111216]">
+              Phone numbers you can use
             </h3>
-            <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-              Before searching, Toolyconvert Leads double-checks your city, area, and distance radius — and cleans up every phone number with the right international prefix so WhatsApp works in one tap.
+            <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
+              Every number gets its country code, so it works from anywhere. Mobile numbers open in WhatsApp with one tap, and landlines are marked for a call.
             </p>
-            <div className="mt-5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-3.5 font-mono text-[11.5px] font-medium text-[#4B4F5C]">
-              <div className="flex justify-between">
-                <span>IND → +91</span>
-                <span>GBR → +44</span>
-                <span>USA → +1</span>
-                <span>ARE → +971</span>
-              </div>
+            <div className="mt-5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-3.5 text-[12px] font-medium text-[#4B4F5C]">
+              <dl className="space-y-1.5 text-[14px]">
+                <div className="flex justify-between gap-3">
+                  <dt>On the website</dt>
+                  <dd className="text-[#111216]">098765 43210</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt>In your list</dt>
+                  <dd className="font-semibold text-emerald-700">+91 98765 43210</dd>
+                </div>
+              </dl>
             </div>
           </SpotlightCard>
 
           <SpotlightCard
-            className="p-7 md:col-span-5"
+            className="p-5 sm:p-7 md:col-span-5"
             spotlightColor="rgba(217, 119, 6, 0.08)"
           >
-            <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-amber-700">
-              <Kanban className="h-4 w-4" />
-              Sheet + Pipeline Board + Excel
-            </span>
-            <h3 className="mt-4 text-[22px] font-bold text-[#111216]">
-              View your leads as a Spreadsheet, Kanban Board, Map, or Excel File.
+            <h3 className="text-[20px] leading-snug sm:text-[22px] font-bold text-[#111216]">
+              Work from a table, a board or a map
             </h3>
-            <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-              Move prospects across <strong>New Leads → Qualified → Contacted → Replied</strong>, filter by your highest-scoring targets, or export a polished Excel (.xlsx) workbook with one click.
+            <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
+              Mark each business as new, contacted or replied, filter the best ones, and download the list as CSV or Excel.
             </p>
-            <div className="mt-4 flex flex-wrap gap-2 text-[11.5px] font-semibold text-[#4B4F5C]">
+            <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-semibold text-[#4B4F5C]">
               <span className="inline-flex items-center gap-1 rounded-md border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1">
                 <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
                 Excel &amp; CSV
               </span>
               <span className="inline-flex items-center gap-1 rounded-md border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1">
                 <Kanban className="h-3.5 w-3.5 text-blue-700" />
-                Visual Pipeline
+                Status board
               </span>
             </div>
           </SpotlightCard>
 
           <SpotlightCard className="group overflow-hidden p-0 md:col-span-7">
             <div className="grid h-full grid-cols-1 sm:grid-cols-12">
-              <div className="p-7 sm:col-span-7">
-                <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-emerald-700">
-                  <CalendarClock className="h-4 w-4" />
-                  1-Click Messaging + 3-Day Follow-Ups
-                </span>
-                <h3 className="mt-4 text-[22px] font-bold text-[#111216]">
-                  Never stare at a blank screen — send tailored Day 1, Day 3 &amp; Day 7 messages.
+              <div className="p-5 sm:p-7 sm:col-span-7">
+                <h3 className="text-[20px] leading-snug sm:text-[22px] font-bold text-[#111216]">
+                  First message and follow-ups, already written
                 </h3>
-                <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-                  Click any business row to see &ldquo;How to Approach&rdquo; advice plus a 3-step follow-up sequence for both WhatsApp and Email. Switch tones anytime, click Send, and Toolyconvert Leads marks them contacted automatically.
+                <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
+                  Open a business to get a message for day 1, day 3 and day 7, for WhatsApp and email. Change the tone or edit the text. You send it yourself from your own account.
                 </p>
               </div>
               <div className="relative min-h-[220px] overflow-hidden border-t border-[#E4E1D8] sm:col-span-5 sm:border-l sm:border-t-0">
                 <img
                   src="/images/light-restaurants.jpg"
-                  alt="Modern cafe and restaurant customer"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  alt="A busy cafe"
+                  className="h-full w-full object-cover"
                 />
               </div>
             </div>
@@ -491,51 +389,41 @@ export function MarketingLanding() {
       </section>
 
       {/* WHO USES IT */}
-      <section className="mx-auto max-w-[1320px] px-4 py-16 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-              Who Uses Toolyconvert Leads
-            </span>
-            <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-              Ready-made playbooks for every{" "}
-              <span className="font-serif italic font-normal text-emerald-700">
-                type of business
-              </span>
-              .
+            <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
+              Try an example search
             </h2>
           </div>
           <Link
             href="/workspace"
-            className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#111216] hover:text-emerald-700"
+            className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#111216] hover:text-emerald-700"
           >
-            Explore all 12+ industries <ArrowRight className="h-4 w-4" />
+            All business types <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {[
             {
-              title: "Restaurants, Cafes & Hotels",
-              tag: "POPULAR EXAMPLE",
+              title: "Restaurants in Austin",
               pitch:
-                "Great if you sell online menus, table booking tools, delivery supplies, or restaurant marketing.",
+                "For online menus, table booking, supplies or marketing.",
               img: "/images/light-restaurants.jpg",
               href: "/workspace?preset=austin-restaurants",
             },
             {
-              title: "Dental, Medical & Beauty Clinics",
-              tag: "HIGH VALUE CLIENTS",
+              title: "Dentists in London",
               pitch:
-                "Ideal for offering appointment reminders, local ads, new websites, or clinic equipment.",
+                "For appointment reminders, websites, ads or equipment.",
               img: "/images/light-clinics.jpg",
               href: "/workspace?preset=london-dental",
             },
             {
-              title: "Agencies, Freelancers & Suppliers",
-              tag: "EXCEL + WHATSAPP",
+              title: "Any other business",
               pitch:
-                "Spot businesses without a website, download clean Excel sheets, and message owners in 1 click.",
+                "Type your own, such as plumbers, gyms or schools.",
               img: "/images/light-team.jpg",
               href: "/workspace",
             },
@@ -543,29 +431,26 @@ export function MarketingLanding() {
             <Link
               key={card.title}
               href={card.href}
-              className="paper-card group flex flex-col overflow-hidden rounded-2xl transition-transform duration-200 hover:-translate-y-1"
+              className="paper-card group flex flex-col overflow-hidden rounded-2xl transition-colors hover:border-emerald-600"
             >
-              <div className="relative h-56 overflow-hidden">
+              <div className="relative h-44 overflow-hidden sm:h-52">
                 <img
                   src={card.img}
                   alt={card.title}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="h-full w-full object-cover"
                 />
-                <span className="absolute left-4 top-4 rounded-full bg-white/95 px-2.5 py-1 font-mono text-[10px] font-bold text-emerald-800 shadow-sm">
-                  {card.tag}
-                </span>
               </div>
               <div className="flex flex-1 flex-col justify-between p-6">
                 <div>
                   <h3 className="text-[18px] font-bold text-[#111216] transition-colors group-hover:text-emerald-700">
                     {card.title}
                   </h3>
-                  <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#4B4F5C]">
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-[#4B4F5C]">
                     {card.pitch}
                   </p>
                 </div>
-                <span className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11.5px] font-semibold text-[#111216]">
-                  Try Example Search{" "}
+                <span className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-semibold text-emerald-700">
+                  Open this search
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                 </span>
               </div>
@@ -575,35 +460,32 @@ export function MarketingLanding() {
       </section>
 
       {/* COMPARISON MATRIX */}
-      <section className="mx-auto max-w-[1320px] px-4 py-16 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <div className="max-w-2xl">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-            Save Hours Every Week
-          </span>
-          <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-            Stop spending afternoons copying phone numbers into spreadsheets.
+          <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
+            What it saves you
           </h2>
         </div>
 
         <div className="paper-card mt-8 overflow-hidden rounded-2xl">
-          <div className="hidden border-b border-[#E4E1D8] bg-[#FAF9F5] px-5 py-3.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#7C8190] sm:grid sm:grid-cols-3">
-            <span>What You Need</span>
-            <span>The Old Manual Way</span>
+          <div className="hidden border-b border-[#E4E1D8] bg-[#FAF9F5] px-5 py-3.5 text-[12px] font-semibold text-[#5F6472] sm:grid sm:grid-cols-3">
+            <span>Task</span>
+            <span>By hand</span>
             <span className="text-emerald-700">With Toolyconvert Leads</span>
           </div>
-          {COMPARISON_ROWS.map(([label, manual, vantage]) => (
+          {COMPARISON_ROWS.map(([label, manual, ours]) => (
             <div
               key={label}
-              className="grid grid-cols-1 gap-2 border-b border-[#ECE9E0] px-5 py-4 text-[13.5px] last:border-b-0 sm:grid-cols-3 sm:items-center"
+              className="grid grid-cols-1 gap-2 border-b border-[#ECE9E0] px-5 py-4 text-[14px] last:border-b-0 sm:grid-cols-3 sm:items-center"
             >
               <span className="font-bold text-[#111216] sm:font-semibold">{label}</span>
-              <span className="text-[12.5px] text-[#7C8190] sm:text-[13.5px]">
-                <span className="mr-1 font-semibold sm:hidden">Old way:</span>
+              <span className="text-[13px] text-[#5F6472] sm:text-[13.5px]">
+                <span className="mr-1 font-semibold sm:hidden">By hand:</span>
                 {manual}
               </span>
               <span className="inline-flex items-center gap-2 font-semibold text-emerald-700">
                 <Check className="h-4 w-4 shrink-0" />
-                {vantage}
+                {ours}
               </span>
             </div>
           ))}
@@ -611,14 +493,10 @@ export function MarketingLanding() {
       </section>
 
       {/* PRICING */}
-      <section id="pricing" className="mx-auto max-w-[1320px] px-4 py-20 sm:px-6 lg:px-8">
+      <section id="pricing" className="mx-auto max-w-[1320px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-            Simple pricing
-          </span>
-          <h2 className="mt-2 text-[34px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[44px]">
-            Pay once for{" "}
-            <span className="font-serif italic font-normal text-emerald-700">new clients</span>, not every month.
+          <h2 className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[44px]">
+            Pay once, use it when you need it
           </h2>
           <p className="mt-3 text-[15.5px] text-[#4B4F5C]">
             One credit is one business with its full contact details. Try a search free, sign up for 25 free credits,
@@ -633,11 +511,8 @@ export function MarketingLanding() {
       {/* FAQ ACCORDION */}
       <section className="mx-auto max-w-[920px] px-4 pb-20 sm:px-6 lg:px-8">
         <div className="text-center">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700">
-            Questions &amp; Answers
-          </span>
-          <h2 className="mt-2 text-[28px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[36px]">
-            Quick answers before you start
+          <h2 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[36px]">
+            Questions and answers
           </h2>
         </div>
 
@@ -668,7 +543,7 @@ export function MarketingLanding() {
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.2 }}
                     >
-                      <div className="border-t border-[#ECE9E0] px-6 py-4 text-[13.5px] leading-relaxed text-[#4B4F5C]">
+                      <div className="border-t border-[#ECE9E0] px-6 py-4 text-[15px] leading-relaxed text-[#4B4F5C]">
                         {item.a}
                       </div>
                     </motion.div>
@@ -681,33 +556,28 @@ export function MarketingLanding() {
       </section>
 
       {/* FINAL CTA */}
-      <section className="border-t border-[#E4E1D8] bg-white py-20">
+      <section className="border-t border-[#E4E1D8] bg-white py-12 sm:py-16">
         <div className="mx-auto max-w-3xl px-4 text-center">
-          <h2 className="text-[34px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[46px]">
-            Ready to get your first{" "}
-            <span className="font-serif italic font-normal text-emerald-700">
-              list of customers
-            </span>
-            ?
+          <h2 className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[46px]">
+            Find your first customers
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-[15.5px] text-[#4B4F5C]">
-            Pick an industry and a city, download your Excel sheet, and reach out to business owners on WhatsApp or Email in minutes.
+            The first search is free and needs no account.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
             <Link
               href="/workspace"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3.5 text-[14.5px] font-bold text-white shadow-sm transition-all hover:bg-emerald-700"
+              className="inline-flex items-center gap-2 min-h-12 rounded-xl bg-emerald-700 px-6 text-[16px] font-bold text-white transition-colors hover:bg-emerald-800"
             >
-              <Zap className="h-4 w-4" />
-              Find My Leads Now
-              <ArrowRight className="h-4 w-4" />
+              Find leads
             </Link>
-            <Link
-              href="/runs/339908533f"
-              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-5 py-3.5 text-[14.5px] font-semibold text-[#111216] hover:border-[#111216]"
+            <a
+              href={getSampleExportUrl("xlsx")}
+              download
+              className="inline-flex min-h-12 items-center rounded-xl border border-[#DFDCD2] bg-white px-5 text-[15px] font-semibold text-[#111216] hover:border-[#111216]"
             >
-              See a Real Sample Sheet
-            </Link>
+              Download the sample file
+            </a>
           </div>
         </div>
       </section>

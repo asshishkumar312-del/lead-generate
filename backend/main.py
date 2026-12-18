@@ -24,7 +24,10 @@ from auth import (
 )
 from crawler import deep_enrich_single_lead, geocode_location
 from exporter import build_csv_bytes, build_xlsx_bytes
+from sample_data import sample_run
 from models import (
+    NO_COMPANY,
+    NO_NAME,
     BulkStatusRequest,
     CreateWatchRequest,
     UpdateWatchRequest,
@@ -347,52 +350,22 @@ async def usage_stats() -> dict[str, int]:
     return get_usage_stats()
 
 
-@app.get("/api/sample-export")
-async def download_sample_xlsx() -> Response:
-    # Always the fixed sample: never another customer's real leads.
-    if True:
-        target_run = {
-            "id": "sample",
-            "category": "Restaurants & Dining",
-            "city": "Austin",
-            "country": "United States",
-            "resolved_location": "South Congress, Austin, United States",
-            "radius_km": 5,
-            "pitch_goal": "Direct table reservation & zero-commission online ordering",
-            "sender_name": "Alex",
-            "sender_company": "Northline Digital",
-            "leads": [
-                {
-                    "business_name": "Bouldin Creek Cafe",
-                    "category": "Restaurants & Dining",
-                    "sub_category": "Cafe / Bistro",
-                    "contact_name": "Management Team",
-                    "phone": "+1-512-416-1601",
-                    "whatsapp_number": "15124161601",
-                    "email": "info@bouldincreek.com",
-                    "website": "https://bouldincreekcafe.com",
-                    "address": "1900 S 1st St, Austin, TX",
-                    "city": "Austin",
-                    "country": "United States",
-                    "lead_score": 86,
-                    "status": "new",
-                    "recommended_channel": "whatsapp",
-                    "approach_strategy": "Lead with commission-free direct table reservation flow.",
-                    "personalized_email_subject": "Quick reservation idea for Bouldin Creek Cafe",
-                    "personalized_email_body": "Hi Bouldin Creek Cafe team, ...",
-                    "personalized_whatsapp": "Hi Bouldin Creek Cafe team, Alex from Northline Digital here...",
-                    "instagram": "",
-                    "linkedin": "",
-                    "notes": "",
-                }
-            ],
-        }
-    data = build_xlsx_bytes(target_run)
+XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _download(run: dict[str, object], fmt: str, name: str) -> Response:
+    data = build_xlsx_bytes(run) if fmt == "xlsx" else build_csv_bytes(run)
     return Response(
         content=data,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="vantage-sample-leads.xlsx"'},
+        media_type=XLSX_TYPE if fmt == "xlsx" else "text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}.{fmt}"'},
     )
+
+
+@app.get("/api/sample-export")
+def download_sample(format: str = Query(default="xlsx", pattern="^(csv|xlsx)$")) -> Response:
+    # Always the fixed made-up sample: never another customer's real leads.
+    return _download(sample_run(), format, "toolyconvert-leads-sample")
 
 
 @app.get("/api/categories")
@@ -646,8 +619,8 @@ async def regenerate_lead_drafts(
         existing,
         tone=tone,
         pitch_goal=ctx.get("pitch_goal") or "Local digital growth & direct lead capture",
-        sender_name=ctx.get("sender_name") or "Alex",
-        sender_company=ctx.get("sender_company") or "Vantage Partner",
+        sender_name=ctx.get("sender_name") or NO_NAME,
+        sender_company=ctx.get("sender_company") or NO_COMPANY,
     )
     updated = update_lead(lead_id, drafts)
     return updated  # type: ignore[return-value]
@@ -667,8 +640,8 @@ async def enrich_single_lead(lead_id: str, request: Request) -> dict[str, object
     enriched = await deep_enrich_single_lead(
         existing,
         pitch_goal=ctx.get("pitch_goal") or "Local digital growth & direct lead capture",
-        sender_name=ctx.get("sender_name") or "Alex",
-        sender_company=ctx.get("sender_company") or "Vantage Partner",
+        sender_name=ctx.get("sender_name") or NO_NAME,
+        sender_company=ctx.get("sender_company") or NO_COMPANY,
     )
     # Persist updated contact + signals via update_lead and return hydrated record
     update_payload = {
@@ -701,8 +674,8 @@ async def get_lead_sequence(lead_id: str, request: Request) -> dict[str, object]
     seq = generate_followup_sequence(
         existing,
         pitch_goal=ctx.get("pitch_goal") or "Local digital growth & direct lead capture",
-        sender_name=ctx.get("sender_name") or "Alex",
-        sender_company=ctx.get("sender_company") or "Vantage Partner",
+        sender_name=ctx.get("sender_name") or NO_NAME,
+        sender_company=ctx.get("sender_company") or NO_COMPANY,
     )
     return {"lead_id": lead_id, "sequence": seq}
 
@@ -750,21 +723,9 @@ async def export_run(
 
     if viewer:
         log_activity("export", user_id=viewer["id"], detail={"run_id": run_id, "format": format, "rows": len(unlocked_leads)})
-    slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", f"{run['category']}-{run['city']}").strip("-").lower()
-    if format == "xlsx":
-        data = build_xlsx_bytes(run)
-        return Response(
-            content=data,
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f'attachment; filename="leads-{slug}.xlsx"'},
-        )
-
-    data = build_csv_bytes(run)
-    return Response(
-        content=data,
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="leads-{slug}.csv"'},
-    )
+    what = run.get("custom_keyword") or run["category"]
+    slug = re.sub(r"[^a-z0-9]+", "-", f"{what}-{run['city']}-{str(run.get('created_at') or '')[:10]}".lower()).strip("-")
+    return _download(run, format, f"leads-{slug}")
 
 
 # ---------------------------------------------------------------- billing

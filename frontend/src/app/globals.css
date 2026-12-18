@@ -97,3 +97,31 @@ select {
 ::-webkit-scrollbar-thumb:hover {
   background: #B8B3A4;
 }
+
+/* Reading pages: help, contact, legal (InfoPage). */
+.info-text > h2 { margin-top: 2.25rem; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.015em; color: #111216; }
+.info-text > h2:first-child { margin-top: 0; }
+.info-text > p,
+.info-text > ul,
+.info-text > ol { margin-top: 0.75rem; font-size: 1rem; line-height: 1.65; color: #3C404B; }
+.info-text > ul { list-style: disc; padding-left: 1.25rem; }
+.info-text > ol { list-style: decimal; padding-left: 1.25rem; }
+.info-text li { margin-top: 0.4rem; padding-left: 0.2rem; }
+.info-text a:not([class]) { color: #047857; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.info-text a:not([class]):hover { color: #065f46; }
+
+/* Touch screens: controls big enough to tap, and inputs at 16px so iPhones do not zoom in. */
+@media (max-width: 1023px) and (pointer: coarse), (max-width: 639px) {
+  main button,
+  main select,
+  main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { min-height: 44px; }
+  main input:not([type="checkbox"]):not([type="radio"]),
+  main select,
+  main textarea { font-size: 16px; }
+}
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible { outline: 3px solid #047857; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

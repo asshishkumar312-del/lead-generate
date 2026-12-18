@@ -65,8 +65,8 @@ export function WatchSearchCard({ run }: { run: CrawlRunSummary }) {
 
   if (view.kind === "from_watch") {
     return (
-      <div className="mx-auto max-w-[1320px] px-4 pt-6 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-900">
+      <div className="mx-auto max-w-[1320px] px-4 pb-10 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[14px] text-emerald-900">
           <span className="flex items-center gap-2 font-semibold">
             <BellRing className="h-4 w-4" />
             Found by Lead Watch: only businesses you did not have before.
@@ -82,8 +82,8 @@ export function WatchSearchCard({ run }: { run: CrawlRunSummary }) {
   if (view.kind === "watching") {
     const w = view.watch;
     return (
-      <div className="mx-auto max-w-[1320px] px-4 pt-6 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-900">
+      <div className="mx-auto max-w-[1320px] px-4 pb-10 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[14px] text-emerald-900">
           <span className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>
@@ -102,26 +102,22 @@ export function WatchSearchCard({ run }: { run: CrawlRunSummary }) {
   }
 
   return (
-    <div className="mx-auto max-w-[1320px] px-4 pt-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1320px] px-4 pb-10 sm:px-6 lg:px-8">
       <div className="paper-card flex flex-col gap-4 rounded-2xl p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-xl">
-          <p className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
-            <BellRing className="h-3.5 w-3.5" />
-            Lead Watch
-          </p>
           <h2 className="mt-1 text-[17px] font-bold text-[#111216]">Get new businesses like these automatically</h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-[#4B4F5C]">
+          <p className="mt-1 text-[14px] leading-relaxed text-[#4B4F5C]">
             We re-run this search on a schedule and keep only businesses you don&apos;t have yet. You pay 1 credit per
             new lead, never more than your limit per check. Nothing new means nothing charged.
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="text-[12px] font-semibold text-[#4B4F5C]">
+        <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
+          <label className="text-[13px] font-semibold text-[#4B4F5C]">
             How often
             <select
               value={frequency}
               onChange={(e) => setFrequency(e.target.value as WatchFrequency)}
-              className="mt-1 block rounded-xl border border-[#E4E1D8] bg-white px-3 py-2 text-[13px] text-[#111216]"
+              className="mt-1 block w-full rounded-xl border border-[#E4E1D8] bg-white px-3 py-2 text-[14px] text-[#111216]"
             >
               {(Object.keys(WATCH_FREQUENCY_LABELS) as WatchFrequency[]).map((f) => (
                 <option key={f} value={f}>
@@ -130,12 +126,12 @@ export function WatchSearchCard({ run }: { run: CrawlRunSummary }) {
               ))}
             </select>
           </label>
-          <label className="text-[12px] font-semibold text-[#4B4F5C]">
+          <label className="text-[13px] font-semibold text-[#4B4F5C]">
             Max new leads per check
             <select
               value={cap}
               onChange={(e) => setCap(Number(e.target.value))}
-              className="mt-1 block rounded-xl border border-[#E4E1D8] bg-white px-3 py-2 text-[13px] text-[#111216]"
+              className="mt-1 block w-full rounded-xl border border-[#E4E1D8] bg-white px-3 py-2 text-[14px] text-[#111216]"
             >
               {[5, 10, 20, 50].map((n) => (
                 <option key={n} value={n}>
@@ -148,13 +144,13 @@ export function WatchSearchCard({ run }: { run: CrawlRunSummary }) {
             type="button"
             onClick={create}
             disabled={busy}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-[13px] font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-700 px-4 py-2.5 text-[14px] font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BellRing className="h-4 w-4" />}
             Watch this search
           </button>
         </div>
-        {error ? <p className="text-[13px] font-semibold text-rose-700 lg:basis-full">{error}</p> : null}
+        {error ? <p className="text-[14px] font-semibold text-rose-700 lg:basis-full">{error}</p> : null}
       </div>
     </div>
   );

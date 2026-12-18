@@ -4,6 +4,7 @@ import asyncio
 import json
 import math
 import re
+import time
 import uuid
 from typing import Any
 from urllib.parse import parse_qs, urljoin, urlparse
@@ -14,6 +15,7 @@ from bs4 import BeautifulSoup
 from models import CreateRunRequest, GeocodePreviewResponse
 from outreach import CATEGORY_CATALOG, score_and_craft_outreach
 from map_services import GEOCODE_TTL, nominatim_search, overpass_query, photon_search
+from phones import clean_phone
 from safe_http import fetch_html, host_of, make_safe_client
 from storage import (
     charge_user_credits_for_run,
@@ -75,25 +77,19 @@ def get_dial_code(country_code: str) -> str:
     return COUNTRY_DIAL_CODES.get((country_code or "").upper(), "")
 
 
-def normalize_phone_for_whatsapp(raw_phone: str, dial_code: str) -> str:
-    if not raw_phone:
-        return ""
-    first = re.split(r"[;/|]", raw_phone)[0].strip()
-    digits = re.sub(r"\D", "", first)
-    if len(digits) < 7:
-        return ""
-    if first.startswith("+"):
-        return digits
-    if digits.startswith("00") and len(digits) > 9:
-        return digits[2:]
-    if dial_code:
-        if digits.startswith(dial_code) and len(digits) >= len(dial_code) + 8:
-            return digits
-        if digits.startswith("0") and len(digits) >= 9:
-            return dial_code + digits.lstrip("0")
-        if len(digits) in (9, 10):
-            return dial_code + digits
-    return digits
+def finalize_contacts(lead: dict[str, Any], country_code: str) -> None:
+    """One phone format everywhere; WhatsApp only from a mobile or the site's own chat link."""
+    lead["phone"], mobile = clean_phone(lead.get("phone") or "", country_code)
+    lead["whatsapp_number"] = lead.get("whatsapp_number") or mobile
+
+
+def _social_url(value: str, site: str) -> str:
+    value = (value or "").strip()
+    if not value or value.startswith(("http://", "https://")):
+        return value
+    if "/" in value:
+        return f"https://{value.lstrip('/')}"
+    return f"https://www.{site}/{value.lstrip('@')}"
 
 
 def clean_website_url(raw_url: str) -> str:
@@ -154,6 +150,96 @@ async def geocode_location(country: str, city: str, area: str = "") -> GeocodePr
     )
 
 
+# What people type -> how the map directory labels it (singular, lower case).
+KEYWORD_TAGS: dict[str, list[str]] = {
+    "plumber": ['["craft"="plumber"]'],
+    "electrician": ['["craft"="electrician"]'],
+    "carpenter": ['["craft"="carpenter"]'],
+    "painter": ['["craft"="painter"]'],
+    "photographer": ['["craft"="photographer"]', '["shop"="photo"]'],
+    "tailor": ['["craft"="tailor"]', '["shop"="tailor"]'],
+    "caterer": ['["craft"="caterer"]'],
+    "roofer": ['["craft"="roofer"]'],
+    "dentist": ['["amenity"="dentist"]', '["healthcare"="dentist"]'],
+    "doctor": ['["amenity"="doctors"]', '["healthcare"="doctor"]'],
+    "vet": ['["amenity"="veterinary"]'],
+    "veterinarian": ['["amenity"="veterinary"]'],
+    "pet shop": ['["shop"="pet"]'],
+    "pet groomer": ['["shop"="pet_grooming"]'],
+    "pharmacy": ['["amenity"="pharmacy"]'],
+    "medical store": ['["amenity"="pharmacy"]'],
+    "chemist": ['["amenity"="pharmacy"]', '["shop"="chemist"]'],
+    "supermarket": ['["shop"="supermarket"]'],
+    "grocery": ['["shop"~"^(convenience|supermarket|grocery)$"]'],
+    "jeweler": ['["shop"="jewelry"]'],
+    "jeweller": ['["shop"="jewelry"]'],
+    "furniture store": ['["shop"="furniture"]'],
+    "florist": ['["shop"="florist"]'],
+    "travel agency": ['["shop"="travel_agency"]'],
+    "travel agent": ['["shop"="travel_agency"]'],
+    "insurance agent": ['["office"="insurance"]'],
+    "lawyer": ['["office"="lawyer"]'],
+    "accountant": ['["office"="accountant"]'],
+    "architect": ['["office"="architect"]'],
+    "coworking": ['["amenity"="coworking_space"]', '["office"="coworking"]'],
+    "coworking space": ['["amenity"="coworking_space"]', '["office"="coworking"]'],
+    "mobile shop": ['["shop"="mobile_phone"]'],
+    "hardware store": ['["shop"~"^(hardware|doityourself)$"]'],
+    "laundry": ['["shop"~"^(laundry|dry_cleaning)$"]'],
+    "dry cleaner": ['["shop"="dry_cleaning"]'],
+    "kindergarten": ['["amenity"="kindergarten"]'],
+    "daycare": ['["amenity"~"^(childcare|kindergarten)$"]'],
+}
+
+
+def keyword_stem(keyword: str) -> str:
+    """"Plumbers" -> "plumber", "Pharmacies" -> "pharmacy": names and labels are singular."""
+    words = re.sub(r"[^\w\s\-&]", "", keyword).lower().split()
+    if words:
+        last = words[-1]
+        if last.endswith("ies") and len(last) > 4:
+            words[-1] = last[:-3] + "y"
+        elif last.endswith(("sses", "ches", "shes", "xes")):
+            words[-1] = last[:-2]
+        elif last.endswith("s") and not last.endswith(("ss", "us", "is")) and len(last) > 3:
+            words[-1] = last[:-1]
+    return " ".join(words)
+
+
+# A pub called "The Plumbers Arms" is not a plumber. For the trades and shops
+# above, a match by name alone must not be one of these places.
+NOT_A_TRADE = {
+    "pub", "bar", "biergarten", "restaurant", "cafe", "fast food", "ice cream", "nightclub", "food court",
+    "place of worship", "community centre", "social facility", "school", "college", "university", "library",
+    "parking", "bus station", "fuel", "theatre", "cinema", "arts centre", "park", "pitch", "playground",
+}
+_PLACE_KEYS = ("amenity", "leisure", "tourism")
+
+
+def is_name_only_match(keyword: str, kinds: list[str]) -> bool:
+    """True when the business only shares a word with the searched trade."""
+    stem = keyword_stem(keyword or "")
+    if stem not in KEYWORD_TAGS:
+        return False
+    wanted = " ".join(KEYWORD_TAGS[stem])
+    clean = [k.replace("_", " ").strip().lower() for k in kinds if k]
+    if any(f'"{k.replace(" ", "_")}"' in wanted for k in clean):
+        return False
+    return any(k in NOT_A_TRADE for k in clean)
+
+
+# Map servers that failed recently go to the back of the queue, so the next
+# search does not wait for them again.
+_ENDPOINT_RETRY_SECONDS = 600
+_endpoint_failed_at: dict[str, float] = {}
+
+
+def endpoints_by_health(now: float) -> list[str]:
+    return sorted(
+        OVERPASS_ENDPOINTS, key=lambda e: now - _endpoint_failed_at.get(e, float("-inf")) < _ENDPOINT_RETRY_SECONDS
+    )
+
+
 def _build_overpass_query(
     category_id: str,
     custom_keyword: str,
@@ -171,12 +257,16 @@ def _build_overpass_query(
             clauses.append(f'  node{flt}(around:{radius_m},{lat},{lon});')
             clauses.append(f'  way{flt}(around:{radius_m},{lat},{lon});')
     else:
-        kw = re.sub(r"[^\w\s\-&]", "", custom_keyword or category_id).strip() or "restaurant"
-        escaped = kw.replace('"', '\\"')
-        clauses.append(f'  node["name"~"{escaped}",i](around:{radius_m},{lat},{lon});')
-        clauses.append(f'  way["name"~"{escaped}",i](around:{radius_m},{lat},{lon});')
-        clauses.append(f'  node["shop"~"{escaped}",i](around:{radius_m},{lat},{lon});')
-        clauses.append(f'  node["amenity"~"{escaped}",i](around:{radius_m},{lat},{lon});')
+        kw = keyword_stem(custom_keyword or category_id) or "restaurant"
+        around = f"(around:{radius_m},{lat},{lon});"
+        tag = kw.replace(" ", "_")
+        # Only business entries: matching every named street and bus stop times
+        # out on the public servers in big cities.
+        for key in ("shop", "amenity", "craft", "office", "healthcare", "leisure"):
+            clauses.append(f'  nwr["{key}"]["name"~"{kw}",i]{around}')
+            clauses.append(f'  nwr["{key}"~"{tag}",i]["name"]{around}')
+        for flt in KEYWORD_TAGS.get(kw, []):
+            clauses.append(f'  nwr{flt}["name"]{around}')
 
     if custom_keyword and cat and category_id != "custom":
         kw = re.sub(r"[^\w\s\-&]", "", custom_keyword).strip()
@@ -224,12 +314,16 @@ def _is_valid_email(email: str) -> bool:
     return True
 
 
+# Job-application inboxes: the wrong place for a sales message.
+JOB_PREFIXES = ("jobs@", "job@", "career", "karriere@", "bewerbung@", "ausbildung@", "recruit", "hr@")
+
+
 def _pick_best_email(emails: list[str]) -> str:
     if not emails:
         return ""
     preferred_prefixes = ("hello@", "contact@", "info@", "booking@", "bookings@", "sales@", "team@", "hi@", "reservations@")
     # Personal or named local parts first, then clean general contact emails
-    named = [e for e in emails if not e.startswith(preferred_prefixes) and not e.startswith(("support@", "billing@", "legal@"))]
+    named = [e for e in emails if not e.startswith(preferred_prefixes) and not e.startswith(("support@", "billing@", "legal@", *JOB_PREFIXES))]
     if named:
         return named[0]
     for pref in preferred_prefixes:
@@ -273,7 +367,7 @@ def _tags_to_lead(
         or tags.get("amenity")
         or tags.get("office")
         or ""
-    ).replace("_", " ").title()
+    ).replace("_", " ").replace(";", ", ").title()
 
     return {
         "id": str(uuid.uuid4()),
@@ -282,8 +376,8 @@ def _tags_to_lead(
         "business_name": name,
         "category": cat_label,
         "sub_category": sub_cat,
-        "contact_name": tags.get("operator") or "",
-        "phone": phone.split(";")[0].strip() if phone else "",
+        "contact_name": "",
+        "phone": phone,
         "whatsapp_number": "",
         "email": email if _is_valid_email(email) else "",
         "website": website,
@@ -294,9 +388,9 @@ def _tags_to_lead(
         "lat": lat,
         "lon": lon,
         "opening_hours": tags.get("opening_hours", ""),
-        "instagram": tags.get("contact:instagram", ""),
+        "instagram": _social_url(tags.get("contact:instagram", ""), "instagram.com"),
         "linkedin": tags.get("contact:linkedin", ""),
-        "facebook": tags.get("contact:facebook", ""),
+        "facebook": _social_url(tags.get("contact:facebook", ""), "facebook.com"),
         "source": source_name,
         "crawled_at": now,
     }
@@ -307,18 +401,23 @@ async def _query_overpass(
     run_id: str,
     overpass_ql: str,
 ) -> list[dict[str, Any]]:
-    for endpoint in OVERPASS_ENDPOINTS:
+    for endpoint in endpoints_by_health(time.monotonic()):
         try:
             update_run_progress(
                 run_id,
                 progress_pct=26,
-                log_line="Scanning primary local business directory...",
+                log_line="Reading the public map...",
             )
             payload = await overpass_query(client, endpoint, overpass_ql)
             elems = payload.get("elements") or []
-            if elems:
+            # "remark" = the server gave up. Without one, an empty answer is final:
+            # asking three more servers only makes the user wait.
+            if elems or ("elements" in payload and not payload.get("remark")):
+                _endpoint_failed_at.pop(endpoint, None)
                 return elems
+            _endpoint_failed_at[endpoint] = time.monotonic()
         except Exception:
+            _endpoint_failed_at[endpoint] = time.monotonic()
             continue
     return []
 
@@ -741,6 +840,9 @@ async def deep_enrich_single_lead(
     sem = asyncio.Semaphore(1)
     async with make_safe_client(user_agent=USER_AGENT) as web_client:
         updated = await _enrich_website(web_client, sem, {**lead}, deep_subpages=True)
+    if updated.get("phone") and updated["phone"] != lead.get("phone"):
+        geo = await geocode_location(lead.get("country") or "", lead.get("city") or "", "")
+        finalize_contacts(updated, geo.country_code)
     return score_and_craft_outreach(
         updated,
         pitch_goal=pitch_goal,
@@ -808,6 +910,8 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
                 name = (tags.get("name") or "").strip()
                 if not name or name.lower() in seen_names:
                     continue
+                if is_name_only_match(req.custom_keyword or "", [tags.get(k, "") for k in _PLACE_KEYS]):
+                    continue
                 lat = el.get("lat") or (el.get("center") or {}).get("lat")
                 lon = el.get("lon") or (el.get("center") or {}).get("lon")
                 lead = _tags_to_lead(
@@ -834,12 +938,14 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
                     update_run_progress(
                         run_id,
                         progress_pct=32,
-                        log_line="Primary directory busy — switching automatically to secondary business sources...",
+                        log_line="The main map server is busy. Trying other public sources...",
                     )
                 fallback_leads = await _query_nominatim_and_photon(client, run_id, req, geo, cat_label, now)
                 for lead in fallback_leads:
                     k = lead["business_name"].lower()
-                    if k not in seen_names:
+                    if k not in seen_names and not is_name_only_match(
+                        req.custom_keyword or "", [lead.get("sub_category") or ""]
+                    ):
                         seen_names.add(k)
                         raw_leads.append(lead)
 
@@ -853,7 +959,7 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
             run_id,
             progress_pct=55,
             current_stage="Checking websites for public emails & contacts",
-            log_line=f"Collected {len(raw_leads)} unique public businesses. Inspecting top {len(candidates)} candidates...",
+            log_line=f"Collected {len(raw_leads)} unique public businesses. Checking the best {len(candidates)}...",
         )
 
         if req.freshness_mode != "fast_directory" and candidates:
@@ -867,13 +973,12 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
             run_id,
             progress_pct=84,
             current_stage="Formatting WhatsApp numbers & personalized pitches",
-            log_line="Scoring leads, formatting WhatsApp contacts, and generating tailored outreach scripts...",
+            log_line="Checking phone numbers and writing the messages...",
         )
 
         final_leads: list[dict[str, Any]] = []
         for lead in candidates:
-            if not lead.get("whatsapp_number"):
-                lead["whatsapp_number"] = normalize_phone_for_whatsapp(lead.get("phone", ""), geo.dial_code)
+            finalize_contacts(lead, geo.country_code)
             if req.require_phone_or_email and not (lead.get("phone") or lead.get("email")):
                 continue
             if lead.get("website") or lead.get("email"):

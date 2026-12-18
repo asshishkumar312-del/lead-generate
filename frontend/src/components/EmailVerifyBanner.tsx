@@ -50,7 +50,7 @@ export function EmailVerifyBanner() {
         className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3"
       >
         <MailCheck className="h-5 w-5 shrink-0 text-amber-700" />
-        <div className="min-w-[220px] flex-1 text-[13px] text-[#111216]">
+        <div className="min-w-[220px] flex-1 text-[14px] text-[#111216]">
           <b>Confirm your email</b> to use your free credits. Enter the 6-digit code we sent to {user.email}.
           {msg ? <span className="block text-emerald-700">{msg}</span> : null}
           {err ? <span className="block text-rose-700">{err}</span> : null}
@@ -63,11 +63,11 @@ export function EmailVerifyBanner() {
           value={code}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
           placeholder="123456"
-          className="w-28 rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-[14px] tracking-[0.2em]"
+          className="w-28 rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-[14px] "
         />
         <button
           disabled={busy || code.length !== 6}
-          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40"
+          className="rounded-lg bg-emerald-700 px-3 py-1.5 text-[14px] font-semibold text-white disabled:opacity-40"
         >
           Confirm
         </button>
@@ -75,7 +75,7 @@ export function EmailVerifyBanner() {
           type="button"
           disabled={busy}
           onClick={() => run(async () => setMsg(await requestEmailCode("verify")))}
-          className="text-[13px] font-semibold text-amber-800 hover:underline disabled:opacity-40"
+          className="text-[14px] font-semibold text-amber-800 hover:underline disabled:opacity-40"
         >
           Send a new code
         </button>

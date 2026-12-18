@@ -312,8 +312,8 @@ export async function bulkUpdateLeadStatus(
   });
 }
 
-export function getSampleExportUrl(): string {
-  return `${getApiBase()}/api/sample-export`;
+export function getSampleExportUrl(format: "csv" | "xlsx" = "xlsx"): string {
+  return `${getApiBase()}/api/sample-export?format=${format}`;
 }
 
 export function getExportUrl(

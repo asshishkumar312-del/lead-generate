@@ -49,15 +49,15 @@ export function RecoveryKeyPanel({
     <div className="paper-card rounded-3xl p-6 sm:p-8">
       <div className="flex items-center gap-2 text-emerald-700">
         <KeyRound className="h-5 w-5" />
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">Only shown once</span>
+        <span className="text-[12px] font-semibold ">Only shown once</span>
       </div>
       <h2 className="mt-2 text-[22px] font-bold text-[#111216]">{title}</h2>
-      <p className="mt-1 text-[13.5px] text-[#4B4F5C]">
+      <p className="mt-1 text-[14px] text-[#4B4F5C]">
         If you ever forget your password, this key lets you choose a new one. We cannot show it again, so save it
         somewhere safe, such as a password manager or the downloaded file.
       </p>
 
-      <div className="mt-5 rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] px-4 py-4 text-center font-mono text-[19px] font-bold tracking-[0.08em] text-[#111216] select-all">
+      <div className="mt-5 rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] px-4 py-4 text-center font-mono text-[19px] font-bold text-[#111216] select-all">
         {recoveryKey}
       </div>
 
@@ -73,7 +73,7 @@ export function RecoveryKeyPanel({
               setCopied(false);
             }
           }}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#111216] hover:border-emerald-400"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-white px-3.5 py-2 text-[14px] font-semibold text-[#111216] hover:border-emerald-400"
         >
           {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
           {copied ? "Copied" : "Copy"}
@@ -81,14 +81,14 @@ export function RecoveryKeyPanel({
         <button
           type="button"
           onClick={download}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#111216] hover:border-emerald-400"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-white px-3.5 py-2 text-[14px] font-semibold text-[#111216] hover:border-emerald-400"
         >
           <Download className="h-4 w-4" />
           Download .txt
         </button>
       </div>
 
-      <label className="mt-5 flex items-start gap-2.5 text-[13.5px] text-[#111216]">
+      <label className="mt-5 flex items-start gap-2.5 text-[14px] text-[#111216]">
         <input
           type="checkbox"
           checked={saved}
@@ -102,7 +102,7 @@ export function RecoveryKeyPanel({
         type="button"
         disabled={!saved}
         onClick={onDone}
-        className="mt-5 w-full rounded-xl bg-emerald-600 py-3 text-[14px] font-bold text-white hover:bg-emerald-700 disabled:opacity-40"
+        className="mt-5 w-full rounded-xl bg-emerald-700 py-3 text-[14px] font-bold text-white hover:bg-emerald-800 disabled:opacity-40"
       >
         {continueLabel}
       </button>

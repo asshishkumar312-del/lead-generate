@@ -12,8 +12,8 @@ type Method = "key" | "support" | "email";
 
 const input =
   "w-full rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] py-2.5 pl-10 pr-3.5 text-[14px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white";
-const label = "block text-[12px] font-semibold text-[#111216]";
-const icon = "pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]";
+const label = "block text-[13px] font-semibold text-[#111216]";
+const icon = "pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6472]";
 
 /**
  * Password reset without needing email: the recovery key saved at sign-up, or
@@ -46,7 +46,7 @@ export function ForgotPasswordFlow() {
           recoveryKey={newKey}
           email={email}
           title="Your old recovery key was used up. Save this new one"
-          continueLabel="Continue to Lead Studio"
+          continueLabel="Find leads"
           onDone={() => router.push(nextUrl)}
         />
       </div>
@@ -57,7 +57,7 @@ export function ForgotPasswordFlow() {
     return (
       <div>
         <EmailCodeFlow mode="reset" />
-        <p className="-mt-8 pb-10 text-center text-[13px]">
+        <p className="-mt-8 pb-10 text-center text-[14px]">
           <button onClick={() => setMethod("key")} className="font-semibold text-emerald-700 hover:underline">
             Use my recovery key instead
           </button>
@@ -105,7 +105,7 @@ export function ForgotPasswordFlow() {
                 setSecret("");
                 setError(null);
               }}
-              className={`rounded-full px-3 py-1 text-[12.5px] font-semibold ${
+              className={`rounded-full px-3 py-1 text-[13px] font-semibold ${
                 method === t.id ? "bg-[#111216] text-white" : "bg-[#F2F0EA] text-[#4B4F5C] hover:text-[#111216]"
               }`}
             >
@@ -113,14 +113,14 @@ export function ForgotPasswordFlow() {
             </button>
           ))}
         </div>
-        <p className="mt-3 text-[13px] text-[#4B4F5C]">
+        <p className="mt-3 text-[14px] text-[#4B4F5C]">
           {method === "key"
             ? "Enter your email and the recovery key you saved when you signed up (it looks like ABCDE-FGHJK-LMNPQ-RSTUV)."
             : "Lost your recovery key? Email support@toolyconvert.com from your account's email address. We will reply with an 8-digit code that works for 24 hours."}
         </p>
 
         {error ? (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700">
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[14px] font-medium text-rose-700">
             {error}
           </div>
         ) : null}
@@ -162,7 +162,7 @@ export function ForgotPasswordFlow() {
                 inputMode={method === "key" ? "text" : "numeric"}
                 maxLength={method === "key" ? 40 : 8}
                 placeholder={method === "key" ? "ABCDE-FGHJK-LMNPQ-RSTUV" : "12345678"}
-                className={`${input} font-mono tracking-[0.06em]`}
+                className={`${input} font-mono `}
               />
             </div>
           </div>
@@ -189,12 +189,12 @@ export function ForgotPasswordFlow() {
         <button
           type="submit"
           disabled={busy}
-          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-[14px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60"
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-[14px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-800 disabled:opacity-60"
         >
           {busy ? "Please wait..." : "Save new password and sign in"}
           <ArrowRight className="h-4 w-4" />
         </button>
-        <div className="mt-4 text-right text-[13px]">
+        <div className="mt-4 text-right text-[14px]">
           <Link href="/login" className="font-semibold text-[#4B4F5C] hover:text-[#111216] hover:underline">
             Back to log in
           </Link>

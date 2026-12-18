@@ -25,7 +25,7 @@ export default function LeadDetailPage() {
   }, [leadId]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F5] light-grid">
+    <div className="min-h-screen flex flex-col bg-[#FAF9F5]">
       <TopBar activeTab="detail" />
 
       <main className="mx-auto w-full max-w-[940px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
@@ -38,7 +38,7 @@ export default function LeadDetailPage() {
             <p className="mt-2 text-[14px] text-[#4B4F5C]">{error}</p>
             <Link
               href="/runs"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#111216] px-4 py-2 text-[13px] font-bold text-white"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#111216] px-4 py-2 text-[14px] font-bold text-white"
             >
               <ArrowLeft className="h-4 w-4" />
               Back to Campaigns
@@ -54,13 +54,13 @@ export default function LeadDetailPage() {
             <div className="mb-5 flex items-center justify-between">
               <Link
                 href={`/runs/${lead.run_id}`}
-                className="inline-flex items-center gap-1.5 font-mono text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#4B4F5C] hover:text-[#111216]"
+                className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#4B4F5C] hover:text-[#111216]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Back to Campaign Sheet
+                Back to the list
               </Link>
               {lead.run_context ? (
-                <span className="font-mono text-[11.5px] text-[#7C8190]">
+                <span className="text-[12px] text-[#5F6472]">
                   {lead.run_context.city}, {lead.run_context.country}
                 </span>
               ) : null}

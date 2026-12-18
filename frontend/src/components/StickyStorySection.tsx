@@ -49,7 +49,7 @@ export function StickyStorySection() {
         {/* Scrolling Left Narrative */}
         <div className="space-y-6 lg:col-span-6">
           <div>
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
+            <span className="text-[12px] font-semibold text-emerald-700">
               End-to-End Revenue Flow
             </span>
             <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[38px]">
@@ -73,12 +73,12 @@ export function StickyStorySection() {
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] font-bold text-emerald-700">
+                    <span className="text-[12px] font-bold text-emerald-700">
                       {st.num} · {st.title.toUpperCase()}
                     </span>
                     <st.icon
                       className={`h-4 w-4 ${
-                        isActive ? "text-emerald-600" : "text-[#7C8190]"
+                        isActive ? "text-emerald-600" : "text-[#5F6472]"
                       }`}
                     />
                   </div>
@@ -98,17 +98,17 @@ export function StickyStorySection() {
         <div className="lg:col-span-6">
           <div className="paper-card sticky top-24 overflow-hidden rounded-3xl p-6 sm:p-8">
             <div className="flex items-center justify-between border-b border-[#ECE9E0] pb-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-800">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[12px] font-semibold text-emerald-800">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {current.badge}
               </span>
-              <span className="font-mono text-[11px] text-[#7C8190]">
+              <span className="text-[12px] text-[#5F6472]">
                 STAGE {current.num} / 04
               </span>
             </div>
 
             <div className="mt-6">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-sm">
                 <current.icon className="h-6 w-6" />
               </div>
               <h3 className="mt-4 text-[24px] font-extrabold tracking-tight text-[#111216]">
@@ -119,22 +119,22 @@ export function StickyStorySection() {
               </p>
 
               <div className="mt-6 rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-5">
-                <div className="flex items-center justify-between font-mono text-[11px] text-[#7C8190]">
+                <div className="flex items-center justify-between text-[12px] text-[#5F6472]">
                   <span>LIVE WORKSPACE OUTPUT</span>
                   <span className="font-semibold text-emerald-700">READY</span>
                 </div>
                 <div className="mt-3 space-y-2.5">
-                  <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[13px] shadow-xs">
+                  <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[14px] shadow-xs">
                     <span className="font-semibold text-[#111216]">Bouldin Creek Cafe</span>
-                    <span className="font-mono text-[11.5px] text-emerald-700">SCORE 86</span>
+                    <span className="text-[12px] text-emerald-700">SCORE 86</span>
                   </div>
-                  <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[13px] shadow-xs">
+                  <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[14px] shadow-xs">
                     <span className="font-semibold text-[#111216]">Hoboken Pie</span>
-                    <span className="font-mono text-[11.5px] text-blue-700">yo@hobokenpie.com</span>
+                    <span className="text-[12px] text-blue-700">yo@hobokenpie.com</span>
                   </div>
-                  <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[13px] shadow-xs">
+                  <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[14px] shadow-xs">
                     <span className="font-semibold text-[#111216]">Las Palomas Dining</span>
-                    <span className="font-mono text-[11.5px] text-emerald-700">+1 512 327 9889</span>
+                    <span className="text-[12px] text-emerald-700">+1 512 327 9889</span>
                   </div>
                 </div>
               </div>

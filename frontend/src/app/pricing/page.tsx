@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CreditPacks } from "@/components/CreditPacks";
-import { Calculator, ShieldCheck, Sparkles } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { TopBar } from "@/components/TopBar";
 
 export default function PricingPage() {
@@ -22,16 +22,13 @@ export default function PricingPage() {
   }, [weeklyLeads, dealValue, replyRate]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F5] light-grid">
+    <div className="min-h-screen flex flex-col bg-[#FAF9F5]">
       <TopBar activeTab="pricing" />
 
       <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-14 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
-            Simple credit packs
-          </span>
-          <h1 className="mt-2 text-[34px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[48px]">
-            Pay once. Find new clients for months.
+          <h1 className="mt-2 text-[30px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[48px]">
+            Credit packs, paid once
           </h1>
           <p className="mt-3 text-[15.5px] text-[#4B4F5C]">
             One credit is one business with its full contact details. No subscription, and credits never expire.
@@ -46,22 +43,18 @@ export default function PricingPage() {
         <section className="paper-card mt-16 rounded-2xl p-6 sm:p-10">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             <div className="lg:col-span-6">
-              <div className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-blue-700">
-                <Calculator className="h-4 w-4" />
-                Outbound ROI Estimator
-              </div>
               <h2 className="mt-2 text-[26px] font-extrabold tracking-[-0.02em] text-[#111216]">
-                Calculate your monthly pipeline lift
+                Estimate what it could bring
               </h2>
-              <p className="mt-1.5 text-[13.5px] text-[#4B4F5C]">
-                Adjust your weekly prospecting cadence and average contract value to see hours saved and expected deal pipeline.
+              <p className="mt-1.5 text-[14px] text-[#4B4F5C]">
+                Move the sliders to match your work. This is a rough guess, not a promise.
               </p>
 
               <div className="mt-6 space-y-5">
                 <div>
-                  <div className="flex justify-between text-[13px]">
-                    <span className="font-medium text-[#272A34]">Leads outreached per week</span>
-                    <span className="font-mono font-bold text-emerald-700">{weeklyLeads} leads</span>
+                  <div className="flex justify-between text-[14px]">
+                    <span className="font-medium text-[#272A34]">Businesses you write to each week</span>
+                    <span className="whitespace-nowrap font-bold text-emerald-700">{weeklyLeads}</span>
                   </div>
                   <input
                     type="range"
@@ -75,9 +68,9 @@ export default function PricingPage() {
                 </div>
 
                 <div>
-                  <div className="flex justify-between text-[13px]">
-                    <span className="font-medium text-[#272A34]">Average customer deal value</span>
-                    <span className="font-mono font-bold text-[#111216]">${dealValue.toLocaleString()}</span>
+                  <div className="flex justify-between text-[14px]">
+                    <span className="font-medium text-[#272A34]">What a new customer is worth</span>
+                    <span className="font-bold text-[#111216]">${dealValue.toLocaleString()}</span>
                   </div>
                   <input
                     type="range"
@@ -91,9 +84,9 @@ export default function PricingPage() {
                 </div>
 
                 <div>
-                  <div className="flex justify-between text-[13px]">
-                    <span className="font-medium text-[#272A34]">Expected positive reply rate</span>
-                    <span className="font-mono font-bold text-blue-700">{replyRate}%</span>
+                  <div className="flex justify-between text-[14px]">
+                    <span className="font-medium text-[#272A34]">Share that reply with interest</span>
+                    <span className="font-bold text-blue-700">{replyRate}%</span>
                   </div>
                   <input
                     type="range"
@@ -110,50 +103,49 @@ export default function PricingPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-6">
               <div className="rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-5">
-                <span className="font-mono text-[10.5px] uppercase text-[#7C8190]">
-                  Monthly Leads
+                <span className="text-[12px] text-[#5F6472]">
+                  Businesses per month
                 </span>
-                <span className="mt-2 block font-mono text-[30px] font-bold text-[#111216]">
+                <span className="mt-2 block text-[30px] font-bold text-[#111216]">
                   {roi.monthlyLeads.toLocaleString()}
                 </span>
               </div>
               <div className="rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-5">
-                <span className="font-mono text-[10.5px] uppercase text-[#7C8190]">
-                  Manual Hours Saved
+                <span className="text-[12px] text-[#5F6472]">
+                  Hours of copying saved
                 </span>
-                <span className="mt-2 block font-mono text-[30px] font-bold text-blue-700">
+                <span className="mt-2 block text-[30px] font-bold text-blue-700">
                   {roi.hoursSaved} hrs
                 </span>
               </div>
               <div className="rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-5">
-                <span className="font-mono text-[10.5px] uppercase text-[#7C8190]">
-                  Est. Replies / Deals
+                <span className="text-[12px] text-[#5F6472]">
+                  Replies, then customers
                 </span>
-                <span className="mt-2 block font-mono text-[30px] font-bold text-[#111216]">
-                  {roi.replies} · {roi.closedDeals}
+                <span className="mt-2 block text-[30px] font-bold text-[#111216]">
+                  {roi.replies}, then {roi.closedDeals}
                 </span>
               </div>
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
-                <span className="font-mono text-[10.5px] font-semibold uppercase text-emerald-800">
-                  Est. Monthly Pipeline
+                <span className="text-[12px] font-semibold text-emerald-800">
+                  Possible sales per month
                 </span>
-                <span className="mt-2 block font-mono text-[30px] font-bold text-emerald-700">
+                <span className="mt-2 block text-[30px] font-bold text-emerald-700">
                   ${roi.revenue.toLocaleString()}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-4 py-3 sm:col-span-2">
-                <span className="flex items-center gap-2 text-[12.5px] text-[#4B4F5C]">
+                <span className="flex items-center gap-2 text-[13px] text-[#4B4F5C]">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  Ready to run your first live city search?
+                  Try a search first. It is free.
                 </span>
                 <button
                   type="button"
                   onClick={() => router.push("/workspace")}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-[12.5px] font-bold text-white hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-[13px] font-bold text-white hover:bg-emerald-800"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Launch Studio
+                                    Find leads
                 </button>
               </div>
             </div>

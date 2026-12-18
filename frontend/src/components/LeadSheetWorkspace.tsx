@@ -30,6 +30,7 @@ import {
   getExportUrl,
   patchLead,
 } from "@/lib/api";
+import { runTitle } from "@/lib/searchOptions";
 import type { CrawlRunDetail, LeadRecord, LeadStatus, UserAccount } from "@/lib/types";
 import { LeadMapCanvas } from "./LeadMapCanvas";
 import { OutreachStudio } from "./OutreachStudio";
@@ -55,7 +56,7 @@ const KANBAN_COLUMNS: { status: LeadStatus; title: string; dot: string }[] = [
   { status: "new", title: "New Leads", dot: "bg-slate-400" },
   { status: "qualified", title: "Qualified", dot: "bg-blue-600" },
   { status: "contacted", title: "Contacted", dot: "bg-amber-500" },
-  { status: "replied", title: "Replied / Interested", dot: "bg-emerald-600" },
+  { status: "replied", title: "Replied / Interested", dot: "bg-emerald-700" },
 ];
 
 export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
@@ -208,46 +209,46 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
     filteredLeads.every((l) => checkedIds.includes(l.id));
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 py-7 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E1D8] pb-5">
         <div>
           <Link
             href="/runs"
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#4B4F5C] hover:text-[#111216]"
+            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#4B4F5C] hover:text-[#111216]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            All Campaigns
+            Saved lists
           </Link>
           <h1 className="mt-1.5 text-[24px] font-extrabold tracking-[-0.02em] text-[#111216] sm:text-[30px]">
-            {run.leads[0]?.category || run.category} · {run.city}, {run.country}
+            {runTitle(run)} in {run.city}, {run.country}
           </h1>
-          <p className="mt-1 text-[13px] text-[#4B4F5C]">
+          <p className="mt-1 text-[14px] text-[#4B4F5C]">
             Offer: <span className="font-semibold text-[#111216]">{run.pitch_goal}</span>
             {run.resolved_location ? (
-              <span className="ml-2 font-mono text-[11.5px] text-[#7C8190]">
-                · {run.resolved_location}
+              <span className="block text-[13px] text-[#5F6472]">
+                {run.resolved_location}
               </span>
             ) : null}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className={`flex flex-wrap items-center gap-2.5 ${run.leads.length ? "" : "hidden"}`}>
           <a
             href={getExportUrl(run.id, "csv")}
             download
-            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E1D8] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#111216] transition-colors hover:border-[#111216]"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#E4E1D8] bg-white px-3.5 py-2 text-[14px] font-semibold text-[#111216] transition-colors hover:border-[#111216]"
           >
             <Download className="h-4 w-4 text-[#4B4F5C]" />
-            Export {run.locked_count ? "Unlocked " : ""}CSV
+            Download CSV
           </a>
           {run.viewer_can_export_xlsx ? (
             <a
               href={getExportUrl(run.id, "xlsx")}
               download
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-[14px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-800"
             >
               <FileSpreadsheet className="h-4 w-4" />
-              Export Excel (.xlsx)
+              Download Excel
             </a>
           ) : (
             <button
@@ -255,33 +256,33 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               onClick={() =>
                 openUpgrade("Excel (.xlsx) export is included with any credit pack.")
               }
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-[14px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-800"
             >
               <Lock className="h-3.5 w-3.5" />
-              Export Full Excel (.xlsx)
+              Download Excel
             </button>
           )}
         </div>
       </div>
 
       {(run.locked_count ?? 0) > 0 ? (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-amber-50/70 px-5 py-4 shadow-xs">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 shadow-xs">
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white">
               <Lock className="h-4 w-4" />
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[14.5px] font-bold text-[#111216]">
-                  Showing {run.unlocked_count ?? run.leads.length - (run.locked_count ?? 0)} unlocked leads ·{" "}
-                  <span className="text-emerald-700">{run.locked_count} more real leads found (blurred)</span>
+                  Showing {run.unlocked_count ?? run.leads.length - (run.locked_count ?? 0)} in full.{" "}
+                  <span className="text-emerald-700">{run.locked_count} more found.</span>
                 </span>
-                <span className="rounded-full border border-emerald-200 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-emerald-800">
+                <span className="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[12px] font-semibold text-emerald-800">
                   {run.viewer_plan_label || "Free Preview"}
                 </span>
               </div>
-              <p className="mt-0.5 text-[12.5px] text-[#4B4F5C]">
-                The remaining businesses below are blurred on the free plan. Buy any credit pack to reveal every phone, email &amp; Excel tab right away.
+              <p className="mt-0.5 text-[13px] text-[#4B4F5C]">
+                A credit pack shows the rest, including their phones and emails, and adds the Excel file.
               </p>
             </div>
           </div>
@@ -291,27 +292,29 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
             onClick={() =>
               openUpgrade(`Unlock all ${run.locked_count} more leads in ${run.city}.`)
             }
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#111216] px-4 py-2.5 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#111216] px-4 py-2.5 text-[14px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
           >
             <Zap className="h-3.5 w-3.5 text-emerald-400" />
-            Unlock All {run.leads.length} Leads
+            Show all {run.leads.length}
           </button>
         </div>
       ) : null}
 
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {run.leads.length > 0 ? (
+        <>
+      <div className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-[#E4E1D8] bg-[#E4E1D8] sm:grid-cols-5">
         {[
-          { label: "Total Leads", val: metrics.total, accent: "text-[#111216]" },
-          { label: "Emails Found", val: metrics.withEmail, accent: "text-blue-700" },
-          { label: "Direct Phones", val: metrics.withPhone, accent: "text-[#111216]" },
-          { label: "WhatsApp Ready", val: metrics.withWa, accent: "text-emerald-700" },
-          { label: "Avg Score / Sent", val: `${metrics.avgScore} · ${metrics.contacted}`, accent: "text-amber-700" },
+          { label: "Businesses", val: metrics.total, accent: "text-[#111216]" },
+          { label: "With email", val: metrics.withEmail, accent: "text-[#111216]" },
+          { label: "With phone", val: metrics.withPhone, accent: "text-[#111216]" },
+          { label: "On WhatsApp", val: metrics.withWa, accent: "text-emerald-700" },
+          { label: "Contacted", val: metrics.contacted, accent: "text-[#111216]" },
         ].map((kpi) => (
-          <div key={kpi.label} className="paper-card rounded-xl px-4 py-3.5">
-            <span className="block font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#7C8190]">
+          <div key={kpi.label} className="bg-white px-3.5 py-3 max-sm:last:col-span-2">
+            <span className="block text-[12px] font-medium text-[#5F6472]">
               {kpi.label}
             </span>
-            <span className={`mt-1 block font-mono text-[22px] font-bold tabular-nums ${kpi.accent}`}>
+            <span className={`mt-1 block text-[22px] font-bold tabular-nums ${kpi.accent}`}>
               {kpi.val}
             </span>
           </div>
@@ -322,24 +325,24 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border border-b-0 border-[#E4E1D8] bg-white px-4 py-3">
         <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
           <div className="relative w-full sm:w-56">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7C8190]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5F6472]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter business, email, street..."
-              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] py-1.5 pl-8 pr-3 text-[12.5px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
+              placeholder="Search this list"
+              className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] py-1.5 pl-8 pr-3 text-[13px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
             {(
               [
                 ["all", "All"],
-                ["hot", "Top Score (75+)"],
-                ["has_email", "Has Email"],
-                ["whatsapp", "WhatsApp Ready"],
-                ["no_website", "No Website"],
+                ["hot", "Best matches"],
+                ["has_email", "With email"],
+                ["whatsapp", "On WhatsApp"],
+                ["no_website", "No website"],
                 ["contacted", "Contacted"],
               ] as [FilterMode, string][]
             ).map(([mode, label]) => (
@@ -347,7 +350,8 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                 key={mode}
                 type="button"
                 onClick={() => setFilterMode(mode)}
-                className={`rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                aria-pressed={filterMode === mode}
+                className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[14px] font-medium transition-colors ${
                   filterMode === mode
                     ? "bg-[#111216] text-white font-semibold"
                     : "bg-[#FAF9F5] text-[#4B4F5C] hover:text-[#111216]"
@@ -363,8 +367,8 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           <div className="inline-flex rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-0.5">
             {(
               [
-                ["table", "Sheet", Table2],
-                ["kanban", "Pipeline", Columns3],
+                ["table", "Table", Table2],
+                ["kanban", "Board", Columns3],
                 ["map", "Map", MapPin],
               ] as const
             ).map(([mode, label, Icon]) => {
@@ -374,14 +378,14 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                   key={mode}
                   type="button"
                   onClick={() => setViewMode(mode)}
-                  className={`relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                  className={`relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-semibold transition-colors ${
                     active ? "text-white" : "text-[#4B4F5C] hover:text-[#111216]"
                   }`}
                 >
                   {active ? (
                     <motion.span
                       layoutId="sheetViewPill"
-                      className="absolute inset-0 rounded-md bg-emerald-600"
+                      className="absolute inset-0 rounded-md bg-emerald-700"
                       transition={{ type: "spring", stiffness: 400, damping: 32 }}
                     />
                   ) : null}
@@ -395,22 +399,24 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           <button
             type="button"
             onClick={() => setSortBy((prev) => (prev === "score" ? "name" : "score"))}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1 text-[12px] font-medium text-[#111216] hover:border-[#111216]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1 text-[13px] font-medium text-[#111216] hover:border-[#111216]"
           >
             <ArrowUpDown className="h-3.5 w-3.5" />
-            {sortBy === "score" ? "Score" : "A–Z"}
+            {sortBy === "score" ? "Best first" : "A to Z"}
           </button>
         </div>
       </div>
+        </>
+      ) : null}
 
       {checkedIds.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-b-0 border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[12.5px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-b-0 border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px]">
           <div className="flex items-center gap-2 font-semibold text-emerald-900">
-            <span>{checkedIds.length} leads selected</span>
+            <span>{checkedIds.length} selected</span>
             <button
               type="button"
               onClick={() => setCheckedIds([])}
-              className="text-[11.5px] font-medium text-emerald-700 underline"
+              className="text-[12px] font-medium text-emerald-700 underline"
             >
               Clear
             </button>
@@ -422,7 +428,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               onClick={() => handleBulkStatus("qualified")}
               className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-semibold text-blue-800 hover:bg-blue-50"
             >
-              Mark Qualified
+              Mark qualified
             </button>
             <button
               type="button"
@@ -430,21 +436,21 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               onClick={() => handleBulkStatus("contacted")}
               className="rounded-lg border border-amber-200 bg-white px-2.5 py-1 font-semibold text-amber-800 hover:bg-amber-50"
             >
-              Mark Contacted
+              Mark contacted
             </button>
             <a
               href={getExportUrl(run.id, "csv", checkedIds)}
               download
               className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 font-semibold text-[#111216] hover:border-[#111216]"
             >
-              <Download className="h-3 w-3" /> Selected CSV
+              <Download className="h-3 w-3" /> CSV
             </a>
             <a
               href={getExportUrl(run.id, "xlsx", checkedIds)}
               download
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-700"
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 font-semibold text-white hover:bg-emerald-800"
             >
-              <FileSpreadsheet className="h-3 w-3" /> Selected .XLSX
+              <FileSpreadsheet className="h-3 w-3" /> Excel
             </a>
           </div>
         </div>
@@ -466,18 +472,18 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                 className="flex flex-col rounded-xl border border-[#E4E1D8] bg-white p-3"
               >
                 <div className="mb-3 flex items-center justify-between border-b border-[#ECE9E0] pb-2.5">
-                  <span className="flex items-center gap-2 text-[13px] font-bold text-[#111216]">
+                  <span className="flex items-center gap-2 text-[14px] font-bold text-[#111216]">
                     <span className={`h-2 w-2 rounded-full ${col.dot}`} />
                     {col.title}
                   </span>
-                  <span className="rounded-full bg-[#FAF9F5] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#4B4F5C]">
+                  <span className="rounded-full bg-[#FAF9F5] px-2 py-0.5 text-[12px] font-semibold text-[#4B4F5C]">
                     {colLeads.length}
                   </span>
                 </div>
 
                 <div className="space-y-2.5">
                   {colLeads.length === 0 ? (
-                    <p className="py-8 text-center text-[12px] text-[#7C8190]">
+                    <p className="py-8 text-center text-[13px] text-[#5F6472]">
                       No leads in this stage
                     </p>
                   ) : (
@@ -497,21 +503,21 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span
-                            className={`truncate text-[13px] font-bold text-[#111216] ${
+                            className={`truncate text-[14px] font-bold text-[#111216] ${
                               lead.locked ? "select-none blur-[4px]" : ""
                             }`}
                           >
                             {lead.business_name}
                           </span>
-                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[12px] font-bold text-emerald-800">
                             {lead.lead_score}
                           </span>
                         </div>
-                        <p className="mt-1 truncate text-[11.5px] text-[#4B4F5C]">
+                        <p className="mt-1 truncate text-[12px] text-[#4B4F5C]">
                           {lead.area || lead.city}
                           {lead.email ? (
                             <span className={lead.locked ? "ml-1 select-none blur-[4px]" : ""}>
-                              {` · ${lead.email}`}
+                              {`, ${lead.email}`}
                             </span>
                           ) : ""}
                         </p>
@@ -521,13 +527,13 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                         >
                           <div className="flex items-center gap-1">
                             {(lead.has_whatsapp || lead.whatsapp_number) ? (
-                              <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-emerald-800">
-                                WA
+                              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[12px] font-semibold text-emerald-800">
+                                WhatsApp
                               </span>
                             ) : null}
                             {(lead.has_email || lead.email) ? (
-                              <span className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-blue-800">
-                                EMAIL
+                              <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[12px] font-semibold text-blue-800">
+                                Email
                               </span>
                             ) : null}
                           </div>
@@ -535,7 +541,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                             <button
                               type="button"
                               onClick={() => openUpgrade()}
-                              className="inline-flex items-center gap-1 rounded bg-[#111216] px-2 py-0.5 text-[10px] font-bold text-white"
+                              className="inline-flex items-center gap-1 rounded bg-[#111216] px-2 py-0.5 text-[12px] font-bold text-white"
                             >
                               <Lock className="h-2.5 w-2.5" /> Unlock
                             </button>
@@ -546,7 +552,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                                 handleQuickStatus(lead.id, e.target.value as LeadStatus)
                               }
                               aria-label={`Move ${lead.business_name}`}
-                              className="rounded border border-[#E4E1D8] bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-[#111216]"
+                              className="rounded border border-[#E4E1D8] bg-white px-1.5 py-0.5 text-[12px] font-medium text-[#111216]"
                             >
                               <option value="new">New</option>
                               <option value="qualified">Qualified</option>
@@ -565,22 +571,35 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           })}
         </div>
       ) : (
-        <div className="rounded-b-2xl border border-[#E4E1D8] bg-white shadow-sm">
+        <div className={`border border-[#E4E1D8] bg-white ${run.leads.length ? "rounded-b-2xl" : "mt-6 rounded-2xl"}`}>
           {filteredLeads.length === 0 ? (
             <div className="px-6 py-14 text-center">
               <p className="text-[15px] font-semibold text-[#111216]">
-                No leads match your current filter.
+                {run.leads.length === 0 ? "No businesses found" : "Nothing matches this filter"}
               </p>
-              <p className="mt-1 text-[13px] text-[#4B4F5C]">
+              <p className="mt-1 text-[14px] text-[#4B4F5C]">
                 {run.leads.length === 0
-                  ? "This search returned 0 public businesses in that radius. Try a wider radius."
-                  : "Clear your search or switch filter chips above."}
+                  ? "No credits were used. Try a wider area or a more common business type."
+                  : "Clear the search box or choose All."}
               </p>
+              {run.leads.length === 0 ? (
+                <Link
+                  href={`/workspace?${new URLSearchParams({
+                    ...(run.custom_keyword ? { q: run.custom_keyword } : { category: run.category }),
+                    city: run.city,
+                    country: run.country,
+                    radius: "20",
+                  })}`}
+                  className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-5 text-[14px] font-bold text-white hover:bg-emerald-800"
+                >
+                  Search a wider area
+                </Link>
+              ) : null}
             </div>
           ) : (
             <>
               {/* MOBILE CARD LIST (< md) */}
-              <div className="space-y-3 p-3 md:hidden">
+              <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2 lg:hidden">
                 {filteredLeads.map((lead) => {
                   const locked = Boolean(lead.locked);
                   return (
@@ -608,13 +627,13 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                           >
                             {lead.business_name}
                           </div>
-                          <div className="mt-0.5 text-[12px] text-[#4B4F5C]">
-                            {lead.sub_category ? `${lead.sub_category} · ` : ""}
+                          <div className="mt-0.5 text-[13px] text-[#4B4F5C]">
+                            {lead.sub_category ? `${lead.sub_category}, ` : ""}
                             {lead.area || lead.city}
                           </div>
                         </div>
                         <span
-                          className={`shrink-0 rounded px-2 py-0.5 font-mono text-[11px] font-bold ${
+                          className={`shrink-0 rounded px-2 py-0.5 text-[12px] font-bold ${
                             lead.lead_score >= 75
                               ? "bg-emerald-100 text-emerald-800"
                               : "bg-amber-100 text-amber-800"
@@ -624,14 +643,14 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                         </span>
                       </div>
 
-                      <div className="mt-3 flex flex-wrap gap-2 font-mono text-[11.5px]">
+                      <div className="mt-3 flex flex-wrap gap-2 text-[12px]">
                         {lead.phone ? (
                           <span
                             className={`inline-flex items-center gap-1 rounded-md bg-[#FAF9F5] px-2 py-1 text-[#111216] ${
                               locked ? "select-none blur-[4.5px]" : ""
                             }`}
                           >
-                            <Phone className="h-3 w-3 text-[#7C8190]" />
+                            <Phone className="h-3 w-3 text-[#5F6472]" />
                             {lead.phone}
                           </span>
                         ) : null}
@@ -653,17 +672,17 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                       >
                         {locked ? (
                           <>
-                            <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-emerald-800">
+                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-800">
                               <Lock className="h-3.5 w-3.5" />
-                              Blurred on free plan
+                              Hidden on the free plan
                             </span>
                             <button
                               type="button"
                               onClick={() => openUpgrade()}
-                              className="inline-flex items-center gap-1 rounded-xl bg-[#111216] px-3 py-1.5 text-[12px] font-bold text-white"
+                              className="inline-flex items-center gap-1 rounded-xl bg-[#111216] px-3 py-1.5 text-[13px] font-bold text-white"
                             >
                               <Lock className="h-3 w-3 text-emerald-400" />
-                              Unlock Lead
+                              Show
                             </button>
                           </>
                         ) : (
@@ -674,7 +693,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                                 handleQuickStatus(lead.id, e.target.value as LeadStatus)
                               }
                               aria-label={`Status for ${lead.business_name}`}
-                              className={`rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold outline-none ${
+                              className={`rounded-lg px-2.5 py-1.5 text-[12px] font-semibold outline-none ${
                                 STATUS_STYLE[lead.status]
                               }`}
                             >
@@ -687,10 +706,10 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                             <button
                               type="button"
                               onClick={() => setSelectedLeadId(lead.id)}
-                              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-[12px] font-bold text-white"
+                              className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-3 py-1.5 text-[13px] font-bold text-white"
                             >
                               <Sparkles className="h-3.5 w-3.5" />
-                              Reach Out
+                              Write
                             </button>
                           </>
                         )}
@@ -701,10 +720,10 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               </div>
 
               {/* DESKTOP SPREADSHEET TABLE (>= md) */}
-              <div className="hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[1080px] border-collapse text-left">
+              <div className="hidden overflow-x-auto lg:block">
+                <table className="w-full min-w-[1000px] border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-[#FAF9F5]">
-                <tr className="border-b border-[#E4E1D8] font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7C8190]">
+                <tr className="border-b border-[#E4E1D8] text-[12px] text-[#5F6472]">
                   <th className="w-10 px-4 py-3">
                     <input
                       type="checkbox"
@@ -714,17 +733,17 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                       className="h-4 w-4 rounded accent-emerald-600"
                     />
                   </th>
-                  <th className="px-3 py-3 font-semibold">Business &amp; Area</th>
-                  <th className="px-4 py-3 font-semibold">Contact / Owner</th>
-                  <th className="px-4 py-3 font-semibold">Phone / WhatsApp</th>
-                  <th className="px-4 py-3 font-semibold">Email &amp; Web</th>
-                  <th className="px-4 py-3 font-semibold">How to Approach</th>
+                  <th className="px-3 py-3 font-semibold">Business</th>
+                  <th className="px-4 py-3 font-semibold">Owner</th>
+                  <th className="px-4 py-3 font-semibold">Phone</th>
+                  <th className="px-4 py-3 font-semibold">Email and website</th>
+                  <th className="px-4 py-3 font-semibold">What to say</th>
                   <th className="px-4 py-3 font-semibold text-center">Score</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 font-semibold text-right">Outreach</th>
+                  <th className="px-4 py-3 font-semibold text-right">Message</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#ECE9E0] text-[13px]">
+              <tbody className="divide-y divide-[#ECE9E0] text-[14px]">
                 {filteredLeads.map((lead) => {
                   const locked = Boolean(lead.locked);
                   return (
@@ -767,13 +786,13 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                       >
                         {lead.business_name}
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#4B4F5C]">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-[#4B4F5C]">
                         <span>
-                          {lead.sub_category ? `${lead.sub_category} · ` : ""}
+                          {lead.sub_category ? `${lead.sub_category}, ` : ""}
                           {lead.area || lead.city}
                         </span>
                         {locked && lead.signals?.[0] ? (
-                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[12px] font-medium text-amber-800">
                             {lead.signals[0]}
                           </span>
                         ) : null}
@@ -782,36 +801,36 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
 
                     <td className="px-4 py-3.5 align-top">
                       {locked ? (
-                        <span className="select-none text-[12px] text-[#7C8190] blur-[4px]">
-                          Owner Contact Hidden
+                        <span className="select-none text-[13px] text-[#5F6472] blur-[4px]">
+                          Hidden contact
                         </span>
                       ) : lead.contact_name ? (
                         <span className="font-medium text-[#111216]">{lead.contact_name}</span>
                       ) : (
-                        <span className="text-[12px] text-[#7C8190]">Owner / GM</span>
+                        <span className="text-[13px] text-[#5F6472]">Not listed</span>
                       )}
                     </td>
 
-                    <td className="px-4 py-3.5 align-top font-mono text-[12px]">
+                    <td className="px-4 py-3.5 align-top text-[13px]">
                       {lead.phone ? (
                         <div className="flex flex-col gap-1">
                           <span
-                            className={`inline-flex items-center gap-1 text-[#111216] ${
+                            className={`inline-flex items-center gap-1 whitespace-nowrap text-[#111216] ${
                               locked ? "select-none blur-[5px]" : ""
                             }`}
                           >
-                            <Phone className="h-3 w-3 text-[#7C8190]" />
+                            <Phone className="h-3 w-3 text-[#5F6472]" />
                             {lead.phone}
                           </span>
                           {(lead.has_whatsapp || lead.whatsapp_number) ? (
-                            <span className="inline-flex w-fit items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                            <span className="inline-flex w-fit items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[12px] font-semibold text-emerald-800">
                               <MessageCircle className="h-2.5 w-2.5" />
-                              WA Ready
+                              WhatsApp
                             </span>
                           ) : null}
                         </div>
                       ) : (
-                        <span className="text-[#7C8190]">—</span>
+                        <span className="text-[#5F6472]">—</span>
                       )}
                     </td>
 
@@ -819,7 +838,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                       <div className="flex flex-col gap-1">
                         {lead.email || lead.has_email ? (
                           <span
-                            className={`inline-flex items-center gap-1.5 font-mono text-[12px] text-blue-700 ${
+                            className={`inline-flex items-center gap-1.5 text-[13px] text-blue-700 ${
                               locked ? "select-none blur-[5px]" : ""
                             }`}
                           >
@@ -827,11 +846,11 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                             {lead.email || "email@business.com"}
                           </span>
                         ) : (
-                          <span className="text-[12px] text-[#7C8190]">No email found</span>
+                          <span className="text-[13px] text-[#5F6472]">No email found</span>
                         )}
                         {lead.website ? (
                           <span
-                            className={`inline-flex items-center gap-1 text-[11.5px] text-[#4B4F5C] ${
+                            className={`inline-flex items-center gap-1 text-[12px] text-[#4B4F5C] ${
                               locked ? "select-none blur-[5px]" : ""
                             }`}
                           >
@@ -839,7 +858,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                             {lead.website.replace(/^https?:\/\/(www\.)?/, "").slice(0, 26)}
                           </span>
                         ) : (
-                          <span className="inline-flex w-fit items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-800">
+                          <span className="inline-flex w-fit items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[12px] font-medium text-amber-800">
                             No website
                           </span>
                         )}
@@ -848,7 +867,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
 
                     <td className="max-w-[260px] px-4 py-3.5 align-top">
                       <p
-                        className={`line-clamp-2 text-[12px] leading-snug text-[#4B4F5C] ${
+                        className={`line-clamp-2 text-[13px] leading-snug text-[#4B4F5C] ${
                           locked ? "select-none blur-[4.5px]" : ""
                         }`}
                       >
@@ -858,7 +877,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
 
                     <td className="px-4 py-3.5 align-top text-center">
                       <span
-                        className={`inline-flex items-center justify-center rounded px-2 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums ${
+                        className={`inline-flex items-center justify-center rounded px-2 py-0.5 text-[12px] font-semibold tabular-nums ${
                           lead.lead_score >= 75
                             ? "bg-emerald-100 text-emerald-800"
                             : lead.lead_score >= 55
@@ -875,9 +894,9 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                       onClick={(e) => e.stopPropagation()}
                     >
                       {locked ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-emerald-300 bg-emerald-50 px-2 py-1 text-[12px] font-semibold text-emerald-800">
                           <Lock className="h-3 w-3" />
-                          Locked
+                          Hidden
                         </span>
                       ) : (
                         <select
@@ -886,7 +905,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                             handleQuickStatus(lead.id, e.target.value as LeadStatus)
                           }
                           aria-label={`Status for ${lead.business_name}`}
-                          className={`rounded-md px-2 py-1 text-[11.5px] font-semibold outline-none ${
+                          className={`rounded-md px-2 py-1 text-[12px] font-semibold outline-none ${
                             STATUS_STYLE[lead.status]
                           }`}
                         >
@@ -907,10 +926,10 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                             e.stopPropagation();
                             openUpgrade();
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#111216] px-2.5 py-1.5 text-[12px] font-bold text-white hover:bg-emerald-700"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#111216] px-2.5 py-1.5 text-[13px] font-bold text-white hover:bg-emerald-700"
                         >
                           <Lock className="h-3 w-3 text-emerald-400" />
-                          Unlock
+                          Show
                         </button>
                       ) : (
                         <button
@@ -919,10 +938,10 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                             e.stopPropagation();
                             setSelectedLeadId(lead.id);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[12px] font-semibold text-[#111216] hover:border-emerald-600 hover:text-emerald-700"
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[13px] font-semibold text-[#111216] hover:border-emerald-600 hover:text-emerald-700"
                         >
                           <Sparkles className="h-3 w-3" />
-                          Reach Out
+                          Write
                         </button>
                       )}
                     </td>
@@ -943,26 +962,29 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           onClick={() => setSelectedLeadId(null)}
         >
           <div
-            className="h-full w-full max-w-[700px] overflow-y-auto border-l border-[#E4E1D8] bg-[#FAF9F5] p-4 shadow-2xl sm:p-6"
+            className="h-full w-full max-w-[700px] overflow-y-auto border-l border-[#E4E1D8] bg-[#FAF9F5] px-4 pb-8 shadow-2xl sm:px-6"
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedLead.business_name}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-700">
-                Lead Outreach Studio
+            <div className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between gap-2 border-b border-[#E4E1D8] bg-[#FAF9F5] px-4 py-3 sm:-mx-6 sm:px-6">
+              <span className="min-w-0 truncate text-[14px] font-semibold text-[#111216]">
+                {selectedLead.business_name}
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleNextUncontacted}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-800 hover:bg-emerald-100"
                 >
-                  Next Uncontacted
+                  Next
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedLeadId(null)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 text-[12px] font-medium text-[#111216] hover:border-[#111216]"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 text-[13px] font-medium text-[#111216] hover:border-[#111216]"
                 >
                   <X className="h-3.5 w-3.5" />
                   Close

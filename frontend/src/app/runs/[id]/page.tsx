@@ -31,7 +31,7 @@ export default function RunDetailPage() {
         }
       } catch (err) {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to load campaign.");
+        setError(err instanceof Error ? err.message : "Check your connection and try again.");
       }
     }
 
@@ -43,7 +43,7 @@ export default function RunDetailPage() {
   }, [runId]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F5] light-grid">
+    <div className="min-h-screen flex flex-col bg-[#FAF9F5]">
       <TopBar activeTab="runs" />
 
       <main className="flex-1">
@@ -52,22 +52,22 @@ export default function RunDetailPage() {
             <div className="paper-card rounded-2xl p-6">
               <div className="flex items-center gap-2 font-semibold text-rose-700">
                 <AlertCircle className="h-5 w-5" />
-                Could not load campaign
+                This list could not load
               </div>
               <p className="mt-2 text-[14px] text-[#4B4F5C]">{error}</p>
               <Link
                 href="/workspace"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#111216] px-4 py-2 text-[13px] font-bold text-white"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#111216] px-4 py-2 text-[14px] font-bold text-white"
               >
                 <ArrowLeft className="h-4 w-4" />
-                Back to Lead Studio
+                Back to search
               </Link>
             </div>
           </div>
         ) : !run ? (
           <div className="flex items-center justify-center py-24 text-[14px] text-[#4B4F5C]">
             <Loader2 className="mr-2 h-4 w-4 animate-spin text-emerald-600" />
-            Loading lead sheet...
+            Loading your list...
           </div>
         ) : run.status === "queued" || run.status === "running" ? (
           <div className="mx-auto max-w-[760px] px-4 py-12">
@@ -77,20 +77,20 @@ export default function RunDetailPage() {
                   <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
                   {run.current_stage}
                 </span>
-                <span className="font-mono text-[13px] font-semibold text-emerald-700">
+                <span className="text-[14px] font-semibold text-emerald-700">
                   {run.progress_pct}%
                 </span>
               </div>
               <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#ECE9E0]">
                 <div
-                  className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                  className="h-full rounded-full bg-emerald-700 transition-all duration-300"
                   style={{ width: `${run.progress_pct}%` }}
                 />
               </div>
-              <div className="mt-4 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-4 font-mono text-[12px] text-[#111216]">
+              <div className="mt-4 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-4 text-[13px] text-[#111216]">
                 {run.logs.map((l, idx) => (
                   <div key={idx} className="py-0.5">
-                    <span className="mr-2 text-[#7C8190]">
+                    <span className="mr-2 text-[#5F6472]">
                       {new Date(l.ts).toLocaleTimeString([], { hour12: false })}
                     </span>
                     {l.message}
@@ -103,24 +103,24 @@ export default function RunDetailPage() {
           <div className="mx-auto max-w-[760px] px-4 py-12">
             <div className="paper-card rounded-2xl p-6">
               <h1 className="text-[18px] font-bold text-rose-700">
-                Extraction could not complete
+                The search did not finish
               </h1>
               <p className="mt-2 text-[14px] text-[#4B4F5C]">
-                {run.error_message || "An upstream error interrupted the search."}
+                {run.error_message || "A map server did not answer. Try again in a few minutes."}
               </p>
               <Link
                 href="/workspace"
-                className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[#111216] px-4 py-2 text-[13px] font-bold text-white"
+                className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[#111216] px-4 py-2 text-[14px] font-bold text-white"
               >
                 <ArrowLeft className="h-4 w-4" />
-                Adjust Search &amp; Retry
+                Change the search and try again
               </Link>
             </div>
           </div>
         ) : (
           <>
-            <WatchSearchCard run={run} />
             <LeadSheetWorkspace initialRun={run} />
+            {run.leads.length > 0 ? <WatchSearchCard run={run} /> : null}
           </>
         )}
       </main>

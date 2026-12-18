@@ -11,14 +11,14 @@ export const metadata: Metadata = {
 
 export default function WorkspacePage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F5] light-grid">
+    <div className="min-h-screen flex flex-col bg-[#FAF9F5]">
       <TopBar activeTab="workspace" />
       <main className="flex-1">
         <EmailVerifyBanner />
         <Suspense
           fallback={
-            <div className="mx-auto max-w-[1320px] px-4 py-16 font-mono text-[13px] text-[#4B4F5C]">
-              Loading Lead Studio...
+            <div className="mx-auto max-w-[1320px] px-4 py-16 text-[14px] text-[#4B4F5C]">
+              Loading...
             </div>
           }
         >

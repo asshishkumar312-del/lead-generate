@@ -78,8 +78,8 @@ function describe(e: AdminEvent): string {
 }
 
 const card = "rounded-2xl border border-[#E4E1D8] bg-white";
-const th = "px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6B6F7B]";
-const td = "px-3 py-2 align-top text-[13px] text-[#111216]";
+const th = "px-3 py-2 text-left text-[12px] font-semibold text-[#6B6F7B]";
+const td = "px-3 py-2 align-top text-[14px] text-[#111216]";
 
 function StatusPill({ status }: { status: string }) {
   const tone =
@@ -88,15 +88,15 @@ function StatusPill({ status }: { status: string }) {
       : status === "failed" || status === "suspended"
         ? "bg-rose-50 text-rose-700"
         : "bg-amber-50 text-amber-700";
-  return <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${tone}`}>{status}</span>;
+  return <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${tone}`}>{status}</span>;
 }
 
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
     <div className={`${card} p-4`}>
-      <div className="text-[12px] font-medium text-[#6B6F7B]">{label}</div>
+      <div className="text-[13px] font-medium text-[#6B6F7B]">{label}</div>
       <div className="mt-1 text-[24px] font-extrabold tracking-[-0.02em] text-[#111216]">{value}</div>
-      {hint ? <div className="mt-0.5 text-[12px] text-[#6B6F7B]">{hint}</div> : null}
+      {hint ? <div className="mt-0.5 text-[13px] text-[#6B6F7B]">{hint}</div> : null}
     </div>
   );
 }
@@ -160,7 +160,7 @@ function OverviewTab() {
 
 function Spinner() {
   return (
-    <div className="flex items-center gap-2 py-10 text-[13px] text-[#4B4F5C]">
+    <div className="flex items-center gap-2 py-10 text-[14px] text-[#4B4F5C]">
       <Loader2 className="h-4 w-4 animate-spin text-emerald-600" /> Loading...
     </div>
   );
@@ -194,10 +194,10 @@ function AccountsTab({ onOpen }: { onOpen: (id: string) => void }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search name, email or company"
-            className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2 pl-9 pr-3 text-[13.5px] outline-none focus:border-emerald-500"
+            className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2 pl-9 pr-3 text-[14px] outline-none focus:border-emerald-500"
           />
         </div>
-        <button className="rounded-xl bg-[#111216] px-4 py-2 text-[13px] font-semibold text-white">Search</button>
+        <button className="rounded-xl bg-[#111216] px-4 py-2 text-[14px] font-semibold text-white">Search</button>
       </form>
       {!rows ? (
         <Spinner />
@@ -225,7 +225,7 @@ function AccountsTab({ onOpen }: { onOpen: (id: string) => void }) {
                 >
                   <td className={td}>
                     <div className="font-semibold">{u.name}</div>
-                    <div className="text-[12px] text-[#6B6F7B]">
+                    <div className="text-[13px] text-[#6B6F7B]">
                       {u.email}
                       {u.company ? ` · ${u.company}` : ""}
                     </div>
@@ -236,7 +236,7 @@ function AccountsTab({ onOpen }: { onOpen: (id: string) => void }) {
                   </td>
                   <td className={td}>
                     {u.searches}
-                    {u.last_search_at ? <div className="text-[12px] text-[#6B6F7B]">last {when(u.last_search_at)}</div> : null}
+                    {u.last_search_at ? <div className="text-[13px] text-[#6B6F7B]">last {when(u.last_search_at)}</div> : null}
                   </td>
                   <td className={td}>{u.paid_orders}</td>
                   <td className={td}>{when(u.created_at)}</td>
@@ -257,7 +257,7 @@ function AccountsTab({ onOpen }: { onOpen: (id: string) => void }) {
           </table>
         </div>
       )}
-      <div className="flex items-center justify-between text-[12.5px] text-[#6B6F7B]">
+      <div className="flex items-center justify-between text-[13px] text-[#6B6F7B]">
         <span>
           {total ? `${offset + 1}–${Math.min(offset + 50, total)} of ${total}` : ""}
         </span>
@@ -299,10 +299,10 @@ function RunsTable({ runs, onRetry, onOpenUser }: { runs: AdminRun[]; onRetry?: 
               <tr key={r.id} className="border-b border-[#F0EEE8] last:border-0">
                 <td className={td}>
                   <div className="font-semibold">{r.custom_keyword || r.category.replace(/_/g, " ")}</div>
-                  <div className="text-[12px] text-[#6B6F7B]">
+                  <div className="text-[13px] text-[#6B6F7B]">
                     {[r.area, r.city, r.country].filter(Boolean).join(", ")} · asked for {r.target_count} · {r.freshness_mode.replace(/_/g, " ")}
                   </div>
-                  {r.error_message ? <div className="mt-0.5 text-[12px] text-rose-700">{r.error_message}</div> : null}
+                  {r.error_message ? <div className="mt-0.5 text-[13px] text-rose-700">{r.error_message}</div> : null}
                 </td>
                 <td className={td}>
                   {r.user_email ? (
@@ -328,7 +328,7 @@ function RunsTable({ runs, onRetry, onOpenUser }: { runs: AdminRun[]; onRetry?: 
                       <button
                         title="Run this search again"
                         onClick={() => onRetry(r.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] px-2 py-0.5 text-[12px] hover:border-emerald-400"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E4E1D8] px-2 py-0.5 text-[13px] hover:border-emerald-400"
                       >
                         <RotateCcw className="h-3 w-3" /> Retry
                       </button>
@@ -366,18 +366,18 @@ function SearchesTab({ onOpenUser }: { onOpenUser: (id: string) => void }) {
           <button
             key={s || "all"}
             onClick={() => setStatus(s)}
-            className={`rounded-full border px-3 py-1 text-[12.5px] font-semibold ${
-              status === s ? "border-emerald-600 bg-emerald-600 text-white" : "border-[#E4E1D8] bg-white text-[#4B4F5C]"
+            className={`rounded-full border px-3 py-1 text-[13px] font-semibold ${
+              status === s ? "border-emerald-600 bg-emerald-700 text-white" : "border-[#E4E1D8] bg-white text-[#4B4F5C]"
             }`}
           >
             {s || "All"}
           </button>
         ))}
-        <button onClick={load} className="ml-auto inline-flex items-center gap-1 text-[12.5px] text-[#4B4F5C]">
+        <button onClick={load} className="ml-auto inline-flex items-center gap-1 text-[13px] text-[#4B4F5C]">
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </button>
       </div>
-      {msg ? <p className="text-[13px] text-emerald-700">{msg}</p> : null}
+      {msg ? <p className="text-[14px] text-emerald-700">{msg}</p> : null}
       {!runs ? (
         <Spinner />
       ) : (
@@ -430,9 +430,9 @@ function PaymentsTable({ payments, onOpenUser }: { payments: AdminPayment[]; onO
               </td>
               <td className={td}>
                 {p.amount} {p.currency}
-                {p.is_test ? <span className="ml-1 rounded bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-700">TEST</span> : null}
+                {p.is_test ? <span className="ml-1 rounded bg-amber-50 px-1.5 text-[12px] font-semibold text-amber-700">TEST</span> : null}
               </td>
-              <td className={`${td} font-mono text-[11.5px] text-[#6B6F7B]`}>
+              <td className={`${td} text-[12px] text-[#6B6F7B]`}>
                 {p.razorpay_order_id}
                 {p.razorpay_payment_id ? <div>{p.razorpay_payment_id}</div> : null}
               </td>
@@ -467,8 +467,8 @@ function EventList({ events, onOpenUser }: { events: AdminEvent[]; onOpenUser?: 
   return (
     <div className={`${card} divide-y divide-[#F0EEE8]`}>
       {events.map((e) => (
-        <div key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-[13px]">
-          <span className="w-24 shrink-0 text-[12px] text-[#6B6F7B]">{when(e.created_at)}</span>
+        <div key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-[14px]">
+          <span className="w-24 shrink-0 text-[13px] text-[#6B6F7B]">{when(e.created_at)}</span>
           <span className={`font-semibold ${e.event_type.startsWith("admin_") ? "text-violet-700" : "text-[#111216]"}`}>
             {EVENT_LABELS[e.event_type] || e.event_type}
           </span>
@@ -484,10 +484,10 @@ function EventList({ events, onOpenUser }: { events: AdminEvent[]; onOpenUser?: 
             <span className="text-[#6B6F7B]">guest</span>
           ) : null}
           <span className="text-[#4B4F5C]">{describe(e)}</span>
-          {e.actor_email ? <span className="text-[12px] text-violet-700">by {e.actor_email}</span> : null}
+          {e.actor_email ? <span className="text-[13px] text-violet-700">by {e.actor_email}</span> : null}
         </div>
       ))}
-      {!events.length ? <div className="px-4 py-3 text-[13px] text-[#6B6F7B]">Nothing yet.</div> : null}
+      {!events.length ? <div className="px-4 py-3 text-[14px] text-[#6B6F7B]">Nothing yet.</div> : null}
     </div>
   );
 }
@@ -506,7 +506,7 @@ function ActivityTab({ onOpenUser }: { onOpenUser: (id: string) => void }) {
           setEvents(null);
           setType(e.target.value);
         }}
-        className="rounded-xl border border-[#E4E1D8] bg-white px-3 py-2 text-[13px]"
+        className="rounded-xl border border-[#E4E1D8] bg-white px-3 py-2 text-[14px]"
       >
         <option value="">All activity</option>
         {Object.entries(EVENT_LABELS).map(([k, v]) => (
@@ -557,10 +557,10 @@ function AccountDrawer({ userId, onClose }: { userId: string; onClose: () => voi
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">Account</div>
+            <div className="text-[12px] font-semibold text-emerald-700">Account</div>
             <h2 className="text-[22px] font-extrabold text-[#111216]">{u?.name || "..."}</h2>
             {u ? (
-              <p className="text-[13px] text-[#4B4F5C]">
+              <p className="text-[14px] text-[#4B4F5C]">
                 {u.email} · {u.company || "Independent"} · joined {when(u.created_at)} · last seen {when(u.last_seen_at)}
               </p>
             ) : null}
@@ -577,15 +577,15 @@ function AccountDrawer({ userId, onClose }: { userId: string; onClose: () => voi
               <Stat label="Credits left" value={u.credits_remaining} hint={`${u.credits_used} used of ${u.credits_total}`} />
               <Stat label="Plan" value={u.plan === "credits" ? "Paid credits" : u.plan === "free_trial" ? "Free" : u.plan} hint={u.billing_status} />
               <div className={`${card} p-4`}>
-                <div className="text-[12px] font-medium text-[#6B6F7B]">Status</div>
+                <div className="text-[13px] font-medium text-[#6B6F7B]">Status</div>
                 <div className="mt-2">
                   <StatusPill status={u.status} />
                 </div>
-                {u.suspended_reason ? <div className="mt-1 text-[12px] text-rose-700">{u.suspended_reason}</div> : null}
+                {u.suspended_reason ? <div className="mt-1 text-[13px] text-rose-700">{u.suspended_reason}</div> : null}
               </div>
             </div>
 
-            {msg ? <p className="rounded-xl bg-white px-3 py-2 text-[13px] text-[#111216]">{msg}</p> : null}
+            {msg ? <p className="rounded-xl bg-white px-3 py-2 text-[14px] text-[#111216]">{msg}</p> : null}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <form
@@ -600,32 +600,32 @@ function AccountDrawer({ userId, onClose }: { userId: string; onClose: () => voi
                   });
                 }}
               >
-                <div className="text-[13px] font-bold text-[#111216]">Add or remove credits</div>
+                <div className="text-[14px] font-bold text-[#111216]">Add or remove credits</div>
                 <input
                   value={delta}
                   onChange={(e) => setDelta(e.target.value)}
                   inputMode="numeric"
                   placeholder="50 or -20"
-                  className="w-full rounded-lg border border-[#E4E1D8] px-3 py-1.5 text-[13px]"
+                  className="w-full rounded-lg border border-[#E4E1D8] px-3 py-1.5 text-[14px]"
                 />
                 <input
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Reason (saved in the log)"
-                  className="w-full rounded-lg border border-[#E4E1D8] px-3 py-1.5 text-[13px]"
+                  className="w-full rounded-lg border border-[#E4E1D8] px-3 py-1.5 text-[14px]"
                 />
-                <button disabled={busy || reason.trim().length < 3} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40">
+                <button disabled={busy || reason.trim().length < 3} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-[14px] font-semibold text-white disabled:opacity-40">
                   Save
                 </button>
               </form>
               <div className={`${card} space-y-2 p-4 sm:col-span-2`}>
-                <div className="text-[13px] font-bold text-[#111216]">Password reset code</div>
-                <p className="text-[12px] text-[#6B6F7B]">
+                <div className="text-[14px] font-bold text-[#111216]">Password reset code</div>
+                <p className="text-[13px] text-[#6B6F7B]">
                   For a customer who lost their password and recovery key. Only send it as a reply to an email from{" "}
                   {u.email}. It works once, for 24 hours, on the Forgot password page.
                 </p>
                 {resetCode ? (
-                  <div className="rounded-lg bg-[#FAF9F5] px-3 py-2 font-mono text-[18px] font-bold tracking-[0.15em] select-all">
+                  <div className="rounded-lg bg-[#FAF9F5] px-3 py-2 text-[18px] font-bold select-all">
                     {resetCode}
                   </div>
                 ) : (
@@ -637,36 +637,36 @@ function AccountDrawer({ userId, onClose }: { userId: string; onClose: () => voi
                         setResetCode(r.code);
                       }, "Reset code created. It is shown once.")
                     }
-                    className="rounded-lg border border-[#E4E1D8] px-3 py-1.5 text-[13px] font-semibold hover:border-emerald-400 disabled:opacity-40"
+                    className="rounded-lg border border-[#E4E1D8] px-3 py-1.5 text-[14px] font-semibold hover:border-emerald-400 disabled:opacity-40"
                   >
                     Create a reset code
                   </button>
                 )}
               </div>
               <div className={`${card} space-y-2 p-4`}>
-                <div className="text-[13px] font-bold text-[#111216]">Access</div>
+                <div className="text-[14px] font-bold text-[#111216]">Access</div>
                 {u.status === "active" ? (
                   <>
                     <input
                       value={suspendReason}
                       onChange={(e) => setSuspendReason(e.target.value)}
                       placeholder="Reason, e.g. abuse or chargeback"
-                      className="w-full rounded-lg border border-[#E4E1D8] px-3 py-1.5 text-[13px]"
+                      className="w-full rounded-lg border border-[#E4E1D8] px-3 py-1.5 text-[14px]"
                     />
                     <button
                       disabled={busy || suspendReason.trim().length < 3}
                       onClick={() => act(() => adminApi.changeStatus(u.id, "suspended", suspendReason), "Account suspended.")}
-                      className="rounded-lg bg-rose-600 px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40"
+                      className="rounded-lg bg-rose-600 px-3 py-1.5 text-[14px] font-semibold text-white disabled:opacity-40"
                     >
                       Suspend account
                     </button>
-                    <p className="text-[12px] text-[#6B6F7B]">They will be signed out and cannot search until reactivated.</p>
+                    <p className="text-[13px] text-[#6B6F7B]">They will be signed out and cannot search until reactivated.</p>
                   </>
                 ) : (
                   <button
                     disabled={busy}
                     onClick={() => act(() => adminApi.changeStatus(u.id, "active", ""), "Account reactivated.")}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40"
+                    className="rounded-lg bg-emerald-700 px-3 py-1.5 text-[14px] font-semibold text-white disabled:opacity-40"
                   >
                     Reactivate account
                   </button>
@@ -706,7 +706,7 @@ export default function AdminPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F5]">
-      <TopBar activeTab="home" />
+      <TopBar activeTab="info" />
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
         {allowed === null ? (
           <Spinner />
@@ -714,7 +714,7 @@ export default function AdminPage() {
           <div className={`${card} mx-auto max-w-md p-8 text-center`}>
             <ShieldAlert className="mx-auto h-8 w-8 text-[#6B6F7B]" />
             <h1 className="mt-3 text-[20px] font-bold text-[#111216]">Page not found</h1>
-            <p className="mt-1 text-[13.5px] text-[#4B4F5C]">
+            <p className="mt-1 text-[14px] text-[#4B4F5C]">
               <Link href="/" className="text-emerald-700 hover:underline">
                 Go to the home page
               </Link>
@@ -724,9 +724,9 @@ export default function AdminPage() {
           <>
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-[#E4E1D8] pb-4">
               <div>
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-violet-700">Super admin</div>
+                <div className="text-[12px] font-semibold text-violet-700">Super admin</div>
                 <h1 className="text-[26px] font-extrabold tracking-[-0.02em] text-[#111216]">Toolyconvert Leads console</h1>
-                <p className="text-[13px] text-[#4B4F5C]">Every change you make here, and every customer search you open, is saved in the activity log.</p>
+                <p className="text-[14px] text-[#4B4F5C]">Every change you make here, and every customer search you open, is saved in the activity log.</p>
               </div>
             </div>
             <nav className="mb-5 flex flex-wrap gap-1.5">
@@ -734,7 +734,7 @@ export default function AdminPage() {
                 <button
                   key={t.id}
                   onClick={() => setTab(t.id)}
-                  className={`rounded-xl px-3.5 py-1.5 text-[13px] font-semibold ${
+                  className={`rounded-xl px-3.5 py-1.5 text-[14px] font-semibold ${
                     tab === t.id ? "bg-[#111216] text-white" : "bg-white text-[#4B4F5C] ring-1 ring-[#E4E1D8] hover:text-[#111216]"
                   }`}
                 >

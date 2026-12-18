@@ -57,7 +57,7 @@ export function EmailCodeFlow({ mode }: { mode: "login" | "reset" }) {
     <div className="mx-auto w-full max-w-[460px] px-4 py-14">
       <form onSubmit={step === "email" ? sendCode : submitCode} className="paper-card rounded-3xl p-6 sm:p-8">
         <h1 className="text-[22px] font-bold text-[#111216]">{title}</h1>
-        <p className="mt-1 text-[13px] text-[#4B4F5C]">
+        <p className="mt-1 text-[14px] text-[#4B4F5C]">
           {step === "email"
             ? "Enter the email you signed up with. We will send you a 6-digit code."
             : mode === "reset"
@@ -66,23 +66,23 @@ export function EmailCodeFlow({ mode }: { mode: "login" | "reset" }) {
         </p>
 
         {error ? (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700">
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[14px] font-medium text-rose-700">
             {error}
           </div>
         ) : null}
         {info && step === "code" && !error ? (
-          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[13px] text-emerald-800">
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[14px] text-emerald-800">
             {info}
           </div>
         ) : null}
 
         <div className="mt-6 space-y-4">
           <div>
-            <label className="block text-[12px] font-semibold text-[#111216]" htmlFor="ec-email">
+            <label className="block text-[13px] font-semibold text-[#111216]" htmlFor="ec-email">
               Email
             </label>
             <div className="relative mt-1.5">
-              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6472]" />
               <input
                 id="ec-email"
                 type="email"
@@ -100,11 +100,11 @@ export function EmailCodeFlow({ mode }: { mode: "login" | "reset" }) {
           {step === "code" ? (
             <>
               <div>
-                <label className="block text-[12px] font-semibold text-[#111216]" htmlFor="ec-code">
+                <label className="block text-[13px] font-semibold text-[#111216]" htmlFor="ec-code">
                   6-digit code
                 </label>
                 <div className="relative mt-1.5">
-                  <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+                  <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6472]" />
                   <input
                     id="ec-code"
                     required
@@ -115,17 +115,17 @@ export function EmailCodeFlow({ mode }: { mode: "login" | "reset" }) {
                     value={code}
                     onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                     placeholder="123456"
-                    className={`${input} tracking-[0.3em]`}
+                    className={`${input} `}
                   />
                 </div>
               </div>
               {mode === "reset" ? (
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#111216]" htmlFor="ec-password">
+                  <label className="block text-[13px] font-semibold text-[#111216]" htmlFor="ec-password">
                     New password (at least 8 characters)
                   </label>
                   <div className="relative mt-1.5">
-                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C8190]" />
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6472]" />
                     <input
                       id="ec-password"
                       type="password"
@@ -146,7 +146,7 @@ export function EmailCodeFlow({ mode }: { mode: "login" | "reset" }) {
         <button
           type="submit"
           disabled={busy}
-          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-[14px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60"
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-[14px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-800 disabled:opacity-60"
         >
           {busy
             ? "Please wait..."
@@ -158,7 +158,7 @@ export function EmailCodeFlow({ mode }: { mode: "login" | "reset" }) {
           <ArrowRight className="h-4 w-4" />
         </button>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[14px]">
           {step === "code" ? (
             <button
               type="button"
@@ -178,7 +178,7 @@ export function EmailCodeFlow({ mode }: { mode: "login" | "reset" }) {
             Back to log in
           </Link>
         </div>
-        <p className="mt-4 text-[12px] text-[#6B6F7B]">
+        <p className="mt-4 text-[13px] text-[#6B6F7B]">
           No email after a few minutes? Check spam, or write to support@toolyconvert.com.
         </p>
       </form>

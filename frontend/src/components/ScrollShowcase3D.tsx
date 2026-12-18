@@ -47,12 +47,12 @@ export function ScrollShowcase3D() {
     >
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div className="max-w-2xl">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+          <span className="text-[12px] font-semibold text-emerald-700">
             Interactive Workspace Preview
           </span>
           <h2 className="mt-2 text-[32px] font-extrabold leading-[1.08] tracking-[-0.03em] text-[#111216] sm:text-[42px]">
             Inspect the live{" "}
-            <span className="font-serif italic font-normal text-emerald-700">
+            <span>
               prospecting workspace
             </span>{" "}
             before you start.
@@ -67,13 +67,13 @@ export function ScrollShowcase3D() {
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[12.5px] font-semibold transition-all ${
+                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition-all ${
                   active
                     ? "bg-[#111216] text-white shadow-sm"
                     : "text-[#4B4F5C] hover:bg-[#FAF9F5] hover:text-[#111216]"
                 }`}
               >
-                <span className="font-mono text-[10.5px] opacity-70">{t.step}</span>
+                <span className="text-[12px] opacity-70">{t.step}</span>
                 <t.icon className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t.label}</span>
               </button>
@@ -99,11 +99,11 @@ export function ScrollShowcase3D() {
                 <span className="h-2.5 w-2.5 rounded-full bg-[#FBBF24]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#34D399]" />
               </div>
-              <span className="rounded-md border border-[#E4E1D8] bg-white px-2.5 py-0.5 font-mono text-[11px] text-[#4B4F5C]">
+              <span className="rounded-md border border-[#E4E1D8] bg-white px-2.5 py-0.5 text-[12px] text-[#4B4F5C]">
                 vantage.studio / runs / austin-restaurants
               </span>
             </div>
-            <span className="hidden font-mono text-[11px] font-semibold text-emerald-700 sm:inline">
+            <span className="hidden text-[12px] font-semibold text-emerald-700 sm:inline">
               ● 12/12 FOUND · READY TO EXPORT
             </span>
           </div>
@@ -120,7 +120,7 @@ export function ScrollShowcase3D() {
                   className="grid grid-cols-1 gap-6 lg:grid-cols-12"
                 >
                   <div className="space-y-4 lg:col-span-5">
-                    <span className="font-mono text-[11px] font-semibold uppercase text-emerald-700">
+                    <span className="text-[12px] font-semibold text-emerald-700">
                       01 · Pre-Flight Territory Lock
                     </span>
                     <h3 className="text-[24px] font-bold text-[#111216]">
@@ -129,17 +129,17 @@ export function ScrollShowcase3D() {
                     <p className="text-[14px] leading-relaxed text-[#4B4F5C]">
                       Toolyconvert Leads verifies exact coordinates and international phone dial prefixes (`+1`, `+44`, `+91`, `+971`) automatically so every phone number works cleanly on WhatsApp.
                     </p>
-                    <div className="space-y-2 pt-2 font-mono text-[12px]">
+                    <div className="space-y-2 pt-2 text-[13px]">
                       <div className="flex items-center justify-between rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-3.5 py-2.5">
-                        <span className="text-[#7C8190]">Niche</span>
+                        <span className="text-[#5F6472]">Niche</span>
                         <span className="font-semibold text-[#111216]">Restaurants &amp; Dining</span>
                       </div>
                       <div className="flex items-center justify-between rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-3.5 py-2.5">
-                        <span className="text-[#7C8190]">Territory</span>
+                        <span className="text-[#5F6472]">Territory</span>
                         <span className="font-semibold text-emerald-700">South Congress, Austin, US</span>
                       </div>
                       <div className="flex items-center justify-between rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-3.5 py-2.5">
-                        <span className="text-[#7C8190]">Radius &amp; Dial</span>
+                        <span className="text-[#5F6472]">Radius &amp; Dial</span>
                         <span className="font-semibold text-blue-700">5 km · +1 Ready</span>
                       </div>
                     </div>
@@ -152,7 +152,7 @@ export function ScrollShowcase3D() {
                         <div className="h-28 w-28 animate-ping rounded-full bg-emerald-400/20" />
                         <MapPin className="absolute h-8 w-8 text-emerald-600" />
                       </div>
-                      <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-1.5 font-mono text-[11.5px] font-semibold text-emerald-800">
+                      <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-1.5 text-[12px] font-semibold text-emerald-800">
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         30.2385° N, -97.7505° W · 42 PUBLIC VENUES FOUND
                       </div>
@@ -170,14 +170,14 @@ export function ScrollShowcase3D() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="font-mono text-[11px] font-semibold uppercase text-blue-700">
+                      <span className="text-[12px] font-semibold text-blue-700">
                         02 · Multi-Source Waterfall &amp; Site Audit
                       </span>
                       <h3 className="mt-1 text-[22px] font-bold text-[#111216]">
                         Concurrent enrichment extracts live emails, owners &amp; website gaps.
                       </h3>
                     </div>
-                    <span className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1 font-mono text-[11px] font-semibold text-blue-800">
+                    <span className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1 text-[12px] font-semibold text-blue-800">
                       PARALLEL ENRICHMENT · LIVE
                     </span>
                   </div>
@@ -208,14 +208,14 @@ export function ScrollShowcase3D() {
                         className="rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-5"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-[11px] font-bold text-emerald-700">
+                          <span className="text-[12px] font-bold text-emerald-700">
                             SCORE {card.score}/100
                           </span>
-                          <Globe className="h-3.5 w-3.5 text-[#7C8190]" />
+                          <Globe className="h-3.5 w-3.5 text-[#5F6472]" />
                         </div>
                         <p className="mt-2 text-[16px] font-bold text-[#111216]">{card.biz}</p>
-                        <p className="font-mono text-[11.5px] text-blue-700">{card.email}</p>
-                        <div className="mt-4 rounded-lg border border-[#E4E1D8] bg-white px-3 py-2 text-[12px] text-[#4B4F5C]">
+                        <p className="text-[12px] text-blue-700">{card.email}</p>
+                        <div className="mt-4 rounded-lg border border-[#E4E1D8] bg-white px-3 py-2 text-[13px] text-[#4B4F5C]">
                           {card.signal}
                         </div>
                       </div>
@@ -233,7 +233,7 @@ export function ScrollShowcase3D() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="font-mono text-[11px] font-semibold uppercase text-emerald-700">
+                      <span className="text-[12px] font-semibold text-emerald-700">
                         03 · Interactive Lead Sheet &amp; Styled .XLSX Export
                       </span>
                       <h3 className="mt-1 text-[22px] font-bold text-[#111216]">
@@ -242,14 +242,14 @@ export function ScrollShowcase3D() {
                     </div>
                     <Link
                       href="/runs/339908533f"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[13px] font-semibold text-emerald-800 hover:bg-emerald-100"
                     >
                       Open Real Austin Sheet <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
 
                   <div className="overflow-hidden rounded-2xl border border-[#E4E1D8]">
-                    <div className="grid grid-cols-5 border-b border-[#E4E1D8] bg-[#FAF9F5] px-4 py-2.5 font-mono text-[10.5px] font-semibold uppercase text-[#7C8190]">
+                    <div className="grid grid-cols-5 border-b border-[#E4E1D8] bg-[#FAF9F5] px-4 py-2.5 text-[12px] font-semibold text-[#5F6472]">
                       <span>Business</span>
                       <span>WhatsApp</span>
                       <span>Email</span>
@@ -288,13 +288,13 @@ export function ScrollShowcase3D() {
                     ].map((row) => (
                       <div
                         key={row[0]}
-                        className="grid grid-cols-5 items-center border-b border-[#ECE9E0] px-4 py-3 text-[12.5px] last:border-b-0 hover:bg-[#FAF9F5]"
+                        className="grid grid-cols-5 items-center border-b border-[#ECE9E0] px-4 py-3 text-[13px] last:border-b-0 hover:bg-[#FAF9F5]"
                       >
                         <span className="font-semibold text-[#111216]">{row[0]}</span>
-                        <span className="font-mono text-[11.5px] text-emerald-700">{row[1]}</span>
-                        <span className="truncate font-mono text-[11.5px] text-blue-700">{row[2]}</span>
+                        <span className="text-[12px] text-emerald-700">{row[1]}</span>
+                        <span className="truncate text-[12px] text-blue-700">{row[2]}</span>
                         <span className="truncate text-[#4B4F5C]">{row[3]}</span>
-                        <span className="text-right font-mono font-bold text-emerald-700">
+                        <span className="text-right font-bold text-emerald-700">
                           {row[4]}
                         </span>
                       </div>
@@ -311,7 +311,7 @@ export function ScrollShowcase3D() {
                   className="grid grid-cols-1 gap-6 lg:grid-cols-12"
                 >
                   <div className="space-y-4 lg:col-span-5">
-                    <span className="font-mono text-[11px] font-semibold uppercase text-emerald-700">
+                    <span className="text-[12px] font-semibold text-emerald-700">
                       04 · 1-Click Outreach Studio
                     </span>
                     <h3 className="text-[24px] font-bold text-[#111216]">
@@ -324,9 +324,9 @@ export function ScrollShowcase3D() {
                       <button
                         type="button"
                         onClick={() => setOutreachChannel("whatsapp")}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[12.5px] font-semibold ${
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold ${
                           outreachChannel === "whatsapp"
-                            ? "bg-emerald-600 text-white"
+                            ? "bg-emerald-700 text-white"
                             : "text-[#4B4F5C]"
                         }`}
                       >
@@ -336,7 +336,7 @@ export function ScrollShowcase3D() {
                       <button
                         type="button"
                         onClick={() => setOutreachChannel("email")}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[12.5px] font-semibold ${
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold ${
                           outreachChannel === "email"
                             ? "bg-blue-600 text-white"
                             : "text-[#4B4F5C]"
@@ -349,7 +349,7 @@ export function ScrollShowcase3D() {
                   </div>
 
                   <div className="rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-6 lg:col-span-7">
-                    <div className="flex items-center justify-between border-b border-[#E4E1D8] pb-3 font-mono text-[11px] text-[#4B4F5C]">
+                    <div className="flex items-center justify-between border-b border-[#E4E1D8] pb-3 text-[12px] text-[#4B4F5C]">
                       <span>
                         {outreachChannel === "whatsapp"
                           ? "TO: +1 512 416 1601"
@@ -365,7 +365,7 @@ export function ScrollShowcase3D() {
                     <div className="mt-6 flex justify-end">
                       <Link
                         href="/workspace"
-                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-emerald-700"
+                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-[14px] font-bold text-white hover:bg-emerald-800"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         Try in Live Workspace

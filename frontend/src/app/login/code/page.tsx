@@ -7,8 +7,8 @@ export const metadata: Metadata = { title: "Sign in with an email code", robots:
 
 export default function Page() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F5] light-grid">
-      <TopBar activeTab="home" />
+    <div className="min-h-screen flex flex-col bg-[#FAF9F5]">
+      <TopBar activeTab="info" />
       <main className="flex-1">
         <Suspense fallback={<div className="py-20 text-center text-sm text-[#4B4F5C]">Loading...</div>}>
           <EmailCodeFlow mode="login" />

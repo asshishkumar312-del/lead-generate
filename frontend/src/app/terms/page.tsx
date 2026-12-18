@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { TopBar } from "@/components/TopBar";
+import { CONTACT_EMAIL } from "@/components/Brand";
+import { InfoPage } from "@/components/InfoPage";
 
 export const metadata: Metadata = {
   title: "Terms of service",
@@ -10,39 +11,35 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F5] light-grid">
-      <TopBar activeTab="home" />
-      <main className="mx-auto w-full max-w-[820px] flex-1 px-4 py-12 sm:px-6">
-        <div className="paper-card rounded-2xl p-8">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-            Legal
-          </span>
-          <h1 className="mt-2 text-[28px] font-extrabold text-[#111216]">
-            Terms of Service
-          </h1>
-          <div className="mt-5 space-y-4 text-[14px] leading-relaxed text-[#4B4F5C]">
-            <p>
-              Toolyconvert Leads provides public-source business discovery, contact enrichment, spreadsheet export, and outreach drafting tools for legitimate B2B prospecting.
-            </p>
-            <p>
-              Subscribers are responsible for ensuring outbound email and messaging campaigns comply with applicable local regulations (including CAN-SPAM, GDPR, and opt-out requests).
-            </p>
-            <p>
-              Paid access is sold as one-time credit packs. One credit reveals one business in full. Credits do not
-              expire and are not a subscription; nothing renews or is charged again. See the{" "}
-              <Link href="/refunds" className="font-semibold text-emerald-700 hover:underline">refund policy</Link>.
-            </p>
-            <p>
-              Business data comes from public sources (OpenStreetMap and businesses&apos; own websites). It can be
-              incomplete or out of date, and we do not guarantee that a phone number or email still works.
-            </p>
-            <p>
-              Toolyconvert Leads is a product of Toolyconvert. Questions:{" "}
-              <a href="mailto:support@toolyconvert.com" className="font-semibold text-emerald-700 hover:underline">support@toolyconvert.com</a>.
-            </p>
-          </div>
-        </div>
-      </main>
-    </div>
+    <InfoPage title="Terms of service" intro="Toolyconvert Leads is a product of Toolyconvert. By using it you agree to these terms.">
+      <h2>What it is for</h2>
+      <p>
+        You can find businesses from public sources, download their public contact details and prepare messages to them. It is
+        for genuine contact between businesses.
+      </p>
+      <h2>Your responsibility</h2>
+      <p>
+        You decide who to contact and you send the messages. Follow the rules that apply to you and to the people you write to,
+        such as CAN-SPAM and GDPR. Say who you are, and stop when someone asks you to. Do not use the service for mass
+        unwanted messages, fraud or harassment. We can close accounts that do.
+      </p>
+      <h2>Credits</h2>
+      <p>
+        Paid access is sold as one-time credit packs. One credit shows one business in full. Credits do not expire, and
+        nothing renews or is charged again. See the <Link href="/refunds">refund policy</Link>.
+      </p>
+      <h2>Accuracy</h2>
+      <p>
+        Business details come from OpenStreetMap and from business websites. They can be incomplete or out of date, and we do
+        not guarantee that a phone number or email still works.
+      </p>
+      <h2>Map data</h2>
+      <p>
+        Map data is © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a> and is
+        available under the Open Database License.
+      </p>
+      <h2>Questions</h2>
+      <p>Write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+    </InfoPage>
   );
 }

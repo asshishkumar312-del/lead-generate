@@ -77,6 +77,11 @@ class GeocodePreviewResponse(BaseModel):
     message: str
 
 
+# Shown in drafts when the user has not said who they are: easy to spot and fill in.
+NO_NAME = "[Your name]"
+NO_COMPANY = "[Your business]"
+
+
 class CreateRunRequest(BaseModel):
     category: str = Field(..., min_length=2, max_length=80)
     custom_keyword: Optional[str] = Field(default="", max_length=80)
@@ -90,8 +95,8 @@ class CreateRunRequest(BaseModel):
     only_missing_website: bool = False
     deduplicate_across_runs: bool = False
     pitch_goal: str = Field(..., min_length=3, max_length=240)
-    sender_name: str = Field(default="Alex", min_length=1, max_length=80)
-    sender_company: str = Field(default="Studio North", min_length=1, max_length=100)
+    sender_name: str = Field(default=NO_NAME, min_length=1, max_length=80)
+    sender_company: str = Field(default=NO_COMPANY, min_length=1, max_length=100)
 
     @field_validator("category", "country", "city", "pitch_goal", "sender_name", "sender_company", mode="before")
     @classmethod

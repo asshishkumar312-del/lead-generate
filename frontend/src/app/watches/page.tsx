@@ -60,17 +60,13 @@ export default function WatchesPage() {
   const activeCount = state.kind === "ready" ? state.watches.filter((w) => w.status === "active").length : 0;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F5] light-grid">
+    <div className="min-h-screen flex flex-col bg-[#FAF9F5]">
       <TopBar activeTab="watches" />
 
       <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
         <div className="border-b border-[#E4E1D8] pb-5">
-          <p className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
-            <BellRing className="h-3.5 w-3.5" />
-            Lead Watch
-          </p>
           <h1 className="mt-1 text-[28px] font-extrabold tracking-[-0.02em] text-[#111216]">
-            New businesses, found for you
+            Lead Watch
           </h1>
           <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-[#4B4F5C]">
             Each watch re-runs a search on a schedule and keeps only businesses you don&apos;t have yet, so every check
@@ -78,7 +74,7 @@ export default function WatchesPage() {
             new costs nothing.
           </p>
           {state.kind === "ready" ? (
-            <p className="mt-3 font-mono text-[12px] text-[#7C8190]">
+            <p className="mt-3 text-[13px] text-[#5F6472]">
               {activeCount} of {state.limit} active watches used
             </p>
           ) : null}
@@ -99,13 +95,13 @@ export default function WatchesPage() {
             <div className="mt-5 flex justify-center gap-3">
               <Link
                 href="/register?next=/watches"
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-emerald-700"
+                className="whitespace-nowrap rounded-xl bg-emerald-700 px-4 py-2 text-[14px] font-bold text-white hover:bg-emerald-800"
               >
                 Create free account
               </Link>
               <Link
                 href="/login?next=/watches"
-                className="rounded-xl border border-[#E4E1D8] bg-white px-4 py-2 text-[13px] font-bold text-[#111216]"
+                className="whitespace-nowrap rounded-xl border border-[#E4E1D8] bg-white px-4 py-2 text-[14px] font-bold text-[#111216]"
               >
                 Log in
               </Link>
@@ -120,19 +116,19 @@ export default function WatchesPage() {
           <div className="paper-card mt-8 rounded-2xl p-10 text-center">
             <h2 className="text-[18px] font-bold text-[#111216]">No watches yet</h2>
             <p className="mx-auto mt-1.5 max-w-md text-[14px] text-[#4B4F5C]">
-              Open a finished search in <b>Saved Lists</b> and press <b>Watch this search</b>. New businesses that match
+              Open a finished search in <b>Saved lists</b> and press <b>Watch this search</b>. New businesses that match
               it will show up here.
             </p>
             <div className="mt-5 flex justify-center gap-3">
               <Link
                 href="/runs"
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-emerald-700"
+                className="whitespace-nowrap rounded-xl bg-emerald-700 px-4 py-2 text-[14px] font-bold text-white hover:bg-emerald-800"
               >
-                Open Saved Lists
+                Open saved lists
               </Link>
               <Link
                 href="/workspace"
-                className="rounded-xl border border-[#E4E1D8] bg-white px-4 py-2 text-[13px] font-bold text-[#111216]"
+                className="whitespace-nowrap rounded-xl border border-[#E4E1D8] bg-white px-4 py-2 text-[14px] font-bold text-[#111216]"
               >
                 New search
               </Link>
@@ -219,24 +215,24 @@ function WatchCard({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-[17px] font-bold text-[#111216]">{watch.name}</h2>
             <span
-              className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold ${
+              className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${
                 active ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
               }`}
             >
               {active ? "Active" : "Paused"}
             </span>
             {watch.unseen_new > 0 ? (
-              <span className="rounded-full bg-[#111216] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
+              <span className="rounded-full bg-[#111216] px-2 py-0.5 text-[12px] font-semibold text-white">
                 {watch.unseen_new} new
               </span>
             ) : null}
           </div>
-          <p className="mt-1 flex items-center gap-1.5 text-[13px] text-[#4B4F5C]">
+          <p className="mt-1 flex items-center gap-1.5 text-[14px] text-[#4B4F5C]">
             <MapPin className="h-3.5 w-3.5" />
             {place} · within {watch.summary.radius_km} km
           </p>
           {!active && watch.paused_reason ? (
-            <p className="mt-2 text-[13px] font-semibold text-amber-800">{watch.paused_reason}</p>
+            <p className="mt-2 text-[14px] font-semibold text-amber-800">{watch.paused_reason}</p>
           ) : null}
         </div>
 
@@ -246,7 +242,7 @@ function WatchCard({
               type="button"
               onClick={viewNew}
               disabled={!!busy}
-              className="rounded-xl bg-emerald-600 px-3 py-2 text-[13px] font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+              className="rounded-xl bg-emerald-700 px-3 py-2 text-[14px] font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
             >
               See {watch.unseen_new} new
             </button>
@@ -256,7 +252,7 @@ function WatchCard({
             onClick={checkNow}
             disabled={!!busy || !active}
             title={active ? "Run a check now" : "Resume the watch first"}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-white px-3 py-2 text-[13px] font-bold text-[#111216] disabled:opacity-50"
+            className="inline-flex items-center whitespace-nowrap gap-1.5 rounded-xl border border-[#E4E1D8] bg-white px-3 py-2 text-[14px] font-bold text-[#111216] disabled:opacity-50"
           >
             {busy === "check" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             Check now
@@ -265,7 +261,7 @@ function WatchCard({
             type="button"
             onClick={() => save({ status: active ? "paused" : "active" })}
             disabled={!!busy}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-white px-3 py-2 text-[13px] font-bold text-[#111216] disabled:opacity-50"
+            className="inline-flex items-center whitespace-nowrap gap-1.5 rounded-xl border border-[#E4E1D8] bg-white px-3 py-2 text-[14px] font-bold text-[#111216] disabled:opacity-50"
           >
             {active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             {active ? "Pause" : "Resume"}
@@ -273,31 +269,31 @@ function WatchCard({
         </div>
       </div>
 
-      <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px] lg:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-3 text-[14px] lg:grid-cols-4">
         <div>
-          <dt className="text-[#7C8190]">Next check</dt>
+          <dt className="text-[#5F6472]">Next check</dt>
           <dd className="font-semibold text-[#111216]">{active ? when(watch.next_run_at) : "Paused"}</dd>
         </div>
         <div>
-          <dt className="text-[#7C8190]">Last check</dt>
+          <dt className="text-[#5F6472]">Last check</dt>
           <dd className="font-semibold text-[#111216]">
             {watch.runs_count > 0 ? `${watch.last_new_count} new · ${when(watch.last_run_at)}` : when(watch.last_run_at)}
           </dd>
         </div>
         <div>
-          <dt className="text-[#7C8190]">New found so far</dt>
+          <dt className="text-[#5F6472]">New found so far</dt>
           <dd className="font-semibold text-[#111216]">
             {watch.total_new} in {watch.runs_count} {watch.runs_count === 1 ? "check" : "checks"}
           </dd>
         </div>
         <div className="flex gap-2">
-          <label className="text-[#7C8190]">
+          <label className="text-[#5F6472]">
             Schedule
             <select
               value={watch.frequency}
               onChange={(e) => save({ frequency: e.target.value as WatchFrequency })}
               disabled={!!busy}
-              className="mt-0.5 block w-full rounded-lg border border-[#E4E1D8] bg-white px-2 py-1 text-[13px] font-semibold text-[#111216]"
+              className="mt-0.5 block w-full rounded-lg border border-[#E4E1D8] bg-white px-2 py-1 text-[14px] font-semibold text-[#111216]"
             >
               {(Object.keys(WATCH_FREQUENCY_LABELS) as WatchFrequency[]).map((f) => (
                 <option key={f} value={f}>
@@ -306,13 +302,13 @@ function WatchCard({
               ))}
             </select>
           </label>
-          <label className="text-[#7C8190]">
+          <label className="text-[#5F6472]">
             Max per check
             <select
               value={watch.max_new_per_run}
               onChange={(e) => save({ max_new_per_run: Number(e.target.value) })}
               disabled={!!busy}
-              className="mt-0.5 block w-full rounded-lg border border-[#E4E1D8] bg-white px-2 py-1 text-[13px] font-semibold text-[#111216]"
+              className="mt-0.5 block w-full rounded-lg border border-[#E4E1D8] bg-white px-2 py-1 text-[14px] font-semibold text-[#111216]"
             >
               {Array.from(new Set([5, 10, 20, 50, watch.max_new_per_run]))
                 .sort((a, b) => a - b)
@@ -327,14 +323,14 @@ function WatchCard({
       </dl>
 
       {watch.empty_streak >= 3 ? (
-        <p className="mt-3 rounded-xl bg-[#FAF9F5] px-3 py-2 text-[13px] text-[#4B4F5C]">
+        <p className="mt-3 rounded-xl bg-[#FAF9F5] px-3 py-2 text-[14px] text-[#4B4F5C]">
           The last {watch.empty_streak} checks found nothing new here. Try a wider radius or a nearby area in a new
           search, or check less often.
         </p>
       ) : null}
 
       {message ? (
-        <p className={`mt-3 text-[13px] font-semibold ${message.tone === "error" ? "text-rose-700" : "text-emerald-700"}`}>
+        <p className={`mt-3 text-[14px] font-semibold ${message.tone === "error" ? "text-rose-700" : "text-emerald-700"}`}>
           {message.text}
         </p>
       ) : null}
@@ -343,14 +339,14 @@ function WatchCard({
         <button
           type="button"
           onClick={toggleHistory}
-          className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#4B4F5C] hover:text-[#111216]"
+          className="inline-flex items-center whitespace-nowrap gap-1 text-[14px] font-semibold text-[#4B4F5C] hover:text-[#111216]"
         >
           {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           Past checks
         </button>
         {confirmDelete ? (
-          <span className="flex items-center gap-2 text-[13px]">
-            <span className="text-[#4B4F5C]">Delete this watch? Leads it found stay in Saved Lists.</span>
+          <span className="flex items-center gap-2 text-[14px]">
+            <span className="text-[#4B4F5C]">Delete this watch? Leads it found stay in Saved lists.</span>
             <button
               type="button"
               onClick={() =>
@@ -371,7 +367,7 @@ function WatchCard({
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}
-            className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#7C8190] hover:text-rose-700"
+            className="inline-flex items-center whitespace-nowrap gap-1 text-[14px] font-semibold text-[#5F6472] hover:text-rose-700"
           >
             <Trash2 className="h-4 w-4" />
             Delete
@@ -382,11 +378,11 @@ function WatchCard({
       {open ? (
         <div className="mt-3">
           {runs === null ? (
-            <p className="text-[13px] text-[#7C8190]">Loading...</p>
+            <p className="text-[14px] text-[#5F6472]">Loading...</p>
           ) : runs.length === 0 ? (
-            <p className="text-[13px] text-[#7C8190]">No checks yet. The first one runs at the next check time.</p>
+            <p className="text-[14px] text-[#5F6472]">No checks yet. The first one runs at the next check time.</p>
           ) : (
-            <ul className="divide-y divide-[#ECE9E0] text-[13px]">
+            <ul className="divide-y divide-[#ECE9E0] text-[14px]">
               {runs.map((r) => (
                 <li key={r.id} className="flex items-center justify-between py-2">
                   <span className="text-[#4B4F5C]">{when(r.created_at)}</span>
