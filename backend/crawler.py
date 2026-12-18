@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup
 
 from models import CreateRunRequest, GeocodePreviewResponse
 from outreach import CATEGORY_CATALOG, score_and_craft_outreach
-from storage import get_existing_business_names, insert_leads, update_run_progress, utc_now
+from storage import charge_user_credits_for_run, get_existing_business_names, insert_leads, update_run_progress, utc_now
 
 USER_AGENT = "VantageLeadStudio/2.0 (+https://localhost; public-directory-research)"
 
@@ -888,6 +888,7 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
 
         final_leads.sort(key=lambda x: x["lead_score"], reverse=True)
         insert_leads(final_leads)
+        charge_user_credits_for_run(run_id, len(final_leads))
 
         with_email = sum(1 for x in final_leads if x["email"])
         with_phone = sum(1 for x in final_leads if x["phone"])

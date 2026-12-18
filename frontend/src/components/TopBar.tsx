@@ -2,8 +2,23 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Command, CreditCard, FolderKanban, Radar, Sparkles } from "lucide-react";
-import { fetchHealth, fetchUsageStats } from "@/lib/api";
+import {
+  ArrowRight,
+  Coins,
+  Command,
+  CreditCard,
+  FolderKanban,
+  LogIn,
+  Radar,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
+import {
+  fetchCurrentUser,
+  fetchHealth,
+  getCachedUser,
+} from "@/lib/api";
+import type { UserAccount } from "@/lib/types";
 import { CommandPalette } from "./CommandPalette";
 
 interface TopBarProps {
@@ -11,21 +26,16 @@ interface TopBarProps {
   runCount?: number;
 }
 
-const PLAN_QUOTAS: Record<string, number> = {
-  "Starter Plan": 500,
-  "Growth Plan": 3000,
-  "Growth Trial": 3000,
-  "Agency Scale Plan": 15000,
-};
-
 export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
   const [engineOnline, setEngineOnline] = useState<boolean | null>(null);
-  const [activePlan, setActivePlan] = useState<string>("Growth Trial");
-  const [leadsUsed, setLeadsUsed] = useState<number | null>(null);
+  const [user, setUser] = useState<UserAccount | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
+    const cached = getCachedUser();
+    if (cached) setUser(cached);
+
     fetchHealth()
       .then(() => {
         if (mounted) setEngineOnline(true);
@@ -33,19 +43,22 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
       .catch(() => {
         if (mounted) setEngineOnline(false);
       });
-    fetchUsageStats()
+
+    fetchCurrentUser()
       .then((u) => {
-        if (mounted) setLeadsUsed(u.total_leads);
+        if (mounted) setUser(u);
       })
       .catch(() => {});
-    try {
-      const saved = window.localStorage.getItem("vantage_plan");
-      if (saved) setActivePlan(saved);
-    } catch {
-      // ignore
+
+    function onAuthChanged(e: Event) {
+      const custom = e as CustomEvent<UserAccount | null>;
+      setUser(custom.detail ?? getCachedUser());
     }
+    window.addEventListener("vantage_auth_changed", onAuthChanged);
+
     return () => {
       mounted = false;
+      window.removeEventListener("vantage_auth_changed", onAuthChanged);
     };
   }, []);
 
@@ -62,12 +75,10 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const quota = PLAN_QUOTAS[activePlan] || 3000;
-
   const navItems = [
     { id: "home", label: "Overview", href: "/" },
     { id: "workspace", label: "Lead Studio", href: "/workspace", icon: Radar },
-    { id: "runs", label: "Campaigns", href: "/runs", icon: FolderKanban, badge: runCount },
+    { id: "runs", label: "Saved Lists", href: "/runs", icon: FolderKanban, badge: runCount },
     { id: "pricing", label: "Pricing", href: "/pricing", icon: CreditCard },
   ] as const;
 
@@ -123,11 +134,11 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="hidden items-center gap-2 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[11.5px] font-medium text-[#4B4F5C] transition-colors hover:border-[#111216] hover:text-[#111216] lg:inline-flex"
+              className="hidden items-center gap-2 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[11.5px] font-medium text-[#4B4F5C] transition-colors hover:border-[#111216] hover:text-[#111216] xl:inline-flex"
             >
               <Command className="h-3 w-3" />
               <span>Quick Jump</span>
@@ -136,27 +147,57 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
               </kbd>
             </button>
 
-            <div className="hidden items-center gap-2 rounded-full border border-[#E4E1D8] bg-[#FAF9F5] px-3 py-1 text-[11px] md:inline-flex">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  engineOnline === true
-                    ? "bg-emerald-500"
-                    : engineOnline === false
-                    ? "bg-rose-500"
-                    : "bg-amber-500 animate-pulse"
-                }`}
-              />
-              <span className="font-mono font-semibold tabular-nums text-emerald-700">
-                {leadsUsed !== null ? `${leadsUsed} / ${quota.toLocaleString()}` : activePlan}
-              </span>
-            </div>
+            {user ? (
+              <>
+                <Link
+                  href="/account"
+                  className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/90 px-3 py-1 text-[11.5px] font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 sm:inline-flex"
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      engineOnline === false ? "bg-rose-500" : "bg-emerald-500"
+                    }`}
+                  />
+                  <Coins className="h-3.5 w-3.5 text-emerald-700" />
+                  <span className="font-mono tabular-nums">
+                    {user.credits_remaining.toLocaleString()} credits
+                  </span>
+                  <span className="text-emerald-700/70">·</span>
+                  <span>{user.plan_label}</span>
+                </Link>
+
+                <Link
+                  href="/account"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[12px] font-semibold text-[#111216] hover:border-[#111216]"
+                >
+                  <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="hidden sm:inline">{user.name.split(" ")[0]}</span>
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-3 py-1.5 text-[12.5px] font-semibold text-[#111216] hover:border-[#111216]"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  Log In
+                </Link>
+                <Link
+                  href="/register"
+                  className="hidden items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[12.5px] font-semibold text-emerald-800 hover:bg-emerald-100 sm:inline-flex"
+                >
+                  Start Free (25 Credits)
+                </Link>
+              </>
+            )}
 
             <Link
               href="/workspace"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm transition-all hover:bg-emerald-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-[12.5px] font-semibold text-white shadow-sm transition-all hover:bg-emerald-700"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Launch App
+              Find Leads
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>

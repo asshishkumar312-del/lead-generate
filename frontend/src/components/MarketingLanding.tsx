@@ -22,7 +22,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { getSampleExportUrl } from "@/lib/api";
+import { getAuthToken, getSampleExportUrl, selectUserPlan } from "@/lib/api";
+import type { PlanId } from "@/lib/types";
 import { HowItWorksVideoPlayer } from "./HowItWorksVideoPlayer";
 import { GLOBE_NODES, InteractiveGlobe3D } from "./InteractiveGlobe3D";
 import { SpotlightCard } from "./SpotlightCard";
@@ -183,13 +184,23 @@ export function MarketingLanding() {
     router.push(`/workspace?${params.toString()}`);
   }
 
-  function handleActivatePlan(planName: string) {
-    try {
-      window.localStorage.setItem("vantage_plan", `${planName} Plan`);
-    } catch {
-      // ignore
+  async function handleActivatePlan(planName: string) {
+    const planMap: Record<string, PlanId> = {
+      Starter: "starter",
+      Growth: "growth",
+      "Agency Scale": "agency_scale",
+    };
+    const planId = planMap[planName] || "starter";
+    if (!getAuthToken()) {
+      router.push(`/register?next=${encodeURIComponent("/pricing")}`);
+      return;
     }
-    setSelectedPlanModal(planName);
+    try {
+      await selectUserPlan(planId, annualBilling ? "annual" : "monthly");
+      setSelectedPlanModal(planName);
+    } catch {
+      router.push("/pricing");
+    }
   }
 
   return (

@@ -7,6 +7,47 @@ from pydantic import BaseModel, Field, field_validator
 FreshnessMode = Literal["fast_directory", "balanced_crawl", "deep_crawl"]
 LeadStatus = Literal["new", "qualified", "contacted", "replied", "archived"]
 OutreachChannel = Literal["whatsapp", "email"]
+PlanId = Literal["free_trial", "starter", "growth", "agency_scale"]
+
+
+class RegisterRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=80)
+    company: str = Field(default="Independent", min_length=1, max_length=100)
+    email: str = Field(..., min_length=5, max_length=140)
+    password: str = Field(..., min_length=6, max_length=120)
+
+    @field_validator("name", "company", mode="before")
+    @classmethod
+    def clean_text(cls, v: Optional[str]) -> str:
+        return (v or "").strip()
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def clean_email(cls, v: str) -> str:
+        val = (v or "").strip().lower()
+        if "@" not in val or "." not in val.split("@")[-1]:
+            raise ValueError("Please enter a valid email address.")
+        return val
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=140)
+    password: str = Field(..., min_length=1, max_length=120)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def clean_email(cls, v: str) -> str:
+        return (v or "").strip().lower()
+
+
+class SelectPlanRequest(BaseModel):
+    plan: PlanId
+    billing_cycle: Literal["monthly", "annual"] = "annual"
+
+
+class GrantCreditsRequest(BaseModel):
+    credits: int = Field(default=100, ge=10, le=15000)
+    reason: str = Field(default="Manual beta credit grant", max_length=120)
 
 
 class GeocodePreviewRequest(BaseModel):
@@ -118,4 +159,8 @@ class LeadRecord(BaseModel):
     notes: str = ""
     source: str = "OpenStreetMap + Public Web"
     crawled_at: str = ""
+    locked: bool = False
+    has_email: bool = False
+    has_phone: bool = False
+    has_whatsapp: bool = False
     last_contacted_at: Optional[str] = None

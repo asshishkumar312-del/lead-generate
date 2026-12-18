@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -18,6 +19,8 @@ USE_BLOB = bool(os.getenv("BLOB_READ_WRITE_TOKEN") or os.getenv("BLOB_STORE_ID")
 _MEM_RUNS: dict[str, dict[str, Any]] = {}
 _MEM_LEAD_TO_RUN: dict[str, str] = {}
 _STARTED_RUNS: set[str] = set()
+_MEM_USERS: dict[str, dict[str, Any]] = {}
+_MEM_EMAIL_TO_USER: dict[str, str] = {}
 
 
 def utc_now() -> str:
@@ -90,7 +93,23 @@ def init_db() -> None:
                 logs_json TEXT DEFAULT '[]',
                 error_message TEXT DEFAULT '',
                 created_at TEXT NOT NULL,
-                completed_at TEXT
+                completed_at TEXT,
+                user_id TEXT DEFAULT '',
+                credits_charged INTEGER DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                company TEXT DEFAULT '',
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                plan TEXT DEFAULT 'free_trial',
+                credits_total INTEGER DEFAULT 25,
+                credits_used INTEGER DEFAULT 0,
+                billing_status TEXT DEFAULT 'trial',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS leads (
@@ -142,6 +161,14 @@ def init_db() -> None:
             );
             """
         )
+        for col_sql in (
+            "ALTER TABLE runs ADD COLUMN user_id TEXT DEFAULT ''",
+            "ALTER TABLE runs ADD COLUMN credits_charged INTEGER DEFAULT 0",
+        ):
+            try:
+                conn.execute(col_sql)
+            except sqlite3.OperationalError:
+                pass
         conn.commit()
     finally:
         conn.close()
@@ -180,6 +207,8 @@ def create_run(run_data: dict[str, Any]) -> None:
             "error_message": "",
             "created_at": run_data["created_at"],
             "completed_at": None,
+            "user_id": run_data.get("user_id", ""),
+            "credits_charged": 0,
             "leads": [],
             "request_payload": run_data.get("request_payload"),
         }
@@ -195,8 +224,8 @@ def create_run(run_data: dict[str, Any]) -> None:
                 id, category, custom_keyword, country, city, area, radius_km,
                 target_count, freshness_mode, require_phone_or_email, only_missing_website,
                 pitch_goal, sender_name, sender_company, resolved_location,
-                status, progress_pct, current_stage, logs_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                status, progress_pct, current_stage, logs_json, created_at, user_id, credits_charged
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
             """,
             (
                 run_data["id"],
@@ -219,6 +248,7 @@ def create_run(run_data: dict[str, Any]) -> None:
                 run_data.get("current_stage", "Queued"),
                 json.dumps(run_data.get("logs", [])),
                 run_data["created_at"],
+                run_data.get("user_id", ""),
             ),
         )
         conn.commit()
@@ -712,5 +742,215 @@ def get_usage_stats() -> dict[str, int]:
             "total_runs": int(total_runs),
             "total_outreach": int(total_outreach),
         }
+    finally:
+        conn.close()
+
+
+def _email_key(email: str) -> str:
+    return hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()[:32]
+
+
+def create_user(user_data: dict[str, Any]) -> dict[str, Any]:
+    email = user_data["email"].strip().lower()
+    now = utc_now()
+    record = {
+        "id": user_data["id"],
+        "name": user_data["name"],
+        "company": user_data.get("company", ""),
+        "email": email,
+        "password_hash": user_data["password_hash"],
+        "plan": user_data.get("plan", "free_trial"),
+        "credits_total": int(user_data.get("credits_total", 25)),
+        "credits_used": int(user_data.get("credits_used", 0)),
+        "billing_status": user_data.get("billing_status", "trial"),
+        "created_at": now,
+        "updated_at": now,
+    }
+    if USE_BLOB:
+        _MEM_USERS[record["id"]] = record
+        _MEM_EMAIL_TO_USER[email] = record["id"]
+        _blob_put_json(f"vantage/users/{record['id']}.json", record)
+        _blob_put_json(f"vantage/users_by_email/{_email_key(email)}.json", {"user_id": record["id"]})
+        return record
+
+    conn = get_conn()
+    try:
+        conn.execute(
+            """
+            INSERT INTO users (
+                id, name, company, email, password_hash, plan,
+                credits_total, credits_used, billing_status, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                record["id"],
+                record["name"],
+                record["company"],
+                record["email"],
+                record["password_hash"],
+                record["plan"],
+                record["credits_total"],
+                record["credits_used"],
+                record["billing_status"],
+                record["created_at"],
+                record["updated_at"],
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return record
+
+
+def get_user_by_id(user_id: str) -> Optional[dict[str, Any]]:
+    if not user_id:
+        return None
+    if USE_BLOB:
+        user = _MEM_USERS.get(user_id) or _blob_get_json(f"vantage/users/{user_id}.json")
+        if user:
+            _MEM_USERS[user_id] = user
+        return user
+
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def get_user_by_email(email: str) -> Optional[dict[str, Any]]:
+    norm = (email or "").strip().lower()
+    if not norm:
+        return None
+    if USE_BLOB:
+        uid = _MEM_EMAIL_TO_USER.get(norm)
+        if not uid:
+            meta = _blob_get_json(f"vantage/users_by_email/{_email_key(norm)}.json")
+            uid = (meta or {}).get("user_id")
+            if uid:
+                _MEM_EMAIL_TO_USER[norm] = uid
+        return get_user_by_id(uid) if uid else None
+
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM users WHERE LOWER(email) = ?", (norm,)).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def update_user_plan_and_credits(
+    user_id: str,
+    *,
+    plan: str,
+    credits_total: int,
+    reset_used: bool = True,
+    billing_status: str = "beta_activated",
+) -> Optional[dict[str, Any]]:
+    now = utc_now()
+    if USE_BLOB:
+        user = get_user_by_id(user_id)
+        if not user:
+            return None
+        user["plan"] = plan
+        user["credits_total"] = int(credits_total)
+        if reset_used:
+            user["credits_used"] = 0
+        user["billing_status"] = billing_status
+        user["updated_at"] = now
+        _MEM_USERS[user_id] = user
+        _blob_put_json(f"vantage/users/{user_id}.json", user)
+        return user
+
+    conn = get_conn()
+    try:
+        if reset_used:
+            conn.execute(
+                """
+                UPDATE users
+                SET plan = ?, credits_total = ?, credits_used = 0, billing_status = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (plan, int(credits_total), billing_status, now, user_id),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE users
+                SET plan = ?, credits_total = ?, billing_status = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (plan, int(credits_total), billing_status, now, user_id),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return get_user_by_id(user_id)
+
+
+def grant_user_credits(user_id: str, additional_credits: int) -> Optional[dict[str, Any]]:
+    now = utc_now()
+    if USE_BLOB:
+        user = get_user_by_id(user_id)
+        if not user:
+            return None
+        user["credits_total"] = int(user.get("credits_total", 0)) + int(additional_credits)
+        user["updated_at"] = now
+        _MEM_USERS[user_id] = user
+        _blob_put_json(f"vantage/users/{user_id}.json", user)
+        return user
+
+    conn = get_conn()
+    try:
+        conn.execute(
+            "UPDATE users SET credits_total = credits_total + ?, updated_at = ? WHERE id = ?",
+            (int(additional_credits), now, user_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return get_user_by_id(user_id)
+
+
+def charge_user_credits_for_run(run_id: str, unlocked_leads_count: int) -> None:
+    if unlocked_leads_count <= 0:
+        return
+    if USE_BLOB:
+        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
+        if not run or run.get("credits_charged") or not run.get("user_id"):
+            return
+        user = get_user_by_id(run["user_id"])
+        if user:
+            max_unlock = 5 if user.get("plan") == "free_trial" else unlocked_leads_count
+            charge = min(unlocked_leads_count, max_unlock)
+            user["credits_used"] = int(user.get("credits_used", 0)) + charge
+            user["updated_at"] = utc_now()
+            _MEM_USERS[user["id"]] = user
+            _blob_put_json(f"vantage/users/{user['id']}.json", user)
+            run["credits_charged"] = charge
+            _MEM_RUNS[run_id] = run
+            _blob_put_json(f"vantage/runs/{run_id}.json", run)
+        return
+
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT user_id, credits_charged FROM runs WHERE id = ?", (run_id,)).fetchone()
+        if not row or row["credits_charged"] or not row["user_id"]:
+            return
+        user_row = conn.execute("SELECT id, plan FROM users WHERE id = ?", (row["user_id"],)).fetchone()
+        if not user_row:
+            return
+        max_unlock = 5 if user_row["plan"] == "free_trial" else unlocked_leads_count
+        charge = min(unlocked_leads_count, max_unlock)
+        conn.execute(
+            "UPDATE users SET credits_used = credits_used + ?, updated_at = ? WHERE id = ?",
+            (charge, utc_now(), user_row["id"]),
+        )
+        conn.execute(
+            "UPDATE runs SET credits_charged = ? WHERE id = ?",
+            (charge, run_id),
+        )
+        conn.commit()
     finally:
         conn.close()

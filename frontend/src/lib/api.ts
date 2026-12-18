@@ -7,7 +7,65 @@ import type {
   LeadRecord,
   LeadStatus,
   OutreachChannel,
+  PlanId,
+  UserAccount,
 } from "./types";
+
+const TOKEN_KEY = "vantage_auth_token";
+const USER_KEY = "vantage_auth_user";
+
+export function getAuthToken(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function getCachedUser(): UserAccount | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as UserAccount) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthSession(token: string, user: UserAccount): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token);
+    window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+    window.localStorage.setItem("vantage_plan", `${user.plan_label} Plan`);
+    window.dispatchEvent(new CustomEvent("vantage_auth_changed", { detail: user }));
+  } catch {
+    // ignore
+  }
+}
+
+export function updateCachedUser(user: UserAccount): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+    window.localStorage.setItem("vantage_plan", `${user.plan_label} Plan`);
+    window.dispatchEvent(new CustomEvent("vantage_auth_changed", { detail: user }));
+  } catch {
+    // ignore
+  }
+}
+
+export function clearAuthSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+    window.localStorage.removeItem(USER_KEY);
+    window.dispatchEvent(new CustomEvent("vantage_auth_changed", { detail: null }));
+  } catch {
+    // ignore
+  }
+}
 
 export function getApiBase(): string {
   const envBase = process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "");
@@ -22,10 +80,12 @@ export function getApiBase(): string {
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getAuthToken();
   const res = await fetch(`${getApiBase()}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers || {}),
     },
     cache: "no-store",
@@ -44,6 +104,68 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(detail);
   }
   return res.json() as Promise<T>;
+}
+
+export async function registerUser(payload: {
+  name: string;
+  company: string;
+  email: string;
+  password: string;
+}): Promise<{ token: string; user: UserAccount }> {
+  const res = await apiFetch<{ token: string; user: UserAccount }>("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  setAuthSession(res.token, res.user);
+  return res;
+}
+
+export async function loginUser(payload: {
+  email: string;
+  password: string;
+}): Promise<{ token: string; user: UserAccount }> {
+  const res = await apiFetch<{ token: string; user: UserAccount }>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  setAuthSession(res.token, res.user);
+  return res;
+}
+
+export async function fetchCurrentUser(): Promise<UserAccount | null> {
+  const token = getAuthToken();
+  if (!token) return null;
+  try {
+    const res = await apiFetch<{ user: UserAccount }>("/api/auth/me");
+    updateCachedUser(res.user);
+    return res.user;
+  } catch {
+    return null;
+  }
+}
+
+export async function selectUserPlan(
+  plan: PlanId,
+  billing_cycle: "monthly" | "annual" = "annual"
+): Promise<{ user: UserAccount; message: string }> {
+  const res = await apiFetch<{ user: UserAccount; message: string }>("/api/billing/select-plan", {
+    method: "POST",
+    body: JSON.stringify({ plan, billing_cycle }),
+  });
+  updateCachedUser(res.user);
+  return res;
+}
+
+export async function grantBetaCredits(
+  credits = 100,
+  reason = "Beta testing credit boost"
+): Promise<{ user: UserAccount; message: string }> {
+  const res = await apiFetch<{ user: UserAccount; message: string }>("/api/billing/grant-credits", {
+    method: "POST",
+    body: JSON.stringify({ credits, reason }),
+  });
+  updateCachedUser(res.user);
+  return res;
 }
 
 export async function fetchHealth(): Promise<{ status: string }> {
@@ -189,6 +311,10 @@ export function getExportUrl(
   const qs = new URLSearchParams({ format });
   if (selectedIds && selectedIds.length > 0) {
     qs.set("ids", selectedIds.join(","));
+  }
+  const token = getAuthToken();
+  if (token) {
+    qs.set("token", token);
   }
   return `${getApiBase()}/api/runs/${encodeURIComponent(runId)}/export?${qs.toString()}`;
 }

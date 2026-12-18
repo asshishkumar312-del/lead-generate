@@ -1,6 +1,24 @@
 export type FreshnessMode = "fast_directory" | "balanced_crawl" | "deep_crawl";
 export type LeadStatus = "new" | "qualified" | "contacted" | "replied" | "archived";
 export type OutreachChannel = "whatsapp" | "email";
+export type PlanId = "free_trial" | "starter" | "growth" | "agency_scale";
+
+export interface UserAccount {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  plan: PlanId;
+  plan_label: string;
+  credits_total: number;
+  credits_used: number;
+  credits_remaining: number;
+  unlocked_per_run: number;
+  can_export_xlsx: boolean;
+  can_deep_scan: boolean;
+  billing_status: string;
+  created_at: string;
+}
 
 export interface CategoryOption {
   id: string;
@@ -85,6 +103,10 @@ export interface LeadRecord {
   source: string;
   crawled_at: string;
   last_contacted_at: string | null;
+  locked?: boolean;
+  has_email?: boolean;
+  has_phone?: boolean;
+  has_whatsapp?: boolean;
   outreach_events?: OutreachEvent[];
   run_context?: {
     id: string;
@@ -126,4 +148,11 @@ export interface CrawlRunSummary {
 
 export interface CrawlRunDetail extends CrawlRunSummary {
   leads: LeadRecord[];
+  unlocked_count?: number;
+  locked_count?: number;
+  viewer_plan?: string;
+  viewer_plan_label?: string;
+  viewer_credits_remaining?: number;
+  viewer_can_export_xlsx?: boolean;
+  viewer_can_deep_scan?: boolean;
 }

@@ -2,47 +2,61 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowRight, Calculator, Check, Layers, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Calculator, Check, CreditCard, Layers, ShieldCheck, Sparkles } from "lucide-react";
 import { TopBar } from "@/components/TopBar";
+import { getAuthToken, selectUserPlan } from "@/lib/api";
+import type { PlanId } from "@/lib/types";
 
-const TIERS = [
+const TIERS: {
+  id: PlanId;
+  name: string;
+  monthly: number;
+  annual: number;
+  quota: string;
+  popular?: boolean;
+  desc: string;
+  items: string[];
+}[] = [
   {
+    id: "starter",
     name: "Starter",
     monthly: 29,
     annual: 23,
-    quota: "500 leads / mo",
+    quota: "500 credits / mo",
     desc: "Ideal for solo consultants & freelancers testing local outbound.",
     items: [
-      "Fast Directory & Balanced Enrichment",
-      "CSV spreadsheet exports",
+      "Unlocks all blurred leads in every list",
+      "Full CSV & multi-tab Excel (.xlsx) exports",
       "WhatsApp international formatting",
       "Pre-written Email & WA outreach drafts",
     ],
   },
   {
+    id: "growth",
     name: "Growth",
     monthly: 79,
     annual: 63,
-    quota: "3,000 leads / mo",
+    quota: "3,000 credits / mo",
     popular: true,
     desc: "Designed for agencies and B2B teams running daily campaigns.",
     items: [
-      "Deep Contact Audit (contact & about pages)",
-      "Styled multi-sheet Excel (.xlsx) workbooks",
+      "Deep Owner & Contact Audit (contact & about pages)",
+      "Visual Pipeline Board + 3-Day Follow-up sequences",
       "Outreach tone switcher & CRM tracking",
       "Missing-website & booking-gap filters",
     ],
   },
   {
+    id: "agency_scale",
     name: "Agency Scale",
     monthly: 199,
     annual: 159,
-    quota: "15,000 leads / mo",
+    quota: "15,000 credits / mo",
     desc: "Built for outbound studios prospecting across multiple cities.",
     items: [
-      "Concurrent high-speed discovery queue",
+      "High-volume multi-city campaign searches",
       "Unlimited campaigns & saved workspaces",
-      "Multi-source global territory resolution",
+      "Worldwide city checks & phone formatting",
       "Custom team sender identities & playbooks",
     ],
   },
@@ -51,6 +65,7 @@ const TIERS = [
 export default function PricingPage() {
   const router = useRouter();
   const [annual, setAnnual] = useState(true);
+  const [busyPlan, setBusyPlan] = useState<PlanId | null>(null);
   const [weeklyLeads, setWeeklyLeads] = useState(150);
   const [dealValue, setDealValue] = useState(1200);
   const [replyRate, setReplyRate] = useState(8);
@@ -64,13 +79,25 @@ export default function PricingPage() {
     return { monthlyLeads, replies, closedDeals, revenue, hoursSaved };
   }, [weeklyLeads, dealValue, replyRate]);
 
-  function activateTier(name: string) {
-    try {
-      window.localStorage.setItem("vantage_plan", `${name} Plan`);
-    } catch {
-      // ignore
+  async function activateTier(planId: PlanId, name: string) {
+    if (!getAuthToken()) {
+      router.push(`/register?next=${encodeURIComponent("/pricing")}`);
+      return;
     }
-    router.push("/workspace");
+    setBusyPlan(planId);
+    try {
+      await selectUserPlan(planId, annual ? "annual" : "monthly");
+      router.push("/account");
+    } catch {
+      try {
+        window.localStorage.setItem("vantage_plan", `${name} Plan`);
+      } catch {
+        // ignore
+      }
+      router.push("/workspace");
+    } finally {
+      setBusyPlan(null);
+    }
   }
 
   return (
@@ -86,8 +113,15 @@ export default function PricingPage() {
             Plans engineered to pay for themselves on deal #1.
           </h1>
           <p className="mt-3 text-[15.5px] text-[#4B4F5C]">
-            Choose your monthly lead quota or estimate your outbound pipeline below.
+            Start free with 25 trial credits (first 5 leads unlocked per campaign, remaining matches blurred), or unlock all leads below.
           </p>
+
+          <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-2 text-[12.5px] text-amber-900">
+            <CreditCard className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              <strong>Pre-Gateway Beta:</strong> Live payment checkout is coming soon — select any plan to activate credits instantly with no card required.
+            </span>
+          </div>
 
           <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-[#E4E1D8] bg-white p-1.5 shadow-sm">
             <button
@@ -156,14 +190,15 @@ export default function PricingPage() {
 
               <button
                 type="button"
-                onClick={() => activateTier(tier.name)}
-                className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[13.5px] font-bold transition-all ${
+                disabled={busyPlan !== null}
+                onClick={() => activateTier(tier.id, tier.name)}
+                className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[13.5px] font-bold transition-all disabled:opacity-60 ${
                   tier.popular
                     ? "bg-emerald-600 text-white hover:bg-emerald-700"
                     : "border border-[#E4E1D8] bg-[#FAF9F5] text-[#111216] hover:border-[#111216]"
                 }`}
               >
-                Activate {tier.name} &amp; Open Studio
+                {busyPlan === tier.id ? "Activating Plan..." : `Activate ${tier.name} Credits`}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
@@ -276,7 +311,7 @@ export default function PricingPage() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => activateTier("Growth")}
+                  onClick={() => activateTier("growth", "Growth")}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-[12.5px] font-bold text-white hover:bg-emerald-700"
                 >
                   <Sparkles className="h-3.5 w-3.5" />

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -9,8 +10,10 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  Coins,
   Compass,
   Loader2,
+  Lock,
   MapPin,
   Radar,
   SlidersHorizontal,
@@ -20,7 +23,10 @@ import {
 import {
   createCrawlRun,
   fetchCategories,
+  fetchCurrentUser,
   getApiBase,
+  getAuthToken,
+  getCachedUser,
   previewGeocode,
 } from "@/lib/api";
 import type {
@@ -29,7 +35,9 @@ import type {
   CreateRunPayload,
   FreshnessMode,
   GeocodePreviewResponse,
+  UserAccount,
 } from "@/lib/types";
+import { UpgradeModal } from "./UpgradeModal";
 
 const COUNTRY_QUICK_PICKS = [
   "United States",
@@ -148,6 +156,39 @@ export function IntakeWorkbench() {
   const [submitting, setSubmitting] = useState(false);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [liveRun, setLiveRun] = useState<Partial<CrawlRunSummary> | null>(null);
+  const [user, setUser] = useState<UserAccount | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+
+  useEffect(() => {
+    const cached = getCachedUser();
+    if (cached) {
+      setUser(cached);
+      setSenderName((prev) => (prev === "Alex" && cached.name ? cached.name : prev));
+      setSenderCompany((prev) =>
+        prev === "Northline Digital" && cached.company ? cached.company : prev
+      );
+    }
+    fetchCurrentUser()
+      .then((u) => {
+        setUser(u);
+        if (u) {
+          setSenderName((prev) => (prev === "Alex" && u.name ? u.name : prev));
+          setSenderCompany((prev) =>
+            prev === "Northline Digital" && u.company ? u.company : prev
+          );
+        }
+      })
+      .finally(() => setAuthReady(true));
+
+    function onAuthChanged(e: Event) {
+      const custom = e as CustomEvent<UserAccount | null>;
+      const next = custom.detail ?? getCachedUser();
+      setUser(next);
+    }
+    window.addEventListener("vantage_auth_changed", onAuthChanged);
+    return () => window.removeEventListener("vantage_auth_changed", onAuthChanged);
+  }, []);
 
   useEffect(() => {
     fetchCategories()
@@ -283,6 +324,14 @@ export function IntakeWorkbench() {
 
   async function handleStartExtraction() {
     setErrorMsg(null);
+    if (!getAuthToken() || !user) {
+      setUpgradeOpen(true);
+      return;
+    }
+    if (user.credits_remaining <= 0) {
+      setUpgradeOpen(true);
+      return;
+    }
     setSubmitting(true);
     const payload: CreateRunPayload = {
       category,
@@ -319,6 +368,7 @@ export function IntakeWorkbench() {
           setLiveRun(data);
           if (data.status === "completed") {
             es.close();
+            fetchCurrentUser().catch(() => {});
             setTimeout(() => {
               router.push(`/runs/${run_id}`);
             }, 650);
@@ -417,6 +467,61 @@ export function IntakeWorkbench() {
           </div>
         ) : null}
       </div>
+
+      {authReady && !user ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/75 px-5 py-4">
+          <div>
+            <div className="text-[14px] font-bold text-[#111216]">
+              Create a free account to launch searches &amp; unlock 25 Free Trial credits
+            </div>
+            <p className="mt-0.5 text-[12.5px] text-[#4B4F5C]">
+              Preview your setup below first — sign up in 10 seconds when ready (no credit card required).
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/login?next=/workspace"
+              className="rounded-xl border border-[#E4E1D8] bg-white px-4 py-2 text-[12.5px] font-semibold text-[#111216] hover:border-[#111216]"
+            >
+              Log In
+            </Link>
+            <Link
+              href="/register?next=/workspace"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-[12.5px] font-bold text-white hover:bg-emerald-700"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Create Free Account
+            </Link>
+          </div>
+        </div>
+      ) : authReady && user ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E1D8] bg-white px-5 py-3.5">
+          <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
+            <Coins className="h-4 w-4 text-emerald-600" />
+            <span className="font-bold text-[#111216]">
+              {user.credits_remaining.toLocaleString()} credits left
+            </span>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-800">
+              {user.plan_label}
+            </span>
+            {user.plan === "free_trial" ? (
+              <span className="text-[12px] text-[#4B4F5C]">
+                · First 5 leads unlocked per list, extra matches shown blurred
+              </span>
+            ) : null}
+          </div>
+          {user.plan === "free_trial" ? (
+            <button
+              type="button"
+              onClick={() => setUpgradeOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#111216] px-3 py-1.5 text-[12px] font-bold text-white hover:bg-emerald-700"
+            >
+              <Lock className="h-3 w-3 text-emerald-400" />
+              Unlock Full Lists &amp; Excel
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         <aside className="lg:col-span-4">
@@ -1051,6 +1156,20 @@ export function IntakeWorkbench() {
           </div>
         </section>
       </div>
+
+      <UpgradeModal
+        open={upgradeOpen}
+        onClose={() => setUpgradeOpen(false)}
+        user={user}
+        reason={
+          !user
+            ? "Sign up free to claim 25 trial credits and generate your lead list."
+            : user.credits_remaining <= 0
+            ? "You ran out of lead credits — activate a plan below (no card required in beta) to keep going."
+            : undefined
+        }
+        onUpgraded={(nextUser) => setUser(nextUser)}
+      />
     </div>
   );
 }
