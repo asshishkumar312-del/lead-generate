@@ -120,6 +120,13 @@ search_runs = Table(
     Column("locked_by", String(128), nullable=True),
     Column("locked_until", TS, nullable=True),
     Column("started_at", TS, nullable=True),
+    # Set when Lead Watch started this search (see lead_watches).
+    Column(
+        "watch_id",
+        FK,
+        ForeignKey("lead_watches.id", ondelete="SET NULL", name="fk_search_runs_watch"),
+        nullable=True,
+    ),
     Column("created_at", TS, nullable=False),
     Column("completed_at", TS, nullable=True),
     Column("updated_at", TS, nullable=False),
@@ -128,6 +135,7 @@ search_runs = Table(
     Index("ix_search_runs_stale", "status", "locked_until"),
     Index("ix_search_runs_user_created", "user_id", "created_at"),
     Index("ix_search_runs_created", "created_at"),
+    Index("ix_search_runs_watch_created", "watch_id", "created_at"),
 )
 
 leads = Table(
@@ -327,4 +335,42 @@ mail_log = Table(
     Column("kind", String(24), nullable=False),
     Column("created_at", TS, nullable=False),
     Index("ix_mail_log_created", "created_at"),
+)
+
+
+# Lead Watch: a saved search that re-runs on a schedule and keeps only the
+# businesses the account does not have yet. Credits are charged per new lead,
+# never more than max_new_per_run in one check. When the account runs out of
+# credits the watch pauses itself (paused_reason says why).
+lead_watches = Table(
+    "lead_watches",
+    metadata,
+    Column("id", PK, primary_key=True, autoincrement=True),
+    Column("public_id", String(36), nullable=False),
+    Column(
+        "user_id",
+        FK,
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_lead_watches_user"),
+        nullable=False,
+    ),
+    Column("name", String(160), nullable=False),
+    Column("request_payload", JSON, nullable=False),
+    Column("frequency", String(16), nullable=False, server_default="weekly"),
+    Column("max_new_per_run", SmallInteger, nullable=False, server_default="10"),
+    Column("status", String(16), nullable=False, server_default="active"),
+    Column("paused_reason", String(255), nullable=False, server_default=""),
+    Column("next_run_at", TS, nullable=True),
+    Column("last_run_at", TS, nullable=True),
+    # public id of the newest search (no FK: search_runs already points here)
+    Column("last_run_id", String(36), nullable=True),
+    Column("last_new_count", Integer, nullable=False, server_default="0"),
+    Column("total_new", Integer, nullable=False, server_default="0"),
+    Column("unseen_new", Integer, nullable=False, server_default="0"),
+    Column("runs_count", Integer, nullable=False, server_default="0"),
+    Column("empty_streak", SmallInteger, nullable=False, server_default="0"),
+    Column("created_at", TS, nullable=False),
+    Column("updated_at", TS, nullable=False),
+    Index("uq_lead_watches_public_id", "public_id", unique=True),
+    Index("ix_lead_watches_due", "status", "next_run_at"),
+    Index("ix_lead_watches_user", "user_id", "created_at"),
 )

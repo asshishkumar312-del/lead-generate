@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import { LeadSheetWorkspace } from "@/components/LeadSheetWorkspace";
 import { TopBar } from "@/components/TopBar";
+import { WatchSearchCard } from "@/components/WatchSearchCard";
 import { fetchRunDetail } from "@/lib/api";
 import type { CrawlRunDetail } from "@/lib/types";
 
@@ -117,7 +118,10 @@ export default function RunDetailPage() {
             </div>
           </div>
         ) : (
-          <LeadSheetWorkspace initialRun={run} />
+          <>
+            <WatchSearchCard run={run} />
+            <LeadSheetWorkspace initialRun={run} />
+          </>
         )}
       </main>
     </div>

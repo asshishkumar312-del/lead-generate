@@ -5,6 +5,7 @@ import { Logo } from "./Brand";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  BellRing,
   Coins,
   Command,
   CreditCard,
@@ -25,7 +26,7 @@ import type { UserAccount } from "@/lib/types";
 import { CommandPalette } from "./CommandPalette";
 
 interface TopBarProps {
-  activeTab?: "home" | "workspace" | "runs" | "pricing" | "detail";
+  activeTab?: "home" | "workspace" | "runs" | "watches" | "pricing" | "detail";
   runCount?: number;
 }
 
@@ -83,6 +84,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
     { id: "home", label: "Overview", href: "/" },
     { id: "workspace", label: "Lead Studio", href: "/workspace", icon: Radar },
     { id: "runs", label: "Saved Lists", href: "/runs", icon: FolderKanban, badge: runCount },
+    { id: "watches", label: "Lead Watch", href: "/watches", icon: BellRing, badge: user?.watch_new ?? 0 },
     { id: "pricing", label: "Pricing", href: "/pricing", icon: CreditCard },
   ] as const;
 
@@ -114,7 +116,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
                   <Link
                     key={item.id}
                     href={item.href}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all ${
+                    className={`${item.id === "home" ? "hidden xl:inline-flex" : "inline-flex"} items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-all lg:px-3 ${
                       isActive
                         ? "bg-[#111216] text-white"
                         : "text-[#4B4F5C] hover:bg-[#F3F1EA] hover:text-[#111216]"
@@ -142,7 +144,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="hidden items-center gap-2 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[11.5px] font-medium text-[#4B4F5C] transition-colors hover:border-[#111216] hover:text-[#111216] xl:inline-flex"
+              className="hidden items-center gap-2 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[11.5px] font-medium text-[#4B4F5C] transition-colors hover:border-[#111216] hover:text-[#111216] 2xl:inline-flex"
             >
               <Command className="h-3 w-3" />
               <span>Quick Jump</span>
@@ -155,7 +157,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
               <>
                 <Link
                   href="/account"
-                  className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/90 px-3 py-1 text-[11.5px] font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 sm:inline-flex"
+                  className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/90 px-3 py-1 text-[11.5px] font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 lg:inline-flex"
                 >
                   <span
                     className={`h-2 w-2 rounded-full ${
@@ -166,8 +168,8 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
                   <span className="font-mono tabular-nums">
                     {user.credits_remaining.toLocaleString()} credits
                   </span>
-                  <span className="text-emerald-700/70">·</span>
-                  <span>{user.plan_label}</span>
+                  <span className="hidden text-emerald-700/70 2xl:inline">·</span>
+                  <span className="hidden 2xl:inline">{user.plan_label}</span>
                 </Link>
 
                 <Link
@@ -175,8 +177,8 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[12px] font-semibold text-[#111216] hover:border-[#111216]"
                 >
                   <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  <span className="sm:hidden font-mono text-[11px]">{user.credits_remaining}</span>
-                  <span className="hidden sm:inline">{user.name.split(" ")[0]}</span>
+                  <span className="font-mono text-[11px] lg:hidden">{user.credits_remaining}</span>
+                  <span className="hidden lg:inline">{user.name.split(" ")[0]}</span>
                 </Link>
               </>
             ) : (

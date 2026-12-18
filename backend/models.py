@@ -232,3 +232,20 @@ class RecoveryResetRequest(BaseModel):
 
 class NewRecoveryKeyRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=120)
+
+
+WatchFrequency = Literal["daily", "every_3_days", "weekly"]
+
+
+class CreateWatchRequest(BaseModel):
+    run_id: str = Field(..., min_length=8, max_length=40)
+    name: Optional[str] = Field(default="", max_length=160)
+    frequency: WatchFrequency = "weekly"
+    max_new_per_run: int = Field(default=10, ge=1, le=100)
+
+
+class UpdateWatchRequest(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    frequency: Optional[WatchFrequency] = None
+    max_new_per_run: Optional[int] = Field(default=None, ge=1, le=100)
+    status: Optional[Literal["active", "paused"]] = None

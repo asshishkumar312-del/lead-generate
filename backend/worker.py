@@ -6,6 +6,10 @@ never take the same one), runs the crawl, and keeps a lock lease alive with a
 heartbeat. If a worker dies, recover_stale_runs() puts its search back in the
 queue once, then marks it failed (credits are only charged on success).
 
+It also runs Lead Watch: every minute it queues a check for each watch that is
+due (storage.start_watch_run), and after a watch's search ends it records how
+many new businesses were found (storage.finish_watch_run).
+
 Run:  .venv/Scripts/python worker.py
 Env:  WORKER_CONCURRENCY (default 2), WORKER_POLL_SECONDS (default 1.5)
 On the VPS this runs as its own systemd unit with the network sandbox, the
@@ -26,12 +30,15 @@ from models import CreateRunRequest
 from storage import (
     LOCK_SECONDS,
     claim_next_run,
+    due_watch_ids,
+    finish_watch_run,
     get_run_request_payload,
     heartbeat_run,
     purge_expired_cache,
     purge_expired_codes,
     recover_stale_runs,
     release_run,
+    start_watch_run,
     update_run_progress,
     utc_now,
 )
@@ -42,6 +49,19 @@ CONCURRENCY = max(1, int(os.getenv("WORKER_CONCURRENCY", "2")))
 POLL_SECONDS = float(os.getenv("WORKER_POLL_SECONDS", "1.5"))
 HEARTBEAT_SECONDS = max(10, LOCK_SECONDS // 3)
 WORKER_ID = f"{socket.gethostname()}:{os.getpid()}"
+WATCH_POLL_SECONDS = float(os.getenv("WATCH_POLL_SECONDS", "60"))
+
+
+def schedule_due_watches() -> int:
+    started = 0
+    for watch_id in due_watch_ids():
+        run_id, reason = start_watch_run(watch_id)
+        if run_id:
+            started += 1
+            log.info("lead watch %s queued search %s", watch_id, run_id)
+        elif reason:
+            log.info("lead watch %s skipped: %s", watch_id, reason)
+    return started
 
 
 async def _heartbeat(run_id: str) -> None:
@@ -81,6 +101,10 @@ async def run_one(run_id: str) -> None:
     finally:
         beat.cancel()
         await asyncio.to_thread(release_run, run_id)
+        try:
+            await asyncio.to_thread(finish_watch_run, run_id)
+        except Exception:  # noqa: BLE001
+            log.exception("could not record Lead Watch result for %s", run_id)
         log.info("search %s finished in %.1fs", run_id, time.monotonic() - started)
 
 
@@ -98,8 +122,15 @@ async def main() -> None:
     running: set[asyncio.Task] = set()
     last_recover = 0.0
     last_purge = 0.0
+    last_watch = 0.0
     while not stopping.is_set():
         now = time.monotonic()
+        if now - last_watch > WATCH_POLL_SECONDS:
+            try:
+                await asyncio.to_thread(schedule_due_watches)
+            except Exception:  # noqa: BLE001 - a scheduler error must not stop searches
+                log.exception("lead watch scheduler failed")
+            last_watch = now
         if now - last_recover > 30:
             recovered = await asyncio.to_thread(recover_stale_runs)
             if recovered:

@@ -26,6 +26,8 @@ from crawler import deep_enrich_single_lead, geocode_location
 from exporter import build_csv_bytes, build_xlsx_bytes
 from models import (
     BulkStatusRequest,
+    CreateWatchRequest,
+    UpdateWatchRequest,
     CodeLoginRequest,
     EmailCodeRequest,
     PasswordResetRequest,
@@ -52,6 +54,19 @@ import ratelimit
 import secrets
 from storage import (
     CODE_TTL_SECONDS,
+    WATCH_INTERVALS,
+    count_active_watches,
+    create_watch,
+    delete_watch,
+    get_run_request_payload,
+    get_watch,
+    list_watch_runs,
+    list_watches,
+    mark_watch_seen,
+    start_watch_run,
+    unseen_watch_leads,
+    update_watch,
+    watch_limit,
     consume_email_code,
     delete_email_code,
     mail_sent_today,
@@ -255,6 +270,7 @@ def _me(user: dict) -> dict[str, object]:
         "is_admin": is_admin(user),
         "email_verified": bool(user.get("email_verified_at")),
         "has_recovery_key": bool(user.get("recovery_key_hash")),
+        "watch_new": unseen_watch_leads(user["id"]),
     }
 
 
@@ -1023,5 +1039,128 @@ async def verify_email(payload: VerifyEmailRequest, request: Request) -> dict[st
 
 # ---------------------------------------------------------------- super admin
 from admin import is_admin, router as admin_router  # noqa: E402  (admin imports helpers from here)
+
+# ------------------------------------------------------------------ Lead Watch
+# A saved search that re-runs on a schedule (worker.py) and keeps only the
+# businesses this account does not have yet. Credits are charged per new lead.
+
+
+def _own_watch(watch_id: str, user: dict) -> dict:
+    watch = get_watch(watch_id)
+    if not watch or watch["user_id"] != user["id"]:
+        raise HTTPException(status_code=404, detail="Watch not found")
+    return watch
+
+
+def _watch_limit_error(user: dict) -> HTTPException:
+    limit = watch_limit(user.get("plan", "free_trial"))
+    if user.get("plan") == "free_trial":
+        msg = (
+            f"The free trial includes {limit} Lead Watch. Buy any credit pack to watch up to "
+            f"{watch_limit('credits')} searches."
+        )
+    else:
+        msg = f"You can have up to {limit} active watches. Pause or delete one first."
+    return HTTPException(status_code=403, detail=msg)
+
+
+@app.get("/api/watches")
+async def watches_list(request: Request) -> dict[str, object]:
+    user = _require_user(request)
+    return {
+        "watches": list_watches(user["id"]),
+        "limit": watch_limit(user.get("plan", "free_trial")),
+        "frequencies": list(WATCH_INTERVALS.keys()),
+    }
+
+
+@app.post("/api/watches")
+async def watches_create(payload: CreateWatchRequest, request: Request) -> dict[str, object]:
+    user = _require_user(request)
+    ratelimit.check("watch", user["id"])
+    run = get_run(payload.run_id)
+    if not run or run.get("user_id") != user["id"]:
+        raise HTTPException(status_code=404, detail="Search not found")
+    if run.get("status") != "completed":
+        raise HTTPException(status_code=409, detail="Wait for this search to finish, then watch it.")
+    if count_active_watches(user["id"]) >= watch_limit(user.get("plan", "free_trial")):
+        raise _watch_limit_error(user)
+    req = get_run_request_payload(payload.run_id) or {}
+    if not req:
+        raise HTTPException(status_code=409, detail="This search is too old to watch. Run it again, then watch it.")
+    req.pop("target_count", None)
+    keyword = req.get("custom_keyword") or next(
+        (c["label"] for c in CATEGORY_CATALOG if c["id"] == req.get("category")), req.get("category", "")
+    )
+    place = ", ".join(x for x in (req.get("area"), req.get("city")) if x)
+    name = (payload.name or "").strip() or f"{keyword} in {place}"
+    watch = create_watch(
+        user["id"],
+        name=name,
+        request_payload=req,
+        frequency=payload.frequency,
+        max_new_per_run=payload.max_new_per_run,
+        source_run_id=payload.run_id,
+    )
+    log_activity(
+        "watch_created",
+        user_id=user["id"],
+        detail={"watch_id": watch["id"], "run_id": payload.run_id, "frequency": payload.frequency},
+    )
+    return {"watch": watch}
+
+
+@app.get("/api/watches/{watch_id}")
+async def watches_detail(watch_id: str, request: Request) -> dict[str, object]:
+    user = _require_user(request)
+    watch = _own_watch(watch_id, user)
+    return {"watch": watch, "runs": list_watch_runs(watch_id)}
+
+
+@app.patch("/api/watches/{watch_id}")
+async def watches_update(watch_id: str, payload: UpdateWatchRequest, request: Request) -> dict[str, object]:
+    user = _require_user(request)
+    ratelimit.check("watch", user["id"])
+    watch = _own_watch(watch_id, user)
+    updates = payload.model_dump(exclude_none=True)
+    if updates.get("status") == "active" and watch["status"] != "active":
+        if count_active_watches(user["id"]) >= watch_limit(user.get("plan", "free_trial")):
+            raise _watch_limit_error(user)
+        remaining = int(user.get("credits_total", 0)) - int(user.get("credits_used", 0))
+        if remaining <= 0:
+            raise HTTPException(status_code=402, detail="Buy a credit pack first: this watch needs credits for new leads.")
+    updated = update_watch(watch_id, updates)
+    log_activity("watch_updated", user_id=user["id"], detail={"watch_id": watch_id, **updates})
+    return {"watch": updated}
+
+
+@app.delete("/api/watches/{watch_id}")
+async def watches_delete(watch_id: str, request: Request) -> dict[str, str]:
+    user = _require_user(request)
+    _own_watch(watch_id, user)
+    delete_watch(watch_id)
+    log_activity("watch_deleted", user_id=user["id"], detail={"watch_id": watch_id})
+    return {"status": "deleted"}
+
+
+@app.post("/api/watches/{watch_id}/check")
+async def watches_check_now(watch_id: str, request: Request) -> dict[str, object]:
+    user = _require_user(request)
+    ratelimit.check("watch", user["id"])
+    _own_watch(watch_id, user)
+    run_id, reason = start_watch_run(watch_id, manual=True)
+    if not run_id:
+        raise HTTPException(status_code=409, detail=reason)
+    log_activity("watch_checked", user_id=user["id"], detail={"watch_id": watch_id, "run_id": run_id})
+    return {"run_id": run_id, "watch": get_watch(watch_id)}
+
+
+@app.post("/api/watches/{watch_id}/seen")
+async def watches_seen(watch_id: str, request: Request) -> dict[str, str]:
+    user = _require_user(request)
+    _own_watch(watch_id, user)
+    mark_watch_seen(watch_id)
+    return {"status": "ok"}
+
 
 app.include_router(admin_router)

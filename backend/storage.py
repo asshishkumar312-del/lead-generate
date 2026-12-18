@@ -47,6 +47,7 @@ else:
         mail_log,
         guest_trials,
         http_cache,
+        lead_watches,
         rate_slots,
         leads,
         metadata,
@@ -166,15 +167,22 @@ else:
 
     # ------------------------------------------------------------------ runs
 
-    _RUN_COLS = [c for c in search_runs.c if c.name not in ("id", "user_id", "public_id", "request_payload")]
+    _RUN_COLS = [
+        c for c in search_runs.c if c.name not in ("id", "user_id", "public_id", "request_payload", "watch_id")
+    ]
 
     def _run_select():  # type: ignore[no-untyped-def]
         return select(
             search_runs.c.id.label("_pk"),
             search_runs.c.public_id.label("id"),
             func.coalesce(users.c.public_id, "").label("user_id"),
+            lead_watches.c.public_id.label("watch_id"),
             *_RUN_COLS,
-        ).select_from(search_runs.outerjoin(users, users.c.id == search_runs.c.user_id))
+        ).select_from(
+            search_runs.outerjoin(users, users.c.id == search_runs.c.user_id).outerjoin(
+                lead_watches, lead_watches.c.id == search_runs.c.watch_id
+            )
+        )
 
     def _hydrate_run(row: RowMapping, lead_count: Optional[int] = None) -> dict[str, Any]:
         d = dict(row)
@@ -1441,3 +1449,321 @@ else:
         if hmac.compare_digest(expected or "0" * 64, given) and user and expected:
             return user
         return None
+
+    # ------------------------------------------------------------------ Lead Watch
+
+    WATCH_INTERVALS = {"daily": 1, "every_3_days": 3, "weekly": 7}  # days
+    WATCH_LIMITS = {"free_trial": 1}  # active watches per plan; anything else gets the default
+    WATCH_LIMIT_DEFAULT = 20
+    # Map listings are cached for 6 hours (map_services), so an earlier re-check
+    # would only see the same businesses.
+    WATCH_RUN_NOW_COOLDOWN = int(os.getenv("WATCH_RUN_NOW_COOLDOWN", "21600"))
+    FREE_TRIAL_MAX_LEADS = 20
+
+    def watch_limit(plan: str) -> int:
+        return WATCH_LIMITS.get(plan, WATCH_LIMIT_DEFAULT)
+
+    def _watch_select():  # type: ignore[no-untyped-def]
+        cols = [c for c in lead_watches.c if c.name not in ("id", "user_id", "public_id")]
+        return select(
+            lead_watches.c.id.label("_pk"),
+            lead_watches.c.public_id.label("id"),
+            users.c.public_id.label("user_id"),
+            *cols,
+        ).select_from(lead_watches.join(users, users.c.id == lead_watches.c.user_id))
+
+    def _hydrate_watch(row: RowMapping) -> dict[str, Any]:
+        d = dict(row)
+        d.pop("_pk", None)
+        for key in ("next_run_at", "last_run_at", "created_at", "updated_at"):
+            d[key] = _iso(d.get(key))
+        p = d.get("request_payload") or {}
+        d["summary"] = {
+            "keyword": p.get("custom_keyword") or p.get("category", ""),
+            "category": p.get("category", ""),
+            "city": p.get("city", ""),
+            "area": p.get("area", ""),
+            "country": p.get("country", ""),
+            "radius_km": p.get("radius_km", 0),
+        }
+        return d
+
+    def count_active_watches(user_id: str) -> int:
+        with engine.connect() as conn:
+            return int(
+                conn.execute(
+                    select(func.count())
+                    .select_from(lead_watches.join(users, users.c.id == lead_watches.c.user_id))
+                    .where(and_(users.c.public_id == user_id, lead_watches.c.status == "active"))
+                ).scalar()
+                or 0
+            )
+
+    def create_watch(
+        user_id: str,
+        *,
+        name: str,
+        request_payload: dict[str, Any],
+        frequency: str,
+        max_new_per_run: int,
+        source_run_id: str = "",
+    ) -> dict[str, Any]:
+        now = _now()
+        public_id = _new_public_id()
+        with engine.begin() as conn:
+            conn.execute(
+                insert(lead_watches).values(
+                    public_id=public_id,
+                    user_id=_user_pk(conn, user_id),
+                    name=name[:160],
+                    request_payload=request_payload,
+                    frequency=frequency,
+                    max_new_per_run=max_new_per_run,
+                    status="active",
+                    paused_reason="",
+                    # The search it was made from counts as the first check.
+                    next_run_at=now + timedelta(days=WATCH_INTERVALS[frequency]),
+                    last_run_at=now if source_run_id else None,
+                    last_run_id=source_run_id or None,
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+        return get_watch(public_id)  # type: ignore[return-value]
+
+    def get_watch(watch_id: str) -> Optional[dict[str, Any]]:
+        with engine.connect() as conn:
+            row = conn.execute(_watch_select().where(lead_watches.c.public_id == watch_id)).mappings().first()
+        return _hydrate_watch(row) if row else None
+
+    def list_watches(user_id: str) -> list[dict[str, Any]]:
+        with engine.connect() as conn:
+            rows = conn.execute(
+                _watch_select().where(users.c.public_id == user_id).order_by(lead_watches.c.created_at.desc())
+            ).mappings().all()
+        return [_hydrate_watch(r) for r in rows]
+
+    def list_watch_runs(watch_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        lead_count = select(func.count(leads.c.id)).where(leads.c.run_id == search_runs.c.id).scalar_subquery()
+        stmt = (
+            _run_select()
+            .add_columns(lead_count.label("lead_count"))
+            .where(lead_watches.c.public_id == watch_id)
+            .order_by(search_runs.c.created_at.desc())
+            .limit(limit)
+        )
+        with engine.connect() as conn:
+            rows = conn.execute(stmt).mappings().all()
+        out = []
+        for r in rows:
+            d = dict(r)
+            count = d.pop("lead_count", 0)
+            out.append(_hydrate_run(d, lead_count=count))
+        return out
+
+    def update_watch(watch_id: str, updates: dict[str, Any]) -> Optional[dict[str, Any]]:
+        allowed = {k: v for k, v in updates.items() if k in ("name", "frequency", "max_new_per_run", "status")}
+        if not allowed:
+            return get_watch(watch_id)
+        now = _now()
+        with engine.begin() as conn:
+            row = conn.execute(
+                select(lead_watches.c.id, lead_watches.c.status, lead_watches.c.frequency, lead_watches.c.last_run_at)
+                .where(lead_watches.c.public_id == watch_id)
+                .with_for_update()
+            ).first()
+            if not row:
+                return None
+            values: dict[str, Any] = dict(allowed, updated_at=now)
+            freq = allowed.get("frequency", row.frequency)
+            resuming = allowed.get("status") == "active" and row.status != "active"
+            if resuming:
+                values["paused_reason"] = ""
+            if resuming or "frequency" in allowed:
+                base = row.last_run_at or now
+                nxt = base + timedelta(days=WATCH_INTERVALS[freq])
+                # A watch resumed after a long pause checks again soon, not in the past.
+                values["next_run_at"] = max(nxt, now + timedelta(minutes=1))
+            conn.execute(update(lead_watches).where(lead_watches.c.id == row.id).values(**values))
+        return get_watch(watch_id)
+
+    def delete_watch(watch_id: str) -> None:
+        with engine.begin() as conn:
+            conn.execute(delete(lead_watches).where(lead_watches.c.public_id == watch_id))
+
+    def mark_watch_seen(watch_id: str) -> None:
+        with engine.begin() as conn:
+            conn.execute(update(lead_watches).where(lead_watches.c.public_id == watch_id).values(unseen_new=0))
+
+    def unseen_watch_leads(user_id: str) -> int:
+        with engine.connect() as conn:
+            return int(
+                conn.execute(
+                    select(func.coalesce(func.sum(lead_watches.c.unseen_new), 0))
+                    .select_from(lead_watches.join(users, users.c.id == lead_watches.c.user_id))
+                    .where(users.c.public_id == user_id)
+                ).scalar()
+                or 0
+            )
+
+    def _pause_watch(conn, watch_pk: int, reason: str) -> None:  # type: ignore[no-untyped-def]
+        conn.execute(
+            update(lead_watches)
+            .where(lead_watches.c.id == watch_pk)
+            .values(status="paused", paused_reason=reason[:255], next_run_at=None, updated_at=_now())
+        )
+
+    OUT_OF_CREDITS = "Paused: your credits ran out. Buy a credit pack, then resume this watch."
+
+    def start_watch_run(watch_id: str, *, manual: bool = False) -> tuple[Optional[str], str]:
+        """Queue one check for a watch. Returns (run_id, "") or (None, reason).
+
+        Used by the worker's scheduler (due watches) and by "Check now".
+        Everything happens in one transaction holding the watch row, so two
+        workers can never start the same check twice.
+        """
+        now = _now()
+        with engine.begin() as conn:
+            stmt = select(lead_watches).where(lead_watches.c.public_id == watch_id)
+            stmt = stmt.with_for_update(skip_locked=True) if (IS_MYSQL and not manual) else stmt.with_for_update()
+            w = conn.execute(stmt).mappings().first()
+            if not w:
+                return None, "This watch no longer exists."
+            if w["status"] != "active":
+                return None, "This watch is paused. Resume it first."
+            interval = timedelta(days=WATCH_INTERVALS.get(w["frequency"], 7))
+
+            busy = conn.execute(
+                select(func.count())
+                .select_from(search_runs)
+                .where(and_(search_runs.c.watch_id == w["id"], search_runs.c.status.in_(("queued", "running"))))
+            ).scalar()
+            if busy:
+                if not manual:  # try again in an hour
+                    conn.execute(
+                        update(lead_watches)
+                        .where(lead_watches.c.id == w["id"])
+                        .values(next_run_at=now + timedelta(hours=1))
+                    )
+                return None, "A check for this watch is already running."
+            if manual and w["last_run_at"] and (now - w["last_run_at"]).total_seconds() < WATCH_RUN_NOW_COOLDOWN:
+                wait_min = int((WATCH_RUN_NOW_COOLDOWN - (now - w["last_run_at"]).total_seconds()) // 60) + 1
+                return None, (
+                    "This watch was checked recently. Map listings refresh every few hours, so check again in "
+                    f"{wait_min // 60}h {wait_min % 60}m."
+                )
+
+            user = conn.execute(select(users).where(users.c.id == w["user_id"])).mappings().first()
+            if not user or user["status"] != "active":
+                _pause_watch(conn, w["id"], "Paused: the account is not active.")
+                return None, "The account is not active."
+            remaining = int(user["credits_total"]) - int(user["credits_used"])
+            if remaining <= 0:
+                _pause_watch(conn, w["id"], OUT_OF_CREDITS)
+                return None, OUT_OF_CREDITS
+
+            target = min(int(w["max_new_per_run"]), remaining)
+            if user["plan"] == "free_trial":
+                target = min(target, FREE_TRIAL_MAX_LEADS)
+            payload = dict(w["request_payload"] or {})
+            payload["target_count"] = max(1, target)
+            payload["deduplicate_across_runs"] = True  # the whole point: only businesses they don't have
+
+            run_id = _new_public_id()
+            note = "Checked now by you." if manual else "Scheduled Lead Watch check."
+            conn.execute(
+                insert(search_runs).values(
+                    **_clip(
+                        search_runs,
+                        {
+                            "public_id": run_id,
+                            "user_id": user["id"],
+                            "watch_id": w["id"],
+                            "category": payload.get("category", "custom"),
+                            "custom_keyword": payload.get("custom_keyword") or "",
+                            "country": payload.get("country", ""),
+                            "city": payload.get("city", ""),
+                            "area": payload.get("area") or "",
+                            "radius_km": payload.get("radius_km", 6),
+                            "target_count": payload["target_count"],
+                            "freshness_mode": payload.get("freshness_mode", "balanced_crawl"),
+                            "require_phone_or_email": bool(payload.get("require_phone_or_email")),
+                            "only_missing_website": bool(payload.get("only_missing_website")),
+                            "pitch_goal": payload.get("pitch_goal", ""),
+                            "sender_name": payload.get("sender_name") or "",
+                            "sender_company": payload.get("sender_company") or "",
+                            "status": "queued",
+                            "progress_pct": 2,
+                            "current_stage": "Lead Watch: looking for new businesses",
+                            "logs": [{"ts": utc_now(), "message": f"{note} Only businesses you don't have yet are kept."}],
+                            "request_payload": payload,
+                            "credits_charged": 0,
+                            "created_at": now,
+                            "updated_at": now,
+                        },
+                    )
+                )
+            )
+            conn.execute(
+                update(lead_watches)
+                .where(lead_watches.c.id == w["id"])
+                .values(
+                    last_run_at=now,
+                    last_run_id=run_id,
+                    runs_count=lead_watches.c.runs_count + 1,
+                    next_run_at=now + interval,
+                    updated_at=now,
+                )
+            )
+        return run_id, ""
+
+    def due_watch_ids(limit: int = 20) -> list[str]:
+        with engine.connect() as conn:
+            return [
+                r[0]
+                for r in conn.execute(
+                    select(lead_watches.c.public_id)
+                    .where(and_(lead_watches.c.status == "active", lead_watches.c.next_run_at <= _now()))
+                    .order_by(lead_watches.c.next_run_at)
+                    .limit(limit)
+                )
+            ]
+
+    def finish_watch_run(run_id: str) -> Optional[dict[str, Any]]:
+        """After a watch's search ends: record how many new businesses it found."""
+        with engine.begin() as conn:
+            run = conn.execute(
+                select(search_runs.c.id, search_runs.c.watch_id, search_runs.c.status, search_runs.c.user_id).where(
+                    search_runs.c.public_id == run_id
+                )
+            ).first()
+            if not run or not run.watch_id or run.status not in ("completed", "failed"):
+                return None
+            found = 0
+            if run.status == "completed":
+                found = int(
+                    conn.execute(select(func.count()).select_from(leads).where(leads.c.run_id == run.id)).scalar() or 0
+                )
+            values: dict[str, Any] = {"last_new_count": found, "updated_at": _now()}
+            if run.status == "completed":
+                values.update(
+                    total_new=lead_watches.c.total_new + found,
+                    unseen_new=lead_watches.c.unseen_new + found,
+                    empty_streak=0 if found else lead_watches.c.empty_streak + 1,
+                )
+            conn.execute(update(lead_watches).where(lead_watches.c.id == run.watch_id).values(**values))
+            user = conn.execute(
+                select(users.c.credits_total, users.c.credits_used).where(users.c.id == run.user_id)
+            ).first()
+            if user and int(user.credits_total) - int(user.credits_used) <= 0:
+                _pause_watch(conn, run.watch_id, OUT_OF_CREDITS)
+        return {"run_id": run_id, "found": found}
+
+    def watch_stats() -> dict[str, int]:
+        with engine.connect() as conn:
+            active = conn.execute(
+                select(func.count()).select_from(lead_watches).where(lead_watches.c.status == "active")
+            ).scalar()
+            total = conn.execute(select(func.count()).select_from(lead_watches)).scalar()
+            new = conn.execute(select(func.coalesce(func.sum(lead_watches.c.total_new), 0))).scalar()
+        return {"active": int(active or 0), "total": int(total or 0), "new_leads": int(new or 0)}

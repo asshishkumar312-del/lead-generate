@@ -24,6 +24,7 @@ LIMITS: dict[str, tuple[int, int]] = {
     "register": (5, 3600),
     "geocode": (30, 60),
     "search": (12, 3600),
+    "watch": (60, 3600),  # create/edit/check-now on Lead Watch
     "order": (20, 3600),
     "deep_scan": (60, 3600),
     "code_ip": (20, 3600),  # emailed codes requested per IP

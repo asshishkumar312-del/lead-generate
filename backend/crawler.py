@@ -161,6 +161,7 @@ def _build_overpass_query(
     lon: float,
     radius_m: int,
     limit: int,
+    skip: int = 0,
 ) -> str:
     cat = next((c for c in CATEGORY_CATALOG if c["id"] == category_id), None)
     clauses: list[str] = []
@@ -184,7 +185,10 @@ def _build_overpass_query(
             clauses.append(f'  node["name"~"{escaped}",i](around:{radius_m},{lat},{lon});')
 
     body = "\n".join(clauses)
-    fetch_cap = max(limit * 3, 75)
+    # `skip` = businesses the account already has (Lead Watch and "skip known
+    # businesses"): fetch that many more so the new ones still fit. Capped so
+    # one search stays a fair request to the shared map service.
+    fetch_cap = min(max(limit * 3, 75) + skip, 500)
     return f"""[out:json][timeout:20];
 (
 {body}
@@ -780,6 +784,12 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
         cat_label = cat_meta["label"] if cat_meta else (req.custom_keyword or req.category)
         now = utc_now()
 
+        seen_names: set[str] = get_existing_business_names(run_owner_id(run_id)) if req.deduplicate_across_runs else set()
+        if seen_names:
+            update_run_progress(
+                run_id,
+                log_line=f"Skipping {len(seen_names)} businesses already in your lists.",
+            )
         overpass_ql = _build_overpass_query(
             req.category,
             req.custom_keyword or "",
@@ -787,9 +797,8 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
             geo.lon,
             req.radius_km * 1000,
             req.target_count,
+            skip=len(seen_names),
         )
-
-        seen_names: set[str] = get_existing_business_names(run_owner_id(run_id)) if req.deduplicate_across_runs else set()
         raw_leads: list[dict[str, Any]] = []
 
         async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}, trust_env=False) as client:

@@ -19,6 +19,9 @@ import type {
   AdminPayment,
   AdminRun,
   AdminUserRow,
+  LeadWatch,
+  WatchFrequency,
+  WatchList,
 } from "./types";
 
 const TOKEN_KEY = "vantage_auth_token";
@@ -483,3 +486,35 @@ export async function regenerateRecoveryKey(password: string): Promise<{ user: U
   updateCachedUser(res.user);
   return res;
 }
+
+// ---------------------------------------------------------------- Lead Watch
+
+export const watchApi = {
+  list: () => apiFetch<WatchList>("/api/watches"),
+  get: (id: string) =>
+    apiFetch<{ watch: LeadWatch; runs: CrawlRunSummary[] }>(`/api/watches/${encodeURIComponent(id)}`),
+  create: (payload: { run_id: string; frequency: WatchFrequency; max_new_per_run: number; name?: string }) =>
+    apiFetch<{ watch: LeadWatch }>("/api/watches", { method: "POST", body: JSON.stringify(payload) }),
+  update: (
+    id: string,
+    payload: Partial<Pick<LeadWatch, "name" | "frequency" | "max_new_per_run" | "status">>,
+  ) =>
+    apiFetch<{ watch: LeadWatch }>(`/api/watches/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: string) =>
+    apiFetch<{ status: string }>(`/api/watches/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  checkNow: (id: string) =>
+    apiFetch<{ run_id: string; watch: LeadWatch }>(`/api/watches/${encodeURIComponent(id)}/check`, {
+      method: "POST",
+    }),
+  markSeen: (id: string) =>
+    apiFetch<{ status: string }>(`/api/watches/${encodeURIComponent(id)}/seen`, { method: "POST" }),
+};
+
+export const WATCH_FREQUENCY_LABELS: Record<WatchFrequency, string> = {
+  daily: "Every day",
+  every_3_days: "Every 3 days",
+  weekly: "Every week",
+};

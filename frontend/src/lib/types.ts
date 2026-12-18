@@ -21,6 +21,8 @@ export interface UserAccount {
   is_admin?: boolean;
   email_verified?: boolean;
   has_recovery_key?: boolean;
+  /** New businesses found by Lead Watch since the user last looked. */
+  watch_new?: number;
 }
 
 export interface CategoryOption {
@@ -147,6 +149,8 @@ export interface CrawlRunSummary {
   created_at: string;
   completed_at: string | null;
   lead_count: number;
+  /** Set when Lead Watch started this search. */
+  watch_id?: string | null;
 }
 
 export interface CrawlRunDetail extends CrawlRunSummary {
@@ -298,4 +302,37 @@ export interface AdminEvent {
   user_id: string | null;
   user_email: string | null;
   actor_email: string | null;
+}
+
+export type WatchFrequency = "daily" | "every_3_days" | "weekly";
+
+export interface LeadWatch {
+  id: string;
+  name: string;
+  frequency: WatchFrequency;
+  max_new_per_run: number;
+  status: "active" | "paused";
+  paused_reason: string;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_run_id: string | null;
+  last_new_count: number;
+  total_new: number;
+  unseen_new: number;
+  runs_count: number;
+  empty_streak: number;
+  created_at: string;
+  summary: {
+    keyword: string;
+    category: string;
+    city: string;
+    area: string;
+    country: string;
+    radius_km: number;
+  };
+}
+
+export interface WatchList {
+  watches: LeadWatch[];
+  limit: number;
 }

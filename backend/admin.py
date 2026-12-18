@@ -93,7 +93,9 @@ async def admin_me(request: Request) -> dict:
 @router.get("/overview")
 async def overview(request: Request) -> dict:
     _require_admin(request)
-    return admin_overview()
+    from storage import watch_stats  # local: keeps the import list below unchanged
+
+    return {**admin_overview(), "watches": watch_stats()}
 
 
 @router.get("/users")

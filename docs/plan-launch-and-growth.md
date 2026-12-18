@@ -103,3 +103,17 @@ Launch prices as built, shown in dollars by default (as on Studio): $5 / $12 / $
 
 - **D7 Name:** "Toolyconvert Leads" (as built), or another name.
 - **D8 Refund policy:** the draft at `/refunds` offers a full refund within 7 days if no credits from the pack were used. Please approve or change it.
+
+## Lead Watch (built 2026-12-18, migration 0006)
+
+A finished search can become a watch: "Watch this search" on the search page, managed at `/watches`.
+
+- **How it works:** the worker checks for due watches every minute (`WATCH_POLL_SECONDS`, default 60). It queues the same search with "skip businesses this account already has" turned on. Only new businesses are saved, and the user pays 1 credit per new lead, capped by the watch's "max per check" (5 to 50, or 100 by API). A check that finds nothing costs nothing.
+- **Schedules:** every day, every 3 days or every week. "Check now" is allowed once every 6 hours (`WATCH_RUN_NOW_COOLDOWN`), because map listings are cached for 6 hours and an earlier check would only see the same places.
+- **Limits:** the free trial gets 1 active watch and paid accounts get 20. When credits run out, the watch pauses itself with a reason and does not search. Resuming needs credits.
+- **Finding new places:** when skipping known businesses, the map query pulls that many more results (up to 500), so new businesses still fit after the known ones are removed.
+- **In the app:** a "N new" badge on the Lead Watch nav item and on each watch, "See N new" (which clears the badge), past checks, and a hint after 3 empty checks in a row. Admin overview gets `watches` counts (active, total, new leads).
+- **Not built yet:**
+  - re-checking contact details of leads the user already has (phone or email changes)
+  - email alerts (there is no email while Brevo is off)
+  - a weekly digest

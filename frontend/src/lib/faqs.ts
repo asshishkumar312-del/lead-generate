@@ -25,6 +25,10 @@ export const FAQS = [
     a: "One credit shows one business in full. New accounts get 25 free credits, and you only pay for the businesses you can see. Credit packs are one-time payments, not subscriptions.",
   },
   {
+    q: "How do I keep getting new clients, not the same list again?",
+    a: "Turn any finished search into a Lead Watch. We run it again every day, every 3 days or every week and keep only businesses you don't have yet. You pay 1 credit per new lead, never more than the limit you set per check, and a check that finds nothing new costs nothing. The free trial includes 1 watch; any credit pack allows up to 20.",
+  },
+  {
     q: "Can I search outside the United States?",
     a: "Yes. Searches work worldwide, including India, the UK, the UAE, Canada, Australia, Europe and Singapore, with 12 built-in industries plus any custom business keyword.",
   },
