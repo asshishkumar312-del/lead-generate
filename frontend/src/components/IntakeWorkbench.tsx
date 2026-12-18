@@ -96,22 +96,22 @@ const FRESHNESS_MODES: {
 }[] = [
   {
     id: "fast_directory",
-    title: "Fast Directory Scan",
+    title: "Quick Listing Lookup",
     timing: "~3–5 sec",
-    summary: "Pulls verified public business listings, phones, addresses, and websites directly from live directories.",
+    summary: "Pulls verified public business listings, phones, addresses, and websites straight from live directories.",
   },
   {
     id: "balanced_crawl",
-    title: "Balanced Web Enrichment",
+    title: "Standard Contact Check",
     timing: "~10–18 sec",
-    summary: "Scans directory listings then concurrently inspects business homepages for public emails, socials, and booking gaps.",
+    summary: "Checks business homepages to pull public emails, WhatsApp links, social handles, and booking gaps.",
     recommended: true,
   },
   {
     id: "deep_crawl",
-    title: "Deep Contact Audit",
+    title: "Deep Owner & Contact Audit",
     timing: "~20–35 sec",
-    summary: "Inspects homepage plus /contact and /about pages to uncover owner/founder names and direct team emails.",
+    summary: "Inspects homepages plus contact and about pages to uncover owner names, direct emails, and buying clues.",
   },
 ];
 
@@ -915,15 +915,15 @@ export function IntakeWorkbench() {
                         </div>
                         <div>
                           <span className="font-mono text-[10.5px] uppercase text-[#7C8190]">
-                            Enrichment Depth &amp; Volume
+                            Search Depth &amp; Volume
                           </span>
                           <p className="mt-0.5 text-[14px] font-semibold text-[#111216]">
                             Up to {targetCount} leads ·{" "}
                             {freshnessMode === "fast_directory"
-                              ? "Fast Directory Scan"
+                              ? "Quick Listing Lookup"
                               : freshnessMode === "deep_crawl"
-                              ? "Deep Contact Audit"
-                              : "Balanced Web Enrichment"}
+                              ? "Deep Owner & Contact Audit"
+                              : "Standard Contact Check"}
                           </p>
                         </div>
                         <div>

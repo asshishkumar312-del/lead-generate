@@ -144,6 +144,29 @@ export async function regenerateLeadDrafts(
   );
 }
 
+export async function enrichSingleLead(leadId: string): Promise<LeadRecord> {
+  return apiFetch<LeadRecord>(
+    `/api/leads/${encodeURIComponent(leadId)}/enrich`,
+    { method: "POST" }
+  );
+}
+
+export interface FollowUpStep {
+  step: string;
+  goal: string;
+  email_subject: string;
+  email_body: string;
+  whatsapp: string;
+}
+
+export async function fetchLeadSequence(
+  leadId: string
+): Promise<{ lead_id: string; sequence: FollowUpStep[] }> {
+  return apiFetch<{ lead_id: string; sequence: FollowUpStep[] }>(
+    `/api/leads/${encodeURIComponent(leadId)}/sequence`
+  );
+}
+
 export async function bulkUpdateLeadStatus(
   leadIds: string[],
   status: LeadStatus

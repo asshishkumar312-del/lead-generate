@@ -74,6 +74,20 @@ CATEGORY_CATALOG = [
         "default_pitch": "Local inventory showcase & WhatsApp catalog checkout",
         "osm_filters": ['["shop"~"^(clothes|florist|jewelry|electronics|furniture|gift)$"]'],
     },
+    {
+        "id": "education",
+        "label": "Schools & Coaching Centers",
+        "description": "Music schools, language academies, tutoring studios, and training centers.",
+        "default_pitch": "Automated student inquiry follow-up & trial class booking",
+        "osm_filters": ['["amenity"~"^(school|music_school|language_school|training)$"]'],
+    },
+    {
+        "id": "events",
+        "label": "Event Venues & Studios",
+        "description": "Wedding venues, photo studios, catering kitchens, and event planners.",
+        "default_pitch": "Instant date availability inquiry & deposit booking funnel",
+        "osm_filters": ['["amenity"~"^(events_venue|conference_centre|studio)$"]'],
+    },
 ]
 
 
@@ -127,16 +141,15 @@ def regenerate_outreach_for_tone(
             f"Hey {greeting}! {sender_name} here from {sender_company}. I {hook} — put together a quick 2-step idea on {pitch_clean} for {business}. Want me to drop it here?"
         )
     else:
-        # consultative
         obs = (
-            f"While auditing {cat_lower} listings in {area_or_city}, I noticed {business} on {street_hint} currently has no direct website attached to its public map listing."
+            f"While reviewing {cat_lower} listings in {area_or_city}, I noticed {business} on {street_hint} currently has no direct website attached to its public listing."
             if not has_website
             else f"While reviewing {cat_lower} businesses around {area_or_city}, I took a look at {business}'s online presence on {street_hint}."
         )
         subject = (
-            f"Audit note for {business} ({area_or_city})"
+            f"Quick idea for {business} ({area_or_city})"
             if not first_name
-            else f"{first_name} — quick audit for {business}"
+            else f"{first_name} — quick idea for {business}"
         )
         email_body = (
             f"Hi {greeting},\n\n"
@@ -146,7 +159,7 @@ def regenerate_outreach_for_tone(
             f"Best regards,\n{sender_name}\n{sender_company}"
         )
         whatsapp = (
-            f"Hi {greeting}, {sender_name} from {sender_company}. I ran a quick local visibility check on {business} in {area_or_city} and spotted an immediate win around {pitch_clean}. "
+            f"Hi {greeting}, {sender_name} from {sender_company}. I ran a quick visibility check on {business} in {area_or_city} and spotted an immediate win around {pitch_clean}. "
             f"Would you like me to send the 3-bullet summary?"
         )
 
@@ -157,6 +170,63 @@ def regenerate_outreach_for_tone(
     }
 
 
+def generate_followup_sequence(
+    lead: dict[str, Any],
+    *,
+    pitch_goal: str,
+    sender_name: str,
+    sender_company: str,
+) -> list[dict[str, str]]:
+    """Build a 3-touch Day 1 / Day 3 / Day 7 follow-up sequence for both WhatsApp and Email."""
+    business = lead["business_name"]
+    contact = lead.get("contact_name") or ""
+    first_name = contact.split()[0] if contact else ""
+    greeting = first_name if first_name else f"{business} team"
+    area_or_city = lead.get("area") or lead.get("city") or "your area"
+    pitch_clean = pitch_goal.rstrip(".")
+
+    return [
+        {
+            "step": "Day 1 · First Touch",
+            "goal": "Warm opener referencing their local presence",
+            "email_subject": lead.get("personalized_email_subject") or f"Quick idea for {business}",
+            "email_body": lead.get("personalized_email_body") or "",
+            "whatsapp": lead.get("personalized_whatsapp") or "",
+        },
+        {
+            "step": "Day 3 · Friendly Nudge",
+            "goal": "Short follow-up sharing a concrete quick win",
+            "email_subject": f"Re: Quick idea for {business}",
+            "email_body": (
+                f"Hi {greeting},\n\n"
+                f"Just bumping this in case my earlier note got buried during a busy week at {business}.\n\n"
+                f"We recently helped another local business near {area_or_city} implement {pitch_clean} in under 7 days with zero downtime.\n\n"
+                f"Happy to send a 60-second screen recording showing how it would look for {business} — should I share the link?\n\n"
+                f"Best,\n{sender_name}\n{sender_company}"
+            ),
+            "whatsapp": (
+                f"Hi {greeting}, quick follow-up from {sender_name} ({sender_company}). "
+                f"I put together a 60-second preview of how {pitch_clean} could work for {business} in {area_or_city}. Mind if I drop the link here?"
+            ),
+        },
+        {
+            "step": "Day 7 · Final Value Note",
+            "goal": "Low-pressure closing check-in",
+            "email_subject": f"Closing the loop — {business}",
+            "email_body": (
+                f"Hi {greeting},\n\n"
+                f"I won't keep crowding your inbox. If {pitch_clean} isn't a priority for {business} right now, totally understand.\n\n"
+                f"Feel free to reply anytime if you'd like to revisit this later this season.\n\n"
+                f"Wishing you a great week,\n{sender_name} · {sender_company}"
+            ),
+            "whatsapp": (
+                f"Hi {greeting}, {sender_name} here — last quick check-in so I don't spam you! "
+                f"If {pitch_clean} isn't on the radar for {business} right now, no worries at all. Wishing your team a strong week ahead."
+            ),
+        },
+    ]
+
+
 def score_and_craft_outreach(
     lead: dict[str, Any],
     *,
@@ -164,8 +234,8 @@ def score_and_craft_outreach(
     sender_name: str,
     sender_company: str,
 ) -> dict[str, Any]:
-    """Compute Lead Score (0-100), concrete approach signals, and personalized Email & WhatsApp drafts."""
-    score = 32
+    """Compute Lead Score (0-100), plain-English buying signals, and personalized Email & WhatsApp drafts."""
+    score = 30
     signals: list[str] = []
     gaps: list[str] = []
 
@@ -184,42 +254,57 @@ def score_and_craft_outreach(
         signals.append("Direct phone number available")
     if has_wa:
         score += 6
+    if site_audit.get("wa_on_site"):
+        score += 8
+        signals.append("WhatsApp chat button active on website")
     if has_contact:
         score += 12
-        signals.append(f"Named decision-maker / contact: {lead['contact_name']}")
+        signals.append(f"Decision-maker identified: {lead['contact_name']}")
     if lead.get("address"):
-        score += 5
+        score += 4
     if lead.get("opening_hours"):
         score += 3
         signals.append("Active operating hours listed")
 
     if not has_website:
-        score += 10
-        gaps.append("No website listed on public map registry — high urgency for digital presence")
+        score += 12
+        gaps.append("No website listed publicly — high urgency for online visibility")
         signals.append("No public website listed")
     else:
         if site_audit.get("https") is False:
             score += 6
-            gaps.append("Website serves over insecure HTTP — easy credibility win")
-            signals.append("Non-HTTPS website detected")
+            gaps.append("Website lacks HTTPS security padlock — easy trust & conversion fix")
+            signals.append("Website not using HTTPS")
         if site_audit.get("has_viewport") is False:
             score += 5
-            gaps.append("Missing mobile viewport tag — likely poor mobile conversion")
-            signals.append("Non-responsive mobile header")
+            gaps.append("Website isn't mobile-friendly — losing phone visitors")
+            signals.append("Not mobile-optimized")
         if site_audit.get("has_booking_or_order") is False:
-            score += 5
-            gaps.append("No obvious online booking/ordering flow detected on homepage")
-            signals.append("No self-serve booking/order flow detected")
+            score += 6
+            gaps.append("No obvious online booking or ordering button on homepage")
+            signals.append("No online booking/order button")
         elif site_audit.get("has_booking_or_order") is True:
-            signals.append("Already runs digital booking/ordering — pitch conversion upgrade")
+            signals.append("Accepts online bookings/orders — pitch higher conversion")
+        if site_audit.get("has_marketing_pixel"):
+            score += 5
+            signals.append("Runs marketing analytics/ad tracking — growth-minded buyer")
+        if site_audit.get("copyright_year") and int(site_audit["copyright_year"]) <= 2023:
+            score += 5
+            gaps.append(f"Website footer still shows {site_audit['copyright_year']} — prime redesign candidate")
+            signals.append(f"Outdated footer year ({site_audit['copyright_year']})")
+        if site_audit.get("platform"):
+            signals.append(f"Built on {site_audit['platform']}")
 
     if lead.get("instagram") or lead.get("facebook"):
         signals.append("Active social profile linked")
 
-    score = max(15, min(98, score))
+    score = max(18, min(98, score))
 
-    # Determine recommended first-touch channel
-    if has_wa and (not has_email or lead.get("category_id") in {"restaurants", "cafes", "salons_spas", "auto_repair", "retail_boutiques"}):
+    if has_wa and (
+        site_audit.get("wa_on_site")
+        or not has_email
+        or lead.get("category_id") in {"restaurants", "cafes", "salons_spas", "auto_repair", "retail_boutiques"}
+    ):
         recommended_channel = "whatsapp"
     elif has_email:
         recommended_channel = "email"
@@ -236,7 +321,6 @@ def score_and_craft_outreach(
     sub_cat = lead.get("sub_category") or lead.get("category")
     street_hint = lead.get("address").split(",")[0] if lead.get("address") else area_or_city
 
-    # Build human, concrete "How to Approach" strategy
     strategy_parts: list[str] = []
     if contact:
         strategy_parts.append(f"Address {contact} directly by name.")
@@ -244,27 +328,34 @@ def score_and_craft_outreach(
         strategy_parts.append(f"Ask for the owner or general manager at {business} ({street_hint}).")
 
     if gaps:
-        strategy_parts.append(f"Lead with an immediate observation: {gaps[0]}.")
+        strategy_parts.append(f"Open with a real observation: {gaps[0]}.")
     else:
-        strategy_parts.append(f"Reference their local footprint in {area_or_city} and position \"{pitch_goal}\" as a quick ROI lift.")
+        strategy_parts.append(
+            f"Reference their local presence in {area_or_city} and position \"{pitch_goal}\" as a quick revenue lift."
+        )
 
     if recommended_channel == "whatsapp" and has_wa:
-        strategy_parts.append("Start on WhatsApp with a 2-sentence voice/text intro + 1 specific question; follow up via email if no reply in 48h.")
+        strategy_parts.append(
+            "Start on WhatsApp with a friendly 2-sentence note; follow up by email if there is no reply in 48 hours."
+        )
     elif has_email:
-        strategy_parts.append("Send a concise plain-text email first with a 15-second observation, then call or message on WhatsApp 2 days later.")
+        strategy_parts.append(
+            "Send a short plain-text email first with one specific idea, then follow up on WhatsApp or phone 2 days later."
+        )
     else:
-        strategy_parts.append("No email or WhatsApp captured yet — call the listed phone number during off-peak hours and ask for the best email.")
+        strategy_parts.append(
+            "No email or WhatsApp captured yet — call the listed phone number during off-peak hours and ask for the best email."
+        )
 
     approach_strategy = " ".join(strategy_parts)
 
-    # Craft personalized Email
     observation_line = (
-        f"I noticed {business} on {street_hint} doesn't currently link a direct website on public maps, which usually means local customers searching in {area_or_city} end up on third-party aggregators."
+        f"I noticed {business} on {street_hint} doesn't currently link a direct website on public listings, which means local customers searching in {area_or_city} often end up on third-party apps."
         if not has_website
         else (
-            f"I took a quick look at {business}'s website and noticed there isn't a clear mobile-first booking/order path right on the front page."
+            f"I took a quick look at {business}'s website and noticed there isn't a clear mobile booking or ordering button right on the front page."
             if site_audit.get("has_booking_or_order") is False
-            else f"I've been researching standout {sub_cat.lower()} businesses around {area_or_city} and noticed {business} on {street_hint}."
+            else f"I've been researching standout {sub_cat.lower()} businesses around {area_or_city} and came across {business} on {street_hint}."
         )
     )
 
@@ -277,23 +368,22 @@ def score_and_craft_outreach(
     email_body = (
         f"Hi {greeting_name},\n\n"
         f"{observation_line}\n\n"
-        f"At {sender_company}, we help local {lead['category'].lower()} teams roll out {pitch_goal.rstrip('.')} without disrupting day-to-day operations.\n\n"
+        f"At {sender_company}, we help local {lead['category'].lower()} teams roll out {pitch_goal.rstrip('.')} without disrupting daily operations.\n\n"
         f"If it's useful, I put together a quick 2-minute breakdown tailored to {business} in {area_or_city}. Worth sending over?\n\n"
         f"Best,\n"
         f"{sender_name}\n"
         f"{sender_company}"
     )
 
-    # Craft personalized WhatsApp message (concise, natural, non-spammy)
     wa_hook = (
-        f"noticed {business} in {area_or_city} doesn't have a direct site linked on maps yet"
+        f"noticed {business} in {area_or_city} doesn't have a direct website linked yet"
         if not has_website
         else f"was looking at {business} in {area_or_city}"
     )
     whatsapp_msg = (
         f"Hi {greeting_name}, {sender_name} from {sender_company} here. "
-        f"I {wa_hook} and wanted to share a quick way local {lead['category'].lower()} owners are using {pitch_goal.rstrip('.')} to capture more direct customers. "
-        f"Would you be open to a 60-second look?"
+        f"I {wa_hook} and wanted to share a quick way local {lead['category'].lower()} owners are using {pitch_goal.rstrip('.')} to win more direct customers. "
+        f"Open to a 60-second look?"
     )
 
     lead["lead_score"] = score

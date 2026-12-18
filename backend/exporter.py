@@ -29,6 +29,8 @@ EXPORT_COLUMNS = [
     ("personalized_whatsapp", "Personalized WhatsApp Message"),
     ("instagram", "Instagram"),
     ("linkedin", "LinkedIn"),
+    ("facebook", "Facebook"),
+    ("signals_text", "Buying Signals"),
     ("notes", "Notes"),
 ]
 
@@ -40,7 +42,10 @@ def build_csv_bytes(run: dict[str, Any]) -> bytes:
     for lead in run.get("leads", []):
         row = []
         for key, _ in EXPORT_COLUMNS:
-            val = lead.get(key, "")
+            if key == "signals_text":
+                val = "; ".join(lead.get("signals") or [])
+            else:
+                val = lead.get(key, "")
             row.append("" if val is None else str(val))
         writer.writerow(row)
     return buf.getvalue().encode("utf-8-sig")
@@ -70,7 +75,10 @@ def build_xlsx_bytes(run: dict[str, Any]) -> bytes:
 
     leads = run.get("leads", [])
     for r_idx, lead in enumerate(leads, start=2):
-        row_vals = [lead.get(key, "") or "" for key, _ in EXPORT_COLUMNS]
+        row_vals = [
+            ("; ".join(lead.get("signals") or []) if key == "signals_text" else (lead.get(key, "") or ""))
+            for key, _ in EXPORT_COLUMNS
+        ]
         ws.append(row_vals)
         is_alt = r_idx % 2 == 0
         for c_idx, (key, _) in enumerate(EXPORT_COLUMNS, start=1):
@@ -115,6 +123,8 @@ def build_xlsx_bytes(run: dict[str, Any]) -> bytes:
         "personalized_whatsapp": 46,
         "instagram": 26,
         "linkedin": 26,
+        "facebook": 26,
+        "signals_text": 42,
         "notes": 28,
     }
     for idx, (key, _) in enumerate(EXPORT_COLUMNS, start=1):

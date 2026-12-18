@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpDown,
+  Columns3,
   Download,
   FileSpreadsheet,
   Globe,
@@ -28,9 +29,9 @@ interface LeadSheetWorkspaceProps {
   initialRun: CrawlRunDetail;
 }
 
-type FilterMode = "all" | "has_email" | "whatsapp" | "no_website" | "contacted";
+type FilterMode = "all" | "has_email" | "whatsapp" | "no_website" | "hot" | "contacted";
 type SortField = "score" | "name";
-type ViewMode = "table" | "map";
+type ViewMode = "table" | "kanban" | "map";
 
 const STATUS_STYLE: Record<LeadStatus, string> = {
   new: "bg-[#F3F1EA] text-[#111216] border border-[#E4E1D8]",
@@ -39,6 +40,13 @@ const STATUS_STYLE: Record<LeadStatus, string> = {
   replied: "bg-emerald-100 text-emerald-800 border border-emerald-200",
   archived: "bg-gray-100 text-gray-500 border border-gray-200",
 };
+
+const KANBAN_COLUMNS: { status: LeadStatus; title: string; dot: string }[] = [
+  { status: "new", title: "New Leads", dot: "bg-slate-400" },
+  { status: "qualified", title: "Qualified", dot: "bg-blue-600" },
+  { status: "contacted", title: "Contacted", dot: "bg-amber-500" },
+  { status: "replied", title: "Replied / Interested", dot: "bg-emerald-600" },
+];
 
 export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
   const [run, setRun] = useState<CrawlRunDetail>(initialRun);
@@ -76,6 +84,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
       if (filterMode === "has_email" && !lead.email) return false;
       if (filterMode === "whatsapp" && !lead.whatsapp_number) return false;
       if (filterMode === "no_website" && lead.website) return false;
+      if (filterMode === "hot" && lead.lead_score < 75) return false;
       if (
         filterMode === "contacted" &&
         lead.status !== "contacted" &&
@@ -174,7 +183,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
             {run.leads[0]?.category || run.category} · {run.city}, {run.country}
           </h1>
           <p className="mt-1 text-[13px] text-[#4B4F5C]">
-            Pitch: <span className="font-semibold text-[#111216]">{run.pitch_goal}</span>
+            Offer: <span className="font-semibold text-[#111216]">{run.pitch_goal}</span>
             {run.resolved_location ? (
               <span className="ml-2 font-mono text-[11.5px] text-[#7C8190]">
                 · {run.resolved_location}
@@ -222,7 +231,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
         ))}
       </div>
 
-      {/* Filter, Search, and View Switcher Toolbar */}
+      {/* Filter, Search, and 3-View Switcher Toolbar */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border border-b-0 border-[#E4E1D8] bg-white px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
@@ -232,7 +241,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter business, email, street..."
-              className="w-60 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] py-1.5 pl-8 pr-3 text-[12.5px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
+              className="w-56 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] py-1.5 pl-8 pr-3 text-[12.5px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
             />
           </div>
 
@@ -240,6 +249,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
             {(
               [
                 ["all", "All"],
+                ["hot", "Top Score (75+)"],
                 ["has_email", "Has Email"],
                 ["whatsapp", "WhatsApp Ready"],
                 ["no_website", "No Website"],
@@ -266,8 +276,9 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           <div className="inline-flex rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-0.5">
             {(
               [
-                ["table", "Spreadsheet", Table2],
-                ["map", "Map Pins", MapPin],
+                ["table", "Sheet", Table2],
+                ["kanban", "Pipeline", Columns3],
+                ["map", "Map", MapPin],
               ] as const
             ).map(([mode, label, Icon]) => {
               const active = viewMode === mode;
@@ -305,7 +316,6 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
         </div>
       </div>
 
-      {/* Bulk Action Bar when rows are checked */}
       {checkedIds.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-b-0 border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[12.5px]">
           <div className="flex items-center gap-2 font-semibold text-emerald-900">
@@ -359,6 +369,88 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           selectedLeadId={selectedLeadId}
           onSelectLead={(id) => setSelectedLeadId(id)}
         />
+      ) : viewMode === "kanban" ? (
+        <div className="grid grid-cols-1 gap-4 rounded-b-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-4 md:grid-cols-2 lg:grid-cols-4">
+          {KANBAN_COLUMNS.map((col) => {
+            const colLeads = filteredLeads.filter((l) => l.status === col.status);
+            return (
+              <div
+                key={col.status}
+                className="flex flex-col rounded-xl border border-[#E4E1D8] bg-white p-3"
+              >
+                <div className="mb-3 flex items-center justify-between border-b border-[#ECE9E0] pb-2.5">
+                  <span className="flex items-center gap-2 text-[13px] font-bold text-[#111216]">
+                    <span className={`h-2 w-2 rounded-full ${col.dot}`} />
+                    {col.title}
+                  </span>
+                  <span className="rounded-full bg-[#FAF9F5] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#4B4F5C]">
+                    {colLeads.length}
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {colLeads.length === 0 ? (
+                    <p className="py-8 text-center text-[12px] text-[#7C8190]">
+                      No leads in this stage
+                    </p>
+                  ) : (
+                    colLeads.map((lead) => (
+                      <div
+                        key={lead.id}
+                        onClick={() => setSelectedLeadId(lead.id)}
+                        className="cursor-pointer rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-3 transition-all hover:border-emerald-600 hover:bg-white"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-[13px] font-bold text-[#111216]">
+                            {lead.business_name}
+                          </span>
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                            {lead.lead_score}
+                          </span>
+                        </div>
+                        <p className="mt-1 truncate text-[11.5px] text-[#4B4F5C]">
+                          {lead.area || lead.city}
+                          {lead.email ? ` · ${lead.email}` : ""}
+                        </p>
+                        <div
+                          className="mt-2.5 flex items-center justify-between gap-1 border-t border-[#ECE9E0] pt-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center gap-1">
+                            {lead.whatsapp_number ? (
+                              <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-emerald-800">
+                                WA
+                              </span>
+                            ) : null}
+                            {lead.email ? (
+                              <span className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-blue-800">
+                                EMAIL
+                              </span>
+                            ) : null}
+                          </div>
+                          <select
+                            value={lead.status}
+                            onChange={(e) =>
+                              handleQuickStatus(lead.id, e.target.value as LeadStatus)
+                            }
+                            aria-label={`Move ${lead.business_name}`}
+                            className="rounded border border-[#E4E1D8] bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-[#111216]"
+                          >
+                            <option value="new">New</option>
+                            <option value="qualified">Qualified</option>
+                            <option value="contacted">Contacted</option>
+                            <option value="replied">Replied</option>
+                            <option value="archived">Archived</option>
+                          </select>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-b-2xl border border-[#E4E1D8] bg-white shadow-sm">
           {filteredLeads.length === 0 ? (
@@ -485,7 +577,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
 
                     <td className="px-4 py-3.5 align-top text-center">
                       <span
-                        className={`inline-flex items-center justify-center rounded px-2 py-0.5 font-mono text-[11.5px] font-semibold ${
+                        className={`inline-flex items-center justify-center rounded px-2 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums ${
                           lead.lead_score >= 75
                             ? "bg-emerald-100 text-emerald-800"
                             : lead.lead_score >= 55

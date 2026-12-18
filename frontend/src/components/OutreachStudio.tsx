@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
+  CalendarClock,
   Check,
   Clock,
   Compass,
@@ -15,11 +16,19 @@ import {
   MapPin,
   MessageCircle,
   Phone,
+  Radar,
   RefreshCw,
   Save,
   User,
 } from "lucide-react";
-import { logLeadOutreach, patchLead, regenerateLeadDrafts } from "@/lib/api";
+import {
+  enrichSingleLead,
+  fetchLeadSequence,
+  type FollowUpStep,
+  logLeadOutreach,
+  patchLead,
+  regenerateLeadDrafts,
+} from "@/lib/api";
 import type { LeadRecord, LeadStatus, OutreachChannel } from "@/lib/types";
 
 interface OutreachStudioProps {
@@ -56,6 +65,9 @@ export function OutreachStudio({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [regeneratingTone, setRegeneratingTone] = useState<string | null>(null);
+  const [enriching, setEnriching] = useState(false);
+  const [sequence, setSequence] = useState<FollowUpStep[]>([]);
+  const [activeTouchIdx, setActiveTouchIdx] = useState<number>(0);
 
   useEffect(() => {
     setChannel(lead.recommended_channel || (lead.whatsapp_number ? "whatsapp" : "email"));
@@ -68,6 +80,11 @@ export function OutreachStudio({
     setWaMessage(lead.personalized_whatsapp || "");
     setSavedFlag(false);
     setActionFeedback(null);
+    setActiveTouchIdx(0);
+
+    fetchLeadSequence(lead.id)
+      .then((res) => setSequence(res.sequence || []))
+      .catch(() => setSequence([]));
   }, [lead]);
 
   const normalizedWaDigits = (lead.whatsapp_number || phone.replace(/\D/g, "")).replace(/\D/g, "");
@@ -96,6 +113,49 @@ export function OutreachStudio({
     }
   }
 
+  async function handleDeepScan() {
+    if (!lead.website) {
+      setActionFeedback("This business does not have a website URL to scan.");
+      return;
+    }
+    setEnriching(true);
+    setActionFeedback(null);
+    try {
+      const updated = await enrichSingleLead(lead.id);
+      onLeadUpdated(updated);
+      setContactName(updated.contact_name || "");
+      setEmail(updated.email || "");
+      setPhone(updated.phone || "");
+      setEmailSubject(updated.personalized_email_subject || "");
+      setEmailBody(updated.personalized_email_body || "");
+      setWaMessage(updated.personalized_whatsapp || "");
+      setActionFeedback(
+        updated.email
+          ? `Deep scan complete — verified ${updated.email} & refreshed score (${updated.lead_score}/100).`
+          : `Deep scan complete — refreshed signals & score (${updated.lead_score}/100).`
+      );
+    } catch {
+      setActionFeedback("Could not reach that business website right now.");
+    } finally {
+      setEnriching(false);
+    }
+  }
+
+  function handleSelectSequenceTouch(idx: number) {
+    setActiveTouchIdx(idx);
+    const step = sequence[idx];
+    if (!step) return;
+    if (idx === 0) {
+      setEmailSubject(lead.personalized_email_subject || step.email_subject);
+      setEmailBody(lead.personalized_email_body || step.email_body);
+      setWaMessage(lead.personalized_whatsapp || step.whatsapp);
+    } else {
+      setEmailSubject(step.email_subject);
+      setEmailBody(step.email_body);
+      setWaMessage(step.whatsapp);
+    }
+  }
+
   async function handleStatusChange(nextStatus: LeadStatus) {
     const updated = await patchLead(lead.id, { status: nextStatus });
     onLeadUpdated(updated);
@@ -103,13 +163,14 @@ export function OutreachStudio({
 
   async function handleRegenerateTone(tone: "consultative" | "casual" | "ultra_short") {
     setRegeneratingTone(tone);
+    setActiveTouchIdx(0);
     try {
       const updated = await regenerateLeadDrafts(lead.id, tone);
       onLeadUpdated(updated);
       setEmailSubject(updated.personalized_email_subject);
       setEmailBody(updated.personalized_email_body);
       setWaMessage(updated.personalized_whatsapp);
-      setActionFeedback(`Regenerated Email & WhatsApp copy in "${tone.replace("_", " ")}" tone.`);
+      setActionFeedback(`Updated Email & WhatsApp tone to "${tone.replace("_", " ")}".`);
     } finally {
       setRegeneratingTone(null);
     }
@@ -135,7 +196,7 @@ export function OutreachStudio({
       message: waMessage,
     });
     onLeadUpdated(updated);
-    setActionFeedback("Opened WhatsApp composer & logged outreach as Contacted.");
+    setActionFeedback("Opened WhatsApp composer & marked lead as Contacted.");
   }
 
   async function handleLaunchEmail() {
@@ -155,7 +216,7 @@ export function OutreachStudio({
       message: emailBody,
     });
     onLeadUpdated(updated);
-    setActionFeedback("Opened default email client & logged outreach as Contacted.");
+    setActionFeedback("Opened default email client & marked lead as Contacted.");
   }
 
   return (
@@ -167,7 +228,7 @@ export function OutreachStudio({
               <span className="rounded border border-[#E4E1D8] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[11px] font-medium text-[#4B4F5C]">
                 {lead.sub_category || lead.category}
               </span>
-              <span className="font-mono text-[11px] font-bold text-emerald-700">
+              <span className="font-mono text-[11px] font-bold tabular-nums text-emerald-700">
                 SCORE {lead.lead_score}/100
               </span>
             </div>
@@ -235,6 +296,36 @@ export function OutreachStudio({
               Map Pin
             </a>
           ) : null}
+          {lead.instagram ? (
+            <a
+              href={lead.instagram}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-pink-200 bg-pink-50 px-2.5 py-1 text-[11.5px] font-medium text-pink-800"
+            >
+              Instagram ↗
+            </a>
+          ) : null}
+          {lead.linkedin ? (
+            <a
+              href={lead.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11.5px] font-medium text-blue-800"
+            >
+              LinkedIn ↗
+            </a>
+          ) : null}
+          {lead.facebook ? (
+            <a
+              href={lead.facebook}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11.5px] font-medium text-indigo-800"
+            >
+              Facebook ↗
+            </a>
+          ) : null}
           {lead.opening_hours ? (
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 font-mono text-[11px] text-[#4B4F5C]">
               <Clock className="h-3 w-3" />
@@ -271,28 +362,45 @@ export function OutreachStudio({
       </div>
 
       <div className="rounded-xl border border-[#E4E1D8] bg-white p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4B4F5C]">
             Contact Record
           </span>
-          <button
-            type="button"
-            onClick={handleSaveEdits}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1 text-[12px] font-medium text-[#111216] hover:border-[#111216] disabled:opacity-60"
-          >
-            {savedFlag ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
-                Saved
-              </>
-            ) : (
-              <>
-                <Save className="h-3.5 w-3.5" />
-                {saving ? "Saving..." : "Save Details"}
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            {lead.website ? (
+              <button
+                type="button"
+                onClick={handleDeepScan}
+                disabled={enriching}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11.5px] font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-60"
+              >
+                {enriching ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Radar className="h-3.5 w-3.5" />
+                )}
+                {enriching ? "Scanning..." : "Deep-Scan Site"}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={handleSaveEdits}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1 text-[12px] font-medium text-[#111216] hover:border-[#111216] disabled:opacity-60"
+            >
+              {savedFlag ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  Saved
+                </>
+              ) : (
+                <>
+                  <Save className="h-3.5 w-3.5" />
+                  {saving ? "Saving..." : "Save Details"}
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -342,7 +450,7 @@ export function OutreachStudio({
               Choose Outreach Channel
             </h3>
             <p className="text-[12px] text-[#4B4F5C]">
-              Switch tone or edit text, then launch directly on WhatsApp or Email.
+              Switch follow-up day or tone, then launch directly on WhatsApp or Email.
             </p>
           </div>
           <div className="inline-flex rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-1">
@@ -373,6 +481,30 @@ export function OutreachStudio({
           </div>
         </div>
 
+        {/* 3-Step Follow-up Sequence Selector */}
+        {sequence.length > 0 ? (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-b border-[#ECE9E0] pb-3">
+            <span className="mr-1 inline-flex items-center gap-1 font-mono text-[10.5px] uppercase text-[#7C8190]">
+              <CalendarClock className="h-3 w-3" />
+              Sequence:
+            </span>
+            {sequence.map((step, idx) => (
+              <button
+                key={step.step}
+                type="button"
+                onClick={() => handleSelectSequenceTouch(idx)}
+                className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                  activeTouchIdx === idx
+                    ? "bg-[#111216] text-white"
+                    : "border border-[#E4E1D8] bg-[#FAF9F5] text-[#4B4F5C] hover:text-[#111216]"
+                }`}
+              >
+                {step.step}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="flex items-center gap-1 font-mono text-[10.5px] uppercase text-[#7C8190]">
             <RefreshCw className="h-3 w-3" />
@@ -380,7 +512,7 @@ export function OutreachStudio({
           </span>
           {(
             [
-              ["consultative", "Consultative Audit"],
+              ["consultative", "Consultative"],
               ["casual", "Direct & Casual"],
               ["ultra_short", "Ultra-Short 2-Liner"],
             ] as const

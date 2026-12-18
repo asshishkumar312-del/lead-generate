@@ -6,17 +6,19 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
+  CalendarClock,
   Check,
   ChevronDown,
-  Compass,
   Download,
+  FileSpreadsheet,
   Globe,
+  Kanban,
   Layers,
+  MapPin,
   MessageCircle,
-  Radar,
+  Search,
   ShieldCheck,
   Sparkles,
-  Terminal,
   X,
   Zap,
 } from "lucide-react";
@@ -26,14 +28,41 @@ import { GLOBE_NODES, InteractiveGlobe3D } from "./InteractiveGlobe3D";
 import { SpotlightCard } from "./SpotlightCard";
 
 const MARQUEE_ITEMS = [
-  "3D TERRITORY DISCOVERY",
-  "LIVE DIRECTORY INTELLIGENCE",
-  "GEO-VERIFIED NEIGHBORHOODS",
-  "REAL-TIME EMAIL DISCOVERY",
-  "DECISION-MAKER SIGNALS",
-  "WHATSAPP READY FORMATTING",
-  "STYLED .XLSX WORKBOOKS",
-  "1-CLICK OUTREACH STUDIO",
+  "12+ LOCAL INDUSTRIES",
+  "VERIFIED PHONES & EMAILS",
+  "READY-TO-SEND WHATSAPP",
+  "3-DAY FOLLOW-UP MESSAGES",
+  "VISUAL PIPELINE BOARD",
+  "CLEAN EXCEL DOWNLOADS",
+  "WORKS IN 150+ COUNTRIES",
+  "ZERO TECH SKILLS NEEDED",
+];
+
+const SIMPLE_STEPS = [
+  {
+    step: "01",
+    title: "Pick who you want to sell to",
+    description:
+      "Choose an industry (like Restaurants, Dental Clinics, or Salons), type any city or area, and write a one-line note about your offer.",
+    icon: Search,
+    accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
+  },
+  {
+    step: "02",
+    title: "Get verified contacts & buying clues",
+    description:
+      "Vantage gathers listed phone numbers, emails, WhatsApp links, and social pages — and spots easy wins like missing booking buttons.",
+    icon: Sparkles,
+    accent: "text-blue-700 bg-blue-50 border-blue-200",
+  },
+  {
+    step: "03",
+    title: "Export Excel or message in 1 click",
+    description:
+      "Download a neat Excel file, track deals on your visual Pipeline Board, or open WhatsApp & Email pre-filled with a custom 3-day follow-up plan.",
+    icon: MessageCircle,
+    accent: "text-amber-700 bg-amber-50 border-amber-200",
+  },
 ];
 
 const PRICING_TIERS = [
@@ -41,13 +70,13 @@ const PRICING_TIERS = [
     name: "Starter",
     monthly: 29,
     annual: 23,
-    tagline: "For solo freelancers & boutique consultants starting outbound.",
-    leads: "500 verified leads / mo",
+    tagline: "Great for freelancers, solo sellers, and local consultants.",
+    leads: "500 verified business leads / mo",
     features: [
-      "Fast Directory & Balanced Enrichment",
-      "CSV exports with full outreach columns",
-      "WhatsApp international number formatting",
-      "Personalized Email & WA draft generators",
+      "Fast contact lookup across 12+ industries",
+      "Clean CSV spreadsheet exports",
+      "International WhatsApp number formatting",
+      "Ready-to-send Email & WhatsApp drafts",
     ],
     highlighted: false,
   },
@@ -55,13 +84,13 @@ const PRICING_TIERS = [
     name: "Growth",
     monthly: 79,
     annual: 63,
-    tagline: "Built for agencies & SaaS teams scaling daily B2B acquisition.",
-    leads: "3,000 verified leads / mo",
+    tagline: "Built for agencies & small sales teams reaching new clients daily.",
+    leads: "3,000 verified business leads / mo",
     features: [
-      "Deep Contact Audit (contact & about pages)",
-      "Styled multi-sheet Excel (.xlsx) workbooks",
-      "Outreach tone switcher & CRM status log",
-      "Missing-website & booking-gap filters",
+      "Deep website contact & buying-clue checkup",
+      "Formatted multi-tab Excel (.xlsx) downloads",
+      "Visual Pipeline Board + 3-Day Follow-up sequences",
+      "1-Click Deep-Scan & booking-gap filters",
     ],
     highlighted: true,
   },
@@ -69,13 +98,13 @@ const PRICING_TIERS = [
     name: "Agency Scale",
     monthly: 199,
     annual: 159,
-    tagline: "High-volume territory sweeps across multiple client cities.",
-    leads: "15,000 verified leads / mo",
+    tagline: "For busy agencies running campaigns across multiple cities.",
+    leads: "15,000 verified business leads / mo",
     features: [
-      "Concurrent high-speed discovery queue",
-      "Unlimited campaigns & saved workspaces",
-      "Multi-source global territory resolution",
-      "Custom team sender profiles & playbooks",
+      "High-volume multi-city campaign searches",
+      "Unlimited saved workspaces & client lists",
+      "Worldwide city verification & phone formatting",
+      "Full team outreach playbooks & priority exports",
     ],
     highlighted: false,
   },
@@ -83,29 +112,53 @@ const PRICING_TIERS = [
 
 const FAQS = [
   {
-    q: "Where does Vantage pull business leads from?",
-    a: "Every query runs live against verified public business directories and concurrently inspects each business's public website to extract listed emails, phones, owner/founder names, and social handles.",
+    q: "Do I need any technical skills or setup to use Vantage?",
+    a: "Not at all. If you can type a business type and a city name, you can use Vantage. Everything runs in your browser — just answer 3 quick questions, review your list of businesses, and click to message or download Excel.",
   },
   {
-    q: "How does the WhatsApp & Email outreach workflow work?",
-    a: "Vantage normalizes phone numbers using the target country's international dialing prefix (+1, +44, +91, +971, etc.) and generates tailored Email and WhatsApp drafts based on your pitch. Click any lead row, choose WhatsApp or Email, adjust the tone if desired, and launch directly into WhatsApp Web or your Mail client.",
+    q: "How does 1-Click WhatsApp & Email outreach work?",
+    a: "Every business phone number is automatically formatted with its country code (+1, +44, +91, +971, etc.). Click any business in your list, pick Email or WhatsApp, choose a Day 1, Day 3, or Day 7 message, and click Send — it opens WhatsApp or your email app with the message already written.",
   },
   {
-    q: "What is inside the Excel (.xlsx) and CSV exports?",
-    a: "Exports include Business Name, Category, Contact/Owner, Phone, WhatsApp-Ready number, Email, Website, Full Address, Lead Score, Qualification Signals, How-to-Approach Strategy, Personalized Email Subject & Body, and Personalized WhatsApp Message. The .xlsx file also adds a Campaign Summary sheet.",
+    q: "What comes inside the Excel (.xlsx) and CSV download?",
+    a: "Your spreadsheet includes clean columns for Business Name, Category, Owner/Contact Name, Phone, WhatsApp-Ready Number, Email, Website, Social Links, Full Address, Lead Score, Buying Clues, Approach Tips, and custom Email & WhatsApp messages. Excel exports also include a Campaign Summary tab.",
   },
   {
-    q: "Can I target niches outside restaurants?",
-    a: "Yes. Vantage ships with 10 curated local B2B categories (Restaurants, Cafes, Dental & Medical, Salons & Spas, Hotels, Fitness, Real Estate, Auto Repair, Law & Accounting, Retail) plus a Custom Niche query mode for any keyword.",
+    q: "What if a business is missing an email at first?",
+    a: "Click any lead and hit the 'Deep-Scan Site' button inside the Outreach Studio. Vantage immediately checks the business's contact and about pages to pull any extra email addresses, WhatsApp links, and website clues in seconds.",
+  },
+  {
+    q: "Can I search for businesses outside the United States?",
+    a: "Yes. Vantage works worldwide across 150+ countries including India, the UK, UAE, Canada, Australia, Europe, and Singapore, and covers 12 built-in industries plus any custom business keyword you enter.",
   },
 ];
 
 const COMPARISON_ROWS = [
-  ["Territory verification before search", "Manual guessing on maps", "Live coordinate & dial-code lock"],
-  ["Public email & owner extraction", "Clicking 40 websites by hand", "Automated multi-page extraction"],
-  ["Spreadsheet formatting", "Messy copy-paste rows", "Styled multi-sheet .xlsx + CSV"],
-  ["Personalized outreach copy", "Generic templates", "Signal-aware Email & WhatsApp drafts"],
-  ["1-Click WhatsApp & Mail launch", "Manual number formatting", "Ready-to-send launch + status tracking"],
+  [
+    "Finding local businesses",
+    "Scrolling maps & copying names one by one",
+    "Enter industry + city & get dozens at once",
+  ],
+  [
+    "Getting emails & WhatsApp numbers",
+    "Opening 40 websites by hand",
+    "Phones, emails & socials gathered automatically",
+  ],
+  [
+    "Organizing your list",
+    "Messy copy-pasted spreadsheets",
+    "Spreadsheet, Pipeline Board, Map & clean .XLSX",
+  ],
+  [
+    "Writing the first message",
+    "Sending identical, ignored copy-paste pitches",
+    "Custom pitch + 3-day follow-up plan per lead",
+  ],
+  [
+    "Reaching out",
+    "Typing numbers & formatting country codes manually",
+    "1-Click WhatsApp & Email launch with status tracking",
+  ],
 ];
 
 export function MarketingLanding() {
@@ -141,7 +194,7 @@ export function MarketingLanding() {
 
   return (
     <div className="relative overflow-hidden bg-[#FAF9F5]">
-      {/* ASYMMETRIC LIGHT 3D HERO */}
+      {/* HERO SECTION */}
       <section className="relative border-b border-[#E4E1D8] light-grid pt-8 pb-20 sm:pt-12 lg:pb-24">
         <div
           aria-hidden="true"
@@ -162,20 +215,20 @@ export function MarketingLanding() {
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-600" />
               <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-emerald-800">
-                Public-Source Lead Intelligence
+                Built for Business Owners, Agencies &amp; Sales Teams
               </span>
             </div>
 
-            <h1 className="mt-6 text-[40px] font-extrabold leading-[1.06] tracking-[-0.035em] text-[#111216] sm:text-[54px] xl:text-[62px]">
-              Turn any city into{" "}
+            <h1 className="mt-6 text-[40px] font-extrabold leading-[1.06] tracking-[-0.035em] text-[#111216] sm:text-[54px] xl:text-[60px]">
+              Find real business customers in any city —{" "}
               <span className="font-serif italic font-normal text-emerald-700">
-                qualified pipeline
+                ready to message
               </span>{" "}
-              on autopilot.
+              in seconds.
             </h1>
 
             <p className="mt-5 max-w-xl text-[15.5px] leading-[1.65] text-[#4B4F5C] sm:text-[17px]">
-              Qualify a niche, lock onto a city or street, extract verified emails &amp; phone numbers, export styled Excel sheets, and launch 1-click WhatsApp or Email outreach.
+              Pick who you sell to (like Restaurants, Clinics, or Salons), choose any city, and get verified phone numbers, emails, Excel downloads, and 1-click WhatsApp &amp; Email messages — zero tech skills required.
             </p>
 
             {/* HERO QUICK-LAUNCH SEARCH BAR */}
@@ -186,21 +239,26 @@ export function MarketingLanding() {
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                 <div className="sm:col-span-4">
                   <label className="block px-2.5 pt-1 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#7C8190]">
-                    Niche
+                    Who Do You Sell To?
                   </label>
                   <select
                     value={quickCategory}
                     onChange={(e) => setQuickCategory(e.target.value)}
-                    aria-label="Target niche"
+                    aria-label="Target business category"
                     className="w-full bg-transparent px-2.5 pb-1.5 text-[13px] font-semibold text-[#111216] outline-none"
                   >
                     <option value="restaurants">Restaurants</option>
                     <option value="cafes">Cafes &amp; Bakeries</option>
-                    <option value="dental_medical">Dental Clinics</option>
+                    <option value="dental_medical">Dental &amp; Medical</option>
                     <option value="salons_spas">Salons &amp; Spas</option>
-                    <option value="hotels">Boutique Hotels</option>
+                    <option value="hotels">Hotels &amp; Stays</option>
                     <option value="fitness">Gyms &amp; Fitness</option>
                     <option value="real_estate">Real Estate</option>
+                    <option value="auto_repair">Auto Repair</option>
+                    <option value="law_accounting">Law &amp; Accounting</option>
+                    <option value="retail">Retail &amp; Boutiques</option>
+                    <option value="education">Schools &amp; Coaching</option>
+                    <option value="events">Events &amp; Catering</option>
                   </select>
                 </div>
 
@@ -232,8 +290,8 @@ export function MarketingLanding() {
                     type="submit"
                     className="flex h-full w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-emerald-700"
                   >
-                    <Radar className="h-4 w-4" />
-                    Find Leads
+                    <Search className="h-4 w-4" />
+                    Find My Leads
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -243,28 +301,28 @@ export function MarketingLanding() {
             <div className="mt-7 flex flex-wrap items-center gap-6 border-t border-[#E4E1D8] pt-6">
               <div>
                 <span className="block font-mono text-[20px] font-bold text-[#111216]">
-                  10+ Niches
+                  12+ Industries
                 </span>
                 <span className="text-[12px] text-[#4B4F5C]">
-                  Or Any Custom Keyword
+                  Or Any Custom Business Type
                 </span>
               </div>
               <div className="h-7 w-px bg-[#E4E1D8]" />
               <div>
                 <span className="block font-mono text-[20px] font-bold text-emerald-700">
-                  .XLSX + CSV
+                  Excel &amp; CSV
                 </span>
                 <span className="text-[12px] text-[#4B4F5C]">
-                  Formatted Workbooks
+                  Ready-to-Open Sheets
                 </span>
               </div>
               <div className="h-7 w-px bg-[#E4E1D8]" />
               <div>
                 <span className="block font-mono text-[20px] font-bold text-blue-700">
-                  WA + Email
+                  1-Click Send
                 </span>
                 <span className="text-[12px] text-[#4B4F5C]">
-                  1-Click Outreach Studio
+                  WhatsApp, Email &amp; Pipeline
                 </span>
               </div>
               <a
@@ -273,7 +331,7 @@ export function MarketingLanding() {
                 className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-[#DFDCD2] bg-white px-3.5 py-2 text-[12px] font-semibold text-[#111216] shadow-xs transition-colors hover:border-emerald-600 hover:text-emerald-700"
               >
                 <Download className="h-3.5 w-3.5 text-emerald-600" />
-                Download Sample .XLSX
+                Download Sample Excel
               </a>
             </div>
           </motion.div>
@@ -311,20 +369,76 @@ export function MarketingLanding() {
         </div>
       </div>
 
+      {/* PLAIN-ENGLISH 3-STEP HOW IT WORKS FOR BUSINESS OWNERS */}
+      <section className="mx-auto max-w-[1320px] px-4 pt-16 pb-4 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
+              How It Works in 3 Simple Steps
+            </span>
+            <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[40px]">
+              From blank screen to{" "}
+              <span className="font-serif italic font-normal text-emerald-700">
+                booked customer calls
+              </span>{" "}
+              in 2 minutes.
+            </h2>
+          </div>
+          <Link
+            href="/workspace"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#111216] px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-emerald-700"
+          >
+            Try It Free Now
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {SIMPLE_STEPS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.step}
+                className="paper-card relative flex flex-col justify-between rounded-2xl p-6"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${item.accent}`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="font-mono text-[12px] font-bold text-[#7C8190]">
+                      STEP {item.step}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-[19px] font-bold text-[#111216]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
+                    {item.description}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       {/* INTERACTIVE HOW-IT-WORKS VIDEO WALKTHROUGH FOR BUSINESSES */}
       <HowItWorksVideoPlayer />
 
-      {/* SPOTLIGHT BENTO GRID WITH BRIGHT EDITORIAL VISUALS */}
+      {/* CAPABILITIES BENTO GRID (NON-TECH BUSINESS LANGUAGE) */}
       <section className="mx-auto max-w-[1320px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700">
-              Platform Capabilities
+              Everything Inside Vantage
             </span>
             <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-              Built like an internal{" "}
+              Built so anyone can win{" "}
               <span className="font-serif italic font-normal text-blue-700">
-                revenue engine
+                local business clients
               </span>
               .
             </h2>
@@ -343,35 +457,35 @@ export function MarketingLanding() {
               <div className="p-7 sm:col-span-7">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-emerald-700">
-                    <Terminal className="h-4 w-4" />
-                    Concurrent Enrichment
+                    <Sparkles className="h-4 w-4" />
+                    Smart Contact Finder
                   </span>
                   <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
-                    LIVE SITE AUDIT
+                    WEBSITE CHECKUP
                   </span>
                 </div>
                 <h3 className="mt-4 text-[22px] font-bold text-[#111216]">
-                  Finds public emails, owner names, and website blind spots automatically.
+                  Collects direct emails, WhatsApp links, and website opportunities for you.
                 </h3>
                 <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-                  Instead of dumping raw map pins, Vantage inspects homepages and contact pages to extract real decision-maker names, direct emails, SSL status, and missing booking flows.
+                  Vantage checks business pages automatically to find real emails, owner names, and Instagram/Facebook handles — plus easy selling points like missing online booking or outdated sites. Need more detail? Hit <strong>Deep-Scan Site</strong> on any lead.
                 </p>
                 <div className="mt-5 flex flex-wrap gap-2 font-mono text-[11px]">
                   <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-emerald-800">
-                    ✓ Direct email scan
+                    ✓ Emails &amp; WhatsApp links
                   </span>
                   <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-blue-800">
-                    ✓ Owner detection
+                    ✓ Social media links
                   </span>
                   <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-amber-800">
-                    ✓ Booking gap audit
+                    ✓ Buying clues spotted
                   </span>
                 </div>
               </div>
               <div className="relative min-h-[220px] overflow-hidden border-t border-[#E4E1D8] sm:col-span-5 sm:border-l sm:border-t-0">
                 <img
                   src="/images/light-team.jpg"
-                  alt="Sales team collaborating with Vantage"
+                  alt="Sales team using Vantage together"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               </div>
@@ -383,14 +497,14 @@ export function MarketingLanding() {
             spotlightColor="rgba(37, 99, 235, 0.08)"
           >
             <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-blue-700">
-              <Compass className="h-4 w-4" />
-              Pre-Flight Geo Lock
+              <MapPin className="h-4 w-4" />
+              City &amp; Dial-Code Check
             </span>
             <h3 className="mt-4 text-[22px] font-bold text-[#111216]">
-              Validates every market before you spend a credit.
+              Confirms the exact neighborhood and formats WhatsApp numbers automatically.
             </h3>
             <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-              Checks city, neighborhood, and km radius against live territory data and auto-maps international phone dial codes for WhatsApp.
+              Before searching, Vantage double-checks your city, area, and distance radius — and cleans up every phone number with the right international prefix so WhatsApp works in one tap.
             </p>
             <div className="mt-5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-3.5 font-mono text-[11.5px] font-medium text-[#4B4F5C]">
               <div className="flex justify-between">
@@ -407,35 +521,45 @@ export function MarketingLanding() {
             spotlightColor="rgba(217, 119, 6, 0.08)"
           >
             <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-amber-700">
-              <Download className="h-4 w-4" />
-              Boardroom-Ready Sheets
+              <Kanban className="h-4 w-4" />
+              Sheet + Pipeline Board + Excel
             </span>
             <h3 className="mt-4 text-[22px] font-bold text-[#111216]">
-              Styled Excel (.xlsx) &amp; UTF-8 CSV in one click.
+              View your leads as a Spreadsheet, Kanban Board, Map, or Excel File.
             </h3>
             <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-              Includes frozen panes, auto-filters, color-coded lead scores, clickable URLs, personalized outreach columns, and a Campaign Summary tab.
+              Move prospects across <strong>New Leads → Qualified → Contacted → Replied</strong>, filter by your highest-scoring targets, or export a polished Excel (.xlsx) workbook with one click.
             </p>
+            <div className="mt-4 flex flex-wrap gap-2 text-[11.5px] font-semibold text-[#4B4F5C]">
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1">
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
+                Excel &amp; CSV
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1">
+                <Kanban className="h-3.5 w-3.5 text-blue-700" />
+                Visual Pipeline
+              </span>
+            </div>
           </SpotlightCard>
 
           <SpotlightCard className="group overflow-hidden p-0 md:col-span-7">
             <div className="grid h-full grid-cols-1 sm:grid-cols-12">
               <div className="p-7 sm:col-span-7">
                 <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-emerald-700">
-                  <MessageCircle className="h-4 w-4" />
-                  Unified Outreach Studio
+                  <CalendarClock className="h-4 w-4" />
+                  1-Click Messaging + 3-Day Follow-Ups
                 </span>
                 <h3 className="mt-4 text-[22px] font-bold text-[#111216]">
-                  Click any lead → pick WhatsApp or Email → launch with pre-written context.
+                  Never stare at a blank screen — send tailored Day 1, Day 3 &amp; Day 7 messages.
                 </h3>
                 <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-                  Every row includes a concrete &ldquo;How to Approach&rdquo; playbook and a 3-tone regenerator (Consultative, Casual, Ultra-Short). Launching WhatsApp or Mail logs the touchpoint automatically.
+                  Click any business row to see &ldquo;How to Approach&rdquo; advice plus a 3-step follow-up sequence for both WhatsApp and Email. Switch tones anytime, click Send, and Vantage marks them contacted automatically.
                 </p>
               </div>
               <div className="relative min-h-[220px] overflow-hidden border-t border-[#E4E1D8] sm:col-span-5 sm:border-l sm:border-t-0">
                 <img
                   src="/images/light-restaurants.jpg"
-                  alt="Modern bistro prospect venue"
+                  alt="Modern cafe and restaurant customer"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               </div>
@@ -444,17 +568,17 @@ export function MarketingLanding() {
         </div>
       </section>
 
-      {/* TARGET VERTICALS VISUAL SHOWCASE */}
+      {/* WHO USES VANTAGE */}
       <section className="mx-auto max-w-[1320px] px-4 py-16 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-              High-Converting Verticals
+              Who Uses Vantage
             </span>
             <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-              Tailored playbooks for every{" "}
+              Ready-made playbooks for every{" "}
               <span className="font-serif italic font-normal text-emerald-700">
-                local business
+                type of business
               </span>
               .
             </h2>
@@ -463,30 +587,33 @@ export function MarketingLanding() {
             href="/workspace"
             className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#111216] hover:text-emerald-700"
           >
-            Explore all 10+ niches <ArrowRight className="h-4 w-4" />
+            Explore all 12+ industries <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {[
             {
-              title: "Restaurants, Cafes & Hospitality",
-              tag: "AVG SCORE 86",
-              pitch: "Pitch direct table reservations, zero-commission online ordering, or local supply contracts.",
+              title: "Restaurants, Cafes & Hotels",
+              tag: "POPULAR EXAMPLE",
+              pitch:
+                "Great if you sell online menus, table booking tools, delivery supplies, or restaurant marketing.",
               img: "/images/light-restaurants.jpg",
               href: "/workspace?preset=austin-restaurants",
             },
             {
-              title: "Dental, Medical & Wellness Clinics",
-              tag: "AVG SCORE 92",
-              pitch: "Pitch automated patient recall, appointment booking widgets, or clinic marketing.",
+              title: "Dental, Medical & Beauty Clinics",
+              tag: "HIGH VALUE CLIENTS",
+              pitch:
+                "Ideal for offering appointment reminders, local ads, new websites, or clinic equipment.",
               img: "/images/light-clinics.jpg",
               href: "/workspace?preset=london-dental",
             },
             {
-              title: "B2B Growth & Agency Outbound Teams",
-              tag: "3-TONE OUTREACH",
-              pitch: "Filter businesses missing websites, export Excel sheets, and reach out via WhatsApp or Email.",
+              title: "Agencies, Freelancers & Suppliers",
+              tag: "EXCEL + WHATSAPP",
+              pitch:
+                "Spot businesses without a website, download clean Excel sheets, and message owners in 1 click.",
               img: "/images/light-team.jpg",
               href: "/workspace",
             },
@@ -508,7 +635,7 @@ export function MarketingLanding() {
               </div>
               <div className="flex flex-1 flex-col justify-between p-6">
                 <div>
-                  <h3 className="text-[18px] font-bold text-[#111216] group-hover:text-emerald-700 transition-colors">
+                  <h3 className="text-[18px] font-bold text-[#111216] transition-colors group-hover:text-emerald-700">
                     {card.title}
                   </h3>
                   <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#4B4F5C]">
@@ -516,7 +643,8 @@ export function MarketingLanding() {
                   </p>
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11.5px] font-semibold text-[#111216]">
-                  Launch Preset <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  Try Example Search{" "}
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                 </span>
               </div>
             </Link>
@@ -528,18 +656,18 @@ export function MarketingLanding() {
       <section className="mx-auto max-w-[1320px] px-4 py-16 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-            Why Teams Switch
+            Save Hours Every Week
           </span>
           <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-            Replace 4 hours of manual prospecting with one clean workflow.
+            Stop spending afternoons copying phone numbers into spreadsheets.
           </h2>
         </div>
 
         <div className="paper-card mt-8 overflow-hidden rounded-2xl">
           <div className="grid grid-cols-3 border-b border-[#E4E1D8] bg-[#FAF9F5] px-5 py-3.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#7C8190]">
-            <span>Workflow Step</span>
-            <span>Manual Prospecting</span>
-            <span className="text-emerald-700">Vantage Platform</span>
+            <span>What You Need</span>
+            <span>The Old Manual Way</span>
+            <span className="text-emerald-700">With Vantage</span>
           </div>
           {COMPARISON_ROWS.map(([label, manual, vantage]) => (
             <div
@@ -557,7 +685,7 @@ export function MarketingLanding() {
         </div>
       </section>
 
-      {/* OPERATOR NOTES / SOCIAL PROOF */}
+      {/* SOCIAL PROOF */}
       <section className="border-y border-[#E4E1D8] bg-white py-16">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -565,23 +693,23 @@ export function MarketingLanding() {
               {
                 initials: "MR",
                 name: "Marcus Reid",
-                role: "Founder · Hospitality Web Studio",
+                role: "Founder · Local Web Studio",
                 quote:
-                  "Filtering for restaurants without a direct reservation link gave us 34 qualified Austin leads in under two minutes — and the WhatsApp opener booked 6 demos the same afternoon.",
+                  "Filtering for restaurants without a booking link gave us 34 Austin prospects in two minutes — and the built-in WhatsApp message booked 6 calls that afternoon.",
               },
               {
                 initials: "AK",
                 name: "Ananya Kapoor",
-                role: "Growth Lead · Local Dental SaaS",
+                role: "Owner · Clinic Marketing Agency",
                 quote:
-                  "Having the Excel export formatted with owner names, approach notes, and WhatsApp-ready numbers saves our team at least 8 hours every Monday.",
+                  "I don't know coding at all, and I had an Excel file with clinic phone numbers, emails, and custom pitches ready before my morning coffee finished.",
               },
               {
                 initials: "DL",
                 name: "Daniel Lindqvist",
-                role: "Managing Partner · Outbound Lab",
+                role: "Sales Director · Wholesale Supply",
                 quote:
-                  "Vantage verifies the neighborhood first and audits live sites so our cold emails actually reference real opportunities.",
+                  "The Pipeline Board and 3-day follow-up messages keep our whole sales team organized without needing a complicated CRM.",
               },
             ].map((t) => (
               <div
@@ -610,17 +738,17 @@ export function MarketingLanding() {
       <section id="pricing" className="mx-auto max-w-[1320px] px-4 py-20 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-            Subscription Plans
+            Simple Pricing
           </span>
           <h2 className="mt-2 text-[34px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[44px]">
-            Simple plans built for{" "}
+            Plans that pay for themselves on{" "}
             <span className="font-serif italic font-normal text-emerald-700">
-              growing businesses
+              your very first customer
             </span>
             .
           </h2>
           <p className="mt-3 text-[15.5px] text-[#4B4F5C]">
-            Pick a subscription tier to unlock your Lead Studio session, or estimate your outbound ROI.
+            Choose a plan to start finding customers right away, or see how many deals you can close with our ROI calculator.
           </p>
 
           <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-[#E4E1D8] bg-white p-1.5 shadow-sm">
@@ -700,7 +828,7 @@ export function MarketingLanding() {
                       : "border border-[#E4E1D8] bg-[#FAF9F5] text-[#111216] hover:border-[#111216]"
                   }`}
                 >
-                  Select {tier.name}
+                  Choose {tier.name}
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
@@ -713,7 +841,7 @@ export function MarketingLanding() {
             href="/pricing"
             className="inline-flex items-center gap-1.5 font-mono text-[12px] font-semibold text-blue-700 hover:underline"
           >
-            Open Interactive Outbound ROI Calculator →
+            Calculate Your Monthly ROI →
           </Link>
         </div>
       </section>
@@ -722,10 +850,10 @@ export function MarketingLanding() {
       <section className="mx-auto max-w-[920px] px-4 pb-20 sm:px-6 lg:px-8">
         <div className="text-center">
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700">
-            FAQ
+            Questions &amp; Answers
           </span>
           <h2 className="mt-2 text-[28px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[36px]">
-            Common questions before you launch
+            Quick answers before you start
           </h2>
         </div>
 
@@ -772,14 +900,14 @@ export function MarketingLanding() {
       <section className="border-t border-[#E4E1D8] bg-white py-20">
         <div className="mx-auto max-w-3xl px-4 text-center">
           <h2 className="text-[34px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[46px]">
-            Ready to pull your first{" "}
+            Ready to get your first{" "}
             <span className="font-serif italic font-normal text-emerald-700">
-              verified lead sheet
+              list of customers
             </span>
             ?
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-[15.5px] text-[#4B4F5C]">
-            Launch the Lead Studio, verify any city in seconds, and export ready-to-send prospects to Excel or WhatsApp.
+            Pick an industry and a city, download your Excel sheet, and reach out to business owners on WhatsApp or Email in minutes.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
             <Link
@@ -787,14 +915,14 @@ export function MarketingLanding() {
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3.5 text-[14.5px] font-bold text-white shadow-sm transition-all hover:bg-emerald-700"
             >
               <Zap className="h-4 w-4" />
-              Launch Lead Studio Now
+              Find My Leads Now
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/runs/339908533f"
               className="inline-flex items-center gap-2 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-5 py-3.5 text-[14.5px] font-semibold text-[#111216] hover:border-[#111216]"
             >
-              Inspect Live Sample Sheet
+              See a Real Sample Sheet
             </Link>
           </div>
         </div>
@@ -806,18 +934,18 @@ export function MarketingLanding() {
           <div className="flex items-center gap-3">
             <Globe className="h-4 w-4 text-emerald-700" />
             <span className="text-[13px] font-semibold text-[#111216]">
-              Vantage Lead Workbench
+              Vantage
             </span>
             <span className="font-mono text-[11px] text-[#7C8190]">
-              · Public-source B2B discovery &amp; outreach
+              · Simple business lead finder &amp; outreach studio
             </span>
           </div>
           <div className="flex items-center gap-5 text-[12.5px] text-[#4B4F5C]">
             <Link href="/workspace" className="hover:text-[#111216]">
-              Lead Studio
+              Find Leads
             </Link>
             <Link href="/runs" className="hover:text-[#111216]">
-              Campaigns
+              Saved Lists
             </Link>
             <Link href="/pricing" className="hover:text-[#111216]">
               Pricing &amp; ROI
@@ -846,7 +974,7 @@ export function MarketingLanding() {
               <div className="flex items-center gap-2 text-emerald-700">
                 <ShieldCheck className="h-5 w-5" />
                 <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
-                  Workspace Tier Activated
+                  Plan Ready
                 </span>
               </div>
               <button
@@ -861,7 +989,7 @@ export function MarketingLanding() {
               {selectedPlanModal} Plan Selected
             </h3>
             <p className="mt-2 text-[13.5px] leading-relaxed text-[#4B4F5C]">
-              Your local session is now set to <strong className="text-[#111216]">{selectedPlanModal}</strong>. Enter the Lead Studio to run a live search and export Excel/CSV sheets.
+              Your session is now set to <strong className="text-[#111216]">{selectedPlanModal}</strong>. Open the Lead Studio to search any city and download your Excel sheet.
             </p>
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
@@ -877,7 +1005,7 @@ export function MarketingLanding() {
                 className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-emerald-700"
               >
                 <Sparkles className="h-4 w-4" />
-                Enter Lead Studio
+                Start Finding Leads
               </button>
             </div>
           </div>

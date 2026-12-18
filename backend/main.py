@@ -11,7 +11,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 
-from crawler import execute_crawl_run, geocode_location
+from crawler import deep_enrich_single_lead, execute_crawl_run, geocode_location
 from exporter import build_csv_bytes, build_xlsx_bytes
 from models import (
     BulkStatusRequest,
@@ -21,7 +21,7 @@ from models import (
     LeadUpdateRequest,
     OutreachLogRequest,
 )
-from outreach import CATEGORY_CATALOG, regenerate_outreach_for_tone
+from outreach import CATEGORY_CATALOG, generate_followup_sequence, regenerate_outreach_for_tone
 from storage import (
     bulk_update_lead_status,
     create_run,
@@ -292,6 +292,54 @@ async def regenerate_lead_drafts(
     )
     updated = update_lead(lead_id, drafts)
     return updated  # type: ignore[return-value]
+
+
+@app.post("/api/leads/{lead_id}/enrich")
+async def enrich_single_lead(lead_id: str) -> dict[str, object]:
+    existing = get_lead(lead_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    ctx = existing.get("run_context") or {}
+    enriched = await deep_enrich_single_lead(
+        existing,
+        pitch_goal=ctx.get("pitch_goal") or "Local digital growth & direct lead capture",
+        sender_name=ctx.get("sender_name") or "Alex",
+        sender_company=ctx.get("sender_company") or "Vantage Partner",
+    )
+    # Persist updated contact + signals via update_lead and return hydrated record
+    update_payload = {
+        "contact_name": enriched.get("contact_name", ""),
+        "email": enriched.get("email", ""),
+        "phone": enriched.get("phone", ""),
+        "personalized_email_subject": enriched.get("personalized_email_subject", ""),
+        "personalized_email_body": enriched.get("personalized_email_body", ""),
+        "personalized_whatsapp": enriched.get("personalized_whatsapp", ""),
+    }
+    updated = update_lead(lead_id, update_payload)
+    if updated:
+        updated["signals"] = enriched.get("signals", updated.get("signals", []))
+        updated["lead_score"] = enriched.get("lead_score", updated.get("lead_score", 50))
+        updated["approach_strategy"] = enriched.get("approach_strategy", updated.get("approach_strategy", ""))
+        updated["instagram"] = enriched.get("instagram", updated.get("instagram", ""))
+        updated["linkedin"] = enriched.get("linkedin", updated.get("linkedin", ""))
+        updated["facebook"] = enriched.get("facebook", updated.get("facebook", ""))
+        updated["whatsapp_number"] = enriched.get("whatsapp_number", updated.get("whatsapp_number", ""))
+    return updated or existing
+
+
+@app.get("/api/leads/{lead_id}/sequence")
+async def get_lead_sequence(lead_id: str) -> dict[str, object]:
+    existing = get_lead(lead_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    ctx = existing.get("run_context") or {}
+    seq = generate_followup_sequence(
+        existing,
+        pitch_goal=ctx.get("pitch_goal") or "Local digital growth & direct lead capture",
+        sender_name=ctx.get("sender_name") or "Alex",
+        sender_company=ctx.get("sender_company") or "Vantage Partner",
+    )
+    return {"lead_id": lead_id, "sequence": seq}
 
 
 @app.post("/api/leads/bulk-status")
