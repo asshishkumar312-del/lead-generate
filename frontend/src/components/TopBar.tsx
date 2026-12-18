@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Logo } from "./Brand";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -100,18 +101,9 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
             </button>
 
             <Link href="/" className="group flex shrink-0 items-center gap-2">
-              <span className="relative flex h-7 w-7 items-center justify-center rounded-lg bg-[#111216] text-emerald-400 shadow-sm transition-transform duration-200 group-hover:scale-105">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.65" />
-                  <circle cx="8" cy="8" r="2.2" fill="currentColor" />
-                  <path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                </svg>
-              </span>
-              <span className="text-[14.5px] font-bold tracking-[-0.02em] text-[#111216]">
-                VANTAGE
-              </span>
-              <span className="hidden rounded-md border border-[#E4E1D8] bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-emerald-700 sm:inline">
-                PRO
+              <Logo className="h-7 w-7 shrink-0 transition-transform duration-200 group-hover:scale-105" />
+              <span className="whitespace-nowrap text-[14.5px] font-bold tracking-[-0.02em] text-[#111216]">
+                <span className="md:hidden xl:inline">Toolyconvert </span><span className="text-emerald-700">Leads</span>
               </span>
             </Link>
 
@@ -122,7 +114,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
                   <Link
                     key={item.id}
                     href={item.href}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all ${
                       isActive
                         ? "bg-[#111216] text-white"
                         : "text-[#4B4F5C] hover:bg-[#F3F1EA] hover:text-[#111216]"
@@ -191,14 +183,14 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
               <>
                 <Link
                   href="/login"
-                  className="hidden items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-3 py-1.5 text-[12.5px] font-semibold text-[#111216] hover:border-[#111216] sm:inline-flex"
+                  className="hidden whitespace-nowrap items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-3 py-1.5 text-[12.5px] font-semibold text-[#111216] hover:border-[#111216] sm:inline-flex"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   Log In
                 </Link>
                 <Link
                   href="/register"
-                  className="hidden items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[12.5px] font-semibold text-emerald-800 hover:bg-emerald-100 md:inline-flex"
+                  className="hidden items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[12.5px] font-semibold text-emerald-800 hover:bg-emerald-100 lg:inline-flex whitespace-nowrap"
                 >
                   Start Free (25 Credits)
                 </Link>

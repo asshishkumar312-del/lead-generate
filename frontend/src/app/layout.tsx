@@ -6,6 +6,7 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import "./globals.css";
+import { SiteFooter } from "@/components/SiteFooter";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -33,9 +34,39 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Vantage — Lead Discovery & Business Outreach Platform",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3160"),
+  title: {
+    default: "Toolyconvert Leads: find local business leads and contact them",
+    template: "%s | Toolyconvert Leads",
+  },
   description:
-    "Find verified local businesses in any city, extract public emails and phone numbers, export formatted Excel sheets, and launch 1-click WhatsApp or Email outreach.",
+    "Find local businesses in any city from live public map data, get their public phone numbers and emails, export to Excel, and send ready-made WhatsApp or email messages. By Toolyconvert.",
+  applicationName: "Toolyconvert Leads",
+  publisher: "Toolyconvert",
+  keywords: [
+    "local business leads",
+    "lead generation tool",
+    "business email finder",
+    "WhatsApp leads",
+    "B2B leads by city",
+    "lead scraper",
+  ],
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "Toolyconvert Leads",
+    title: "Toolyconvert Leads: find local business leads and contact them",
+    description:
+      "Search any city for local businesses, get their public phones and emails, and send ready-made WhatsApp or email messages. 25 free credits.",
+    url: "/",
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Toolyconvert Leads: find local business leads and contact them",
+    description: "Search any city for local businesses and contact them in one click. 25 free credits.",
+  },
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({
@@ -50,6 +81,7 @@ export default function RootLayout({
     >
       <body className="min-h-full bg-[#FAF9F5] text-[#111216] font-sans selection:bg-emerald-500/20 selection:text-emerald-950">
         {children}
+        <SiteFooter />
       </body>
     </html>
   );

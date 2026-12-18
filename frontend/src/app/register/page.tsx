@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { TopBar } from "@/components/TopBar";
 import { registerUser } from "@/lib/api";
+import { RecoveryKeyPanel } from "@/components/RecoveryKeyPanel";
 
 function RegisterForm() {
   const router = useRouter();
@@ -26,24 +27,42 @@ function RegisterForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setBusy(true);
     try {
-      await registerUser({
+      const res = await registerUser({
         name,
         company: company || "Independent",
         email,
         password,
       });
-      router.push(nextUrl);
+      if (res.recovery_key) setRecoveryKey(res.recovery_key);
+      else router.push(nextUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {
       setBusy(false);
     }
+  }
+
+  if (recoveryKey) {
+    return (
+      <div className="mx-auto w-full max-w-[520px] px-4 py-12">
+        <p className="mb-4 text-center text-[14px] font-semibold text-emerald-700">
+          Your account is ready, with 25 free lead credits.
+        </p>
+        <RecoveryKeyPanel
+          recoveryKey={recoveryKey}
+          email={email}
+          continueLabel="Continue to Lead Studio"
+          onDone={() => router.push(nextUrl)}
+        />
+      </div>
+    );
   }
 
   return (
@@ -61,19 +80,19 @@ function RegisterForm() {
           in 10 seconds.
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-[#4B4F5C]">
-          Search any city for local business prospects, preview 5 full leads per campaign on your Free Trial, and upgrade anytime as you grow.
+          Search any city for local business prospects, see the top 5 leads of each search in full for free, and buy a credit pack only when you need more.
         </p>
 
         <div className="mt-6 rounded-2xl border border-[#E4E1D8] bg-white p-5">
           <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-            Included with your Free Trial account
+            Included with your free account
           </div>
           <ul className="mt-3 space-y-2.5 text-[13.5px] text-[#272A34]">
             {[
-              "25 Free Trial lead credits added automatically",
+              "25 free lead credits added automatically",
               "Unlock first 5 business contacts per search + preview remaining blurred matches",
               "Personalized WhatsApp, Email & 3-day follow-up generator",
-              "Upgrade or claim beta credits anytime from Account & Billing",
+              "Buy one-time credit packs from $5 when you need more",
             ].map((line) => (
               <li key={line} className="flex items-start gap-2.5">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
@@ -86,7 +105,7 @@ function RegisterForm() {
 
       <div className="lg:col-span-6">
         <form onSubmit={handleSubmit} className="paper-card rounded-3xl p-6 sm:p-8">
-          <h2 className="text-[22px] font-bold text-[#111216]">Create your Vantage account</h2>
+          <h2 className="text-[22px] font-bold text-[#111216]">Create your Toolyconvert Leads account</h2>
           <p className="mt-1 text-[13px] text-[#4B4F5C]">
             Already have an account?{" "}
             <Link

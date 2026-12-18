@@ -1,0 +1,49 @@
+# Local development database for Toolyconvert Leads ONLY (same pattern as Studio).
+#
+# Isolation from other projects on this machine:
+# - Fixed compose project name "tcleadgen"; container, volume and network names
+#   all start with tcleadgen. Always run compose with `-p tcleadgen`.
+# - Port bound to 127.0.0.1:3408 (Studio uses 3407), never 3306, and not
+#   reachable from the network.
+# - Memory and CPU are capped.
+# Remove everything this project created with: docker compose -p tcleadgen down -v
+#
+# The passwords below are local-only defaults for a localhost-bound container.
+# They are NOT production credentials.
+
+name: tcleadgen
+
+services:
+  mysql:
+    image: mysql:8.4.10
+    container_name: tcleadgen-mysql
+    command:
+      - --default-time-zone=+00:00
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=128M
+      - --mysqlx=OFF
+      - --skip-name-resolve
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${TCLEADGEN_MYSQL_ROOT_PASSWORD:-local-root-only}
+      LEADGEN_APP_PASSWORD: ${TCLEADGEN_APP_PASSWORD:-local-app-only}
+      LEADGEN_MIGRATE_PASSWORD: ${TCLEADGEN_MIGRATE_PASSWORD:-local-migrate-only}
+    ports:
+      - "127.0.0.1:3408:3306"
+    volumes:
+      - tcleadgen-mysql-data:/var/lib/mysql
+      - ./deploy/local/mysql-init:/docker-entrypoint-initdb.d:ro
+    mem_limit: 768m
+    cpus: 1.0
+    restart: "no"
+    healthcheck:
+      test: ["CMD-SHELL", 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+volumes:
+  tcleadgen-mysql-data:
+    name: tcleadgen-mysql-data

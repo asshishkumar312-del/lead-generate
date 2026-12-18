@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { TopBar } from "@/components/TopBar";
+
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  description: "How Toolyconvert Leads collects, uses and protects your account data and the public business data it finds.",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function PrivacyPage() {
   return (
@@ -14,7 +21,7 @@ export default function PrivacyPage() {
           </h1>
           <div className="mt-5 space-y-4 text-[14px] leading-relaxed text-[#4B4F5C]">
             <p>
-              Vantage collects only publicly available business directory information and publicly published business website contact details (such as business phone numbers, generic business emails, and public addresses).
+              Toolyconvert Leads collects only publicly available business directory information and publicly published business website contact details (such as business phone numbers, generic business emails, and public addresses).
             </p>
             <p>
               Campaign briefs, notes, and generated lead sheets remain private to your workspace and are never resold or shared across other customer accounts.

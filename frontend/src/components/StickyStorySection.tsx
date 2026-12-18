@@ -9,7 +9,7 @@ const STORY_STEPS = [
     num: "01",
     title: "Ask & Qualify First",
     headline: "Never pull irrelevant leads.",
-    copy: "Before touching a single directory, Vantage validates your target industry, city, neighborhood, and exact sales pitch so every lead fits your ideal buyer.",
+    copy: "Before touching a single directory, Toolyconvert Leads validates your target industry, city, neighborhood, and exact sales pitch so every lead fits your ideal buyer.",
     badge: "Pre-Flight Validation",
     icon: Target,
   },
@@ -121,7 +121,7 @@ export function StickyStorySection() {
               <div className="mt-6 rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-5">
                 <div className="flex items-center justify-between font-mono text-[11px] text-[#7C8190]">
                   <span>LIVE WORKSPACE OUTPUT</span>
-                  <span className="font-semibold text-emerald-700">VERIFIED</span>
+                  <span className="font-semibold text-emerald-700">READY</span>
                 </div>
                 <div className="mt-3 space-y-2.5">
                   <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[13px] shadow-xs">

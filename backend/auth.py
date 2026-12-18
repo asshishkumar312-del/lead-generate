@@ -24,6 +24,18 @@ PLAN_CONFIGS: dict[str, dict[str, Any]] = {
         "price_monthly": 0,
         "price_annual": 0,
     },
+    # Any account that has bought a credit pack (see billing.py).
+    "credits": {
+        "id": "credits",
+        "label": "Paid credits",
+        "credits": 0,
+        "unlocked_per_run": 10000,
+        "can_export_xlsx": True,
+        "can_deep_scan": True,
+        "price_monthly": 0,
+        "price_annual": 0,
+    },
+    # Legacy beta tiers, kept so older accounts still load.
     "starter": {
         "id": "starter",
         "label": "Starter",
@@ -92,11 +104,15 @@ def _b64url_decode(raw: str) -> bytes:
     return base64.urlsafe_b64decode(raw + pad)
 
 
-def create_access_token(user_id: str, email: str, ttl_seconds: int = 60 * 60 * 24 * 30) -> str:
+def create_access_token(
+    user_id: str, email: str, ttl_seconds: int = 60 * 60 * 24 * 30, version: int = 0
+) -> str:
     payload = {
         "sub": user_id,
         "email": email.lower(),
         "exp": int(time.time()) + ttl_seconds,
+        # Must match users.auth_version; a password reset bumps it.
+        "v": int(version),
     }
     body = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     sig = _b64url_encode(hmac.new(_secret_key(), body.encode("ascii"), hashlib.sha256).digest())
@@ -193,20 +209,20 @@ def redact_lead_dict(lead: dict[str, Any]) -> dict[str, Any]:
         "has_phone": bool(lead.get("phone")),
         "has_whatsapp": bool(lead.get("whatsapp_number")),
         "business_name": _mask_words(lead.get("business_name", "")),
-        "contact_name": "Upgrade to reveal",
+        "contact_name": "Buy credits to reveal",
         "phone": _mask_phone(lead.get("phone", "")),
         "whatsapp_number": "",
         "email": _mask_email(lead.get("email", "")),
         "website": "https://••••••••.com" if lead.get("website") else "",
-        "address": f"{area_or_city} · Upgrade plan to view street address",
+        "address": f"{area_or_city} · Buy credits to view street address",
         "opening_hours": "",
         "instagram": "",
         "linkedin": "",
         "facebook": "",
-        "approach_strategy": f"{teaser}... [Unlock Starter or Growth plan to view playbook]" if teaser else "Unlock Starter or Growth plan to view custom outreach strategy.",
-        "personalized_email_subject": "Locked on Free Trial",
-        "personalized_email_body": "Upgrade to unlock ready-to-send Email and WhatsApp templates for this business.",
-        "personalized_whatsapp": "Upgrade to unlock 1-click WhatsApp messages for this business.",
+        "approach_strategy": f"{teaser}... [Buy a credit pack to see the full playbook]" if teaser else "Buy a credit pack to see the custom outreach strategy.",
+        "personalized_email_subject": "Locked on the free plan",
+        "personalized_email_body": "Buy a credit pack to unlock ready-to-send email and WhatsApp messages for this business.",
+        "personalized_whatsapp": "Buy a credit pack to unlock 1-click WhatsApp messages for this business.",
         "notes": "",
         "outreach_events": [],
     }

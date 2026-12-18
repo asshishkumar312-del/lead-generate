@@ -253,7 +253,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
             <button
               type="button"
               onClick={() =>
-                openUpgrade("Multi-tab Excel (.xlsx) workbooks unlock on Starter, Growth & Agency Scale.")
+                openUpgrade("Excel (.xlsx) export is included with any credit pack.")
               }
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
             >
@@ -281,7 +281,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                 </span>
               </div>
               <p className="mt-0.5 text-[12.5px] text-[#4B4F5C]">
-                The remaining businesses below are blurred on Free Trial. Activate Starter or Growth (no card required in beta) to reveal every phone, email &amp; Excel tab right away.
+                The remaining businesses below are blurred on the free plan. Buy any credit pack to reveal every phone, email &amp; Excel tab right away.
               </p>
             </div>
           </div>
@@ -289,7 +289,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           <button
             type="button"
             onClick={() =>
-              openUpgrade(`Unlock all ${run.locked_count} remaining verified leads in ${run.city}.`)
+              openUpgrade(`Unlock all ${run.locked_count} more leads in ${run.city}.`)
             }
             className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#111216] px-4 py-2.5 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
           >
@@ -302,7 +302,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[
           { label: "Total Leads", val: metrics.total, accent: "text-[#111216]" },
-          { label: "Verified Emails", val: metrics.withEmail, accent: "text-blue-700" },
+          { label: "Emails Found", val: metrics.withEmail, accent: "text-blue-700" },
           { label: "Direct Phones", val: metrics.withPhone, accent: "text-[#111216]" },
           { label: "WhatsApp Ready", val: metrics.withWa, accent: "text-emerald-700" },
           { label: "Avg Score / Sent", val: `${metrics.avgScore} · ${metrics.contacted}`, accent: "text-amber-700" },
@@ -655,7 +655,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                           <>
                             <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-emerald-800">
                               <Lock className="h-3.5 w-3.5" />
-                              Blurred on Free Trial
+                              Blurred on free plan
                             </span>
                             <button
                               type="button"

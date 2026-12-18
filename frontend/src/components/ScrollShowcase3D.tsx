@@ -104,7 +104,7 @@ export function ScrollShowcase3D() {
               </span>
             </div>
             <span className="hidden font-mono text-[11px] font-semibold text-emerald-700 sm:inline">
-              ● 12/12 VERIFIED · READY TO EXPORT
+              ● 12/12 FOUND · READY TO EXPORT
             </span>
           </div>
 
@@ -127,7 +127,7 @@ export function ScrollShowcase3D() {
                       Verify any city or neighborhood before generating leads.
                     </h3>
                     <p className="text-[14px] leading-relaxed text-[#4B4F5C]">
-                      Vantage verifies exact coordinates and international phone dial prefixes (`+1`, `+44`, `+91`, `+971`) automatically so every phone number works cleanly on WhatsApp.
+                      Toolyconvert Leads verifies exact coordinates and international phone dial prefixes (`+1`, `+44`, `+91`, `+971`) automatically so every phone number works cleanly on WhatsApp.
                     </p>
                     <div className="space-y-2 pt-2 font-mono text-[12px]">
                       <div className="flex items-center justify-between rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-3.5 py-2.5">
@@ -193,7 +193,7 @@ export function ScrollShowcase3D() {
                       {
                         biz: "Hoboken Pie",
                         email: "yo@hobokenpie.com",
-                        signal: "HTTPS active · Direct phone verified",
+                        signal: "HTTPS active · Direct phone listed",
                         score: 86,
                       },
                       {

@@ -130,7 +130,7 @@ const FRESHNESS_MODES: {
     title: "Quick Listing Lookup",
     timing: "~4 sec",
     summary:
-      "Fastest scan — pulls verified phones, addresses, and websites straight from live business directories.",
+      "Fastest scan — pulls listed phones, addresses, and websites straight from live business directories.",
   },
   {
     id: "balanced_crawl",
@@ -420,19 +420,19 @@ export function IntakeWorkbench() {
       return;
     }
 
-    if (!getAuthToken() || !activeUser) {
-      pendingLaunchRef.current = true;
-      setUpgradeOpen(true);
-      return;
-    }
-    if (activeUser.credits_remaining <= 0) {
+    // Guests get one free search (checked by the server); accounts spend credits.
+    const isGuest = !getAuthToken() || !activeUser;
+    if (!isGuest && activeUser.credits_remaining <= 0) {
       setUpgradeOpen(true);
       return;
     }
 
     setSubmitting(true);
-    const effectiveCount =
-      activeUser.plan === "free_trial" ? Math.min(targetCount, 20) : targetCount;
+    const effectiveCount = isGuest
+      ? Math.min(targetCount, 10)
+      : activeUser.plan === "free_trial"
+      ? Math.min(targetCount, 20)
+      : Math.min(targetCount, Math.max(1, activeUser.credits_remaining));
 
     const payload: CreateRunPayload = {
       category,
@@ -447,8 +447,8 @@ export function IntakeWorkbench() {
       only_missing_website: onlyMissingWebsite,
       deduplicate_across_runs: deduplicateAcrossRuns,
       pitch_goal: pitchGoal.trim(),
-      sender_name: senderName.trim() || activeUser.name || "Alex",
-      sender_company: senderCompany.trim() || activeUser.company || "Northline Digital",
+      sender_name: senderName.trim() || activeUser?.name || "Alex",
+      sender_company: senderCompany.trim() || activeUser?.company || "Your Company",
     };
 
     try {
@@ -468,7 +468,12 @@ export function IntakeWorkbench() {
         ],
       });
 
-      const es = new EventSource(`${getApiBase()}/api/runs/${encodeURIComponent(run_id)}/stream`);
+      const streamToken = getAuthToken();
+      const es = new EventSource(
+        `${getApiBase()}/api/runs/${encodeURIComponent(run_id)}/stream${
+          streamToken ? `?token=${encodeURIComponent(streamToken)}` : ""
+        }`,
+      );
       es.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data) as Partial<CrawlRunSummary>;
@@ -498,7 +503,12 @@ export function IntakeWorkbench() {
     } catch (err) {
       setSubmitting(false);
       const msg = err instanceof Error ? err.message : "Failed to start search.";
-      if (msg.toLowerCase().includes("credit") || msg.toLowerCase().includes("sign in")) {
+      const lower = msg.toLowerCase();
+      if (lower.includes("free guest search")) {
+        // Guest already used the free try: sign up, then the search starts.
+        pendingLaunchRef.current = true;
+        setUpgradeOpen(true);
+      } else if (lower.includes("credit") || lower.includes("sign in")) {
         setUpgradeOpen(true);
       }
       setErrorMsg(msg);
@@ -523,7 +533,7 @@ export function IntakeWorkbench() {
         : "Southside Bistro";
 
     return `Hi ${sampleBiz} team, ${senderName || "Alex"} from ${
-      senderCompany || "Vantage Partner"
+      senderCompany || "Your Company"
     } here. I was looking at ${selectedCategoryLabel.toLowerCase()} in ${cleanCity} and wanted to share a quick idea around ${cleanOffer}. Open to a quick look?`;
   }, [category, selectedCategoryLabel, area, city, pitchGoal, senderName, senderCompany]);
 
@@ -571,7 +581,7 @@ export function IntakeWorkbench() {
             Build a clean customer list in seconds.
           </h1>
           <p className="mt-1 max-w-2xl text-[14px] text-[#4B4F5C]">
-            Pick an industry, choose any city, and get verified phones, emails, an Excel download, and 1-click WhatsApp &amp; Email messages.
+            Pick an industry, choose any city, and get public phones, emails, an Excel download, and 1-click WhatsApp &amp; Email messages.
           </p>
         </div>
 
@@ -640,10 +650,10 @@ export function IntakeWorkbench() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200/80 bg-amber-50/60 px-5 py-3.5">
           <div>
             <div className="text-[13.5px] font-bold text-[#111216]">
-              Preview mode · Claim 25 Free Trial credits when you click Find Leads
+              Try 1 search free, no sign-up needed (up to 10 businesses)
             </div>
             <p className="text-[12px] text-[#4B4F5C]">
-              Sign up in 10 seconds inside the studio — your city &amp; industry selections stay intact.
+              Then create a free account for 25 lead credits. Your city &amp; industry selections stay saved.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -766,7 +776,7 @@ export function IntakeWorkbench() {
                         Finding {selectedCategoryLabel} in {city}
                       </h2>
                       <p className="mt-0.5 text-[13.5px] text-[#4B4F5C]">
-                        {liveRun?.current_stage || "Gathering verified contacts and crafting outreach drafts..."}
+                        {liveRun?.current_stage || "Gathering public contacts and crafting outreach drafts..."}
                       </p>
                     </div>
                     <div className="text-right">
@@ -928,7 +938,7 @@ export function IntakeWorkbench() {
                       What service or product are you offering them? *
                     </label>
                     <p className="mt-0.5 text-[12px] text-[#4B4F5C]">
-                      Vantage writes your Email and WhatsApp messages around this exact offer.
+                      Toolyconvert Leads writes your Email and WhatsApp messages around this exact offer.
                     </p>
                     <input
                       type="text"
@@ -975,7 +985,7 @@ export function IntakeWorkbench() {
                       2. Where should we find customers?
                     </h2>
                     <p className="mt-0.5 text-[13.5px] text-[#4B4F5C]">
-                      Pick a country and city — Vantage automatically verifies map coordinates &amp; WhatsApp dialing codes as you type.
+                      Pick a country and city — Toolyconvert Leads automatically verifies map coordinates &amp; WhatsApp dialing codes as you type.
                     </p>
                   </div>
 
@@ -1115,7 +1125,7 @@ export function IntakeWorkbench() {
                       3. Choose detail level &amp; launch search
                     </h2>
                     <p className="mt-0.5 text-[13.5px] text-[#4B4F5C]">
-                      Pick how deeply Vantage checks websites and set your sender signature.
+                      Pick how deeply Toolyconvert Leads checks websites and set your sender signature.
                     </p>
                   </div>
 
@@ -1162,15 +1172,19 @@ export function IntakeWorkbench() {
                         <span className="text-[12px] font-semibold text-[#111216]">
                           Businesses to Find
                         </span>
-                        {user?.plan === "free_trial" ? (
+                        {!user ? (
                           <span className="text-[11px] font-medium text-emerald-700">
-                            5 unlocked + rest blurred
+                            Free try: up to 10, top 3 shown
+                          </span>
+                        ) : user.plan === "free_trial" ? (
+                          <span className="text-[11px] font-medium text-emerald-700">
+                            Top {user.unlocked_per_run} shown in full, rest blurred
                           </span>
                         ) : null}
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {[15, 20, 40, 60].map((cnt) => {
-                          const trialLocked = user?.plan === "free_trial" && cnt > 20;
+                        {[10, 20, 40, 60].map((cnt) => {
+                          const trialLocked = !user ? cnt > 10 : user.plan === "free_trial" && cnt > 20;
                           const active = targetCount === cnt;
                           return (
                             <button
@@ -1408,7 +1422,7 @@ export function IntakeWorkbench() {
           !user
             ? "Sign up free to claim 25 trial credits and generate this customer list."
             : user.credits_remaining <= 0
-            ? "You ran out of lead credits — activate a plan below (no card required in beta) to keep going."
+            ? "You have used all your lead credits. Buy a credit pack below to keep finding new businesses."
             : undefined
         }
         onUpgraded={(nextUser) => {

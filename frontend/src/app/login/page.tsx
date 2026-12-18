@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, Lock, Mail, Sparkles } from "lucide-react";
 import { TopBar } from "@/components/TopBar";
-import { loginUser } from "@/lib/api";
+import { fetchAuthOptions, loginUser } from "@/lib/api";
 
 function LoginForm() {
   const router = useRouter();
@@ -16,6 +16,11 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [emailCodes, setEmailCodes] = useState(false);
+
+  useEffect(() => {
+    fetchAuthOptions().then((o) => setEmailCodes(o.email_codes));
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -36,7 +41,7 @@ function LoginForm() {
       <div className="flex flex-col justify-center lg:col-span-6">
         <div className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-800">
           <Sparkles className="h-3.5 w-3.5" />
-          Welcome Back to Vantage
+          Welcome Back to Toolyconvert Leads
         </div>
         <h1 className="mt-4 text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[42px]">
           Sign in to access your{" "}
@@ -70,7 +75,7 @@ function LoginForm() {
         >
           <h2 className="text-[22px] font-bold text-[#111216]">Log in to your account</h2>
           <p className="mt-1 text-[13px] text-[#4B4F5C]">
-            New to Vantage?{" "}
+            New to Toolyconvert Leads?{" "}
             <Link
               href={`/register?next=${encodeURIComponent(nextUrl)}`}
               className="font-semibold text-emerald-700 hover:underline"
@@ -129,6 +134,21 @@ function LoginForm() {
             {busy ? "Signing in..." : "Log In to Lead Studio"}
             <ArrowRight className="h-4 w-4" />
           </button>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+            {emailCodes ? (
+              <Link
+                href={`/login/code?next=${encodeURIComponent(nextUrl)}`}
+                className="font-semibold text-emerald-700 hover:underline"
+              >
+                Email me a sign-in code instead
+              </Link>
+            ) : (
+              <span />
+            )}
+            <Link href="/forgot-password" className="font-semibold text-[#4B4F5C] hover:text-[#111216] hover:underline">
+              Forgot password?
+            </Link>
+          </div>
         </form>
       </div>
     </div>

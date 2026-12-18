@@ -4,70 +4,32 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  ArrowRight,
-  Check,
   Coins,
   CreditCard,
   Loader2,
   LogOut,
   ShieldCheck,
   Sparkles,
-  UserCheck,
-  Zap,
 } from "lucide-react";
 import { TopBar } from "@/components/TopBar";
 import {
   clearAuthSession,
   fetchCurrentUser,
+  fetchPaymentHistory,
   getCachedUser,
-  grantBetaCredits,
-  selectUserPlan,
 } from "@/lib/api";
-import type { PlanId, UserAccount } from "@/lib/types";
-
-const PLANS: {
-  id: PlanId;
-  name: string;
-  price: string;
-  credits: number;
-  summary: string;
-}[] = [
-  {
-    id: "free_trial",
-    name: "Free Trial",
-    price: "$0",
-    credits: 25,
-    summary: "25 trial credits · First 5 leads unlocked per list, rest blurred",
-  },
-  {
-    id: "starter",
-    name: "Starter",
-    price: "$23/mo",
-    credits: 500,
-    summary: "500 credits · Unlocks all rows, Excel (.xlsx) & Deep-Scan",
-  },
-  {
-    id: "growth",
-    name: "Growth",
-    price: "$63/mo",
-    credits: 3000,
-    summary: "3,000 credits · Pipeline Board, Sequences & full campaigns",
-  },
-  {
-    id: "agency_scale",
-    name: "Agency Scale",
-    price: "$159/mo",
-    credits: 15000,
-    summary: "15,000 credits · High-volume multi-city team outbound",
-  },
-];
+import { CreditPacks } from "@/components/CreditPacks";
+import { EmailVerifyBanner } from "@/components/EmailVerifyBanner";
+import { RecoveryKeyCard } from "@/components/RecoveryKeyCard";
+import { formatMoney } from "@/lib/checkout";
+import type { PaymentRecord, UserAccount } from "@/lib/types";
 
 export default function AccountPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserAccount | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
 
   useEffect(() => {
     const cached = getCachedUser();
@@ -77,35 +39,8 @@ export default function AccountPage() {
         setUser(fresh);
       })
       .finally(() => setLoading(false));
+    fetchPaymentHistory().then(setPayments).catch(() => undefined);
   }, []);
-
-  async function handlePlanSwitch(planId: PlanId) {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const res = await selectUserPlan(planId, "annual");
-      setUser(res.user);
-      setNotice(res.message);
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Could not switch plan.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleTopup(amount: number) {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const res = await grantBetaCredits(amount, "Manual beta credit allocation");
-      setUser(res.user);
-      setNotice(res.message);
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Could not add credits.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function handleLogout() {
     clearAuthSession();
@@ -120,6 +55,7 @@ export default function AccountPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF9F5] light-grid">
       <TopBar activeTab="home" />
+      <EmailVerifyBanner />
 
       <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-10 sm:px-6 lg:px-8">
         {loading ? (
@@ -131,7 +67,7 @@ export default function AccountPage() {
           <div className="paper-card mx-auto max-w-lg rounded-3xl p-8 text-center">
             <h1 className="text-[24px] font-bold text-[#111216]">Sign in to view your credits</h1>
             <p className="mt-2 text-[14px] text-[#4B4F5C]">
-              Create a free account to get 25 Free Trial lead credits or log in to manage your workspace plan.
+              Create a free account to get 25 free lead credits, or log in to see your credits and payments.
             </p>
             <div className="mt-6 flex items-center justify-center gap-3">
               <Link
@@ -167,6 +103,15 @@ export default function AccountPage() {
               </div>
 
               <div className="flex items-center gap-2.5">
+                {user.is_admin ? (
+                  <Link
+                    href="/admin"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2 text-[13px] font-semibold text-violet-700 hover:bg-violet-100"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Admin console
+                  </Link>
+                ) : null}
                 <Link
                   href="/workspace"
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-emerald-700"
@@ -225,105 +170,59 @@ export default function AccountPage() {
                   <span>{user.credits_used.toLocaleString()} credits used</span>
                   <span>
                     {user.plan === "free_trial"
-                      ? "Free Trial limit: 5 unlocked leads per list (extra leads appear blurred)"
-                      : "All leads unlocked + multi-tab Excel (.xlsx) enabled"}
+                      ? `Free account: top ${user.unlocked_per_run} leads of each search shown in full`
+                      : "Every lead in full, Excel export and deep scan included"}
                   </span>
                 </div>
               </div>
 
-              <div className="paper-card flex flex-col justify-between rounded-2xl p-6 md:col-span-5">
-                <div>
-                  <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-700">
-                    <CreditCard className="h-4 w-4" />
-                    Pre-Gateway Beta Access
-                  </span>
-                  <h2 className="mt-2 text-[18px] font-bold text-[#111216]">
-                    Payment Gateway Integration Ready
-                  </h2>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-[#4B4F5C]">
-                    While Stripe / Razorpay checkout is queued for launch, you can switch plans below or claim bonus test credits to test unlocking blurred leads and Excel exports.
+              <div className="paper-card rounded-2xl p-6 md:col-span-5">
+                <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#7C8190]">
+                  <CreditCard className="h-4 w-4 text-emerald-600" />
+                  Payments
+                </span>
+                {payments.length === 0 ? (
+                  <p className="mt-3 text-[13px] leading-relaxed text-[#4B4F5C]">
+                    No payments yet. Credit packs are one-time payments through Razorpay, and the credits never expire.
                   </p>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handleTopup(100)}
-                  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-[13px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
-                >
-                  <Zap className="h-4 w-4" />
-                  + Grant 100 Beta Credits
-                </button>
+                ) : (
+                  <ul className="mt-3 divide-y divide-[#ECE9E0] text-[13px]">
+                    {payments.map((p) => (
+                      <li key={p.id} className="flex items-center justify-between gap-3 py-2">
+                        <span className="text-[#111216]">
+                          {p.credits.toLocaleString()} credits
+                          <span className="block text-[11.5px] text-[#7C8190]">
+                            {new Date(p.paid_at || p.created_at).toLocaleDateString()}
+                            {p.razorpay_payment_id ? ` · ${p.razorpay_payment_id}` : ""}
+                          </span>
+                        </span>
+                        <span className={p.status === "paid" ? "font-semibold text-emerald-700" : "text-rose-700"}>
+                          {formatMoney(p.amount / 100, p.currency)} {p.status === "paid" ? "" : "· failed"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
 
-            {/* PLAN SWITCHER */}
+            <RecoveryKeyCard user={user} onUser={setUser} />
+
+            {/* BUY CREDITS */}
             <div className="paper-card rounded-2xl p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-[19px] font-bold text-[#111216]">
-                    Switch Workspace Plan
-                  </h2>
-                  <p className="text-[13px] text-[#4B4F5C]">
-                    Upgrading automatically unlocks any previously blurred business leads across your saved lists.
-                  </p>
-                </div>
-                <Link href="/pricing" className="text-[12.5px] font-semibold text-blue-700 hover:underline">
-                  View ROI Calculator →
-                </Link>
-              </div>
-
-              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {PLANS.map((p) => {
-                  const active = user.plan === p.id;
-                  return (
-                    <div
-                      key={p.id}
-                      className={`flex flex-col justify-between rounded-xl p-4 ${
-                        active
-                          ? "border-2 border-emerald-600 bg-emerald-50/40"
-                          : "border border-[#E4E1D8] bg-[#FAF9F5]"
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[15px] font-bold text-[#111216]">{p.name}</span>
-                          <span className="font-mono text-[13px] font-bold text-emerald-700">
-                            {p.price}
-                          </span>
-                        </div>
-                        <div className="mt-1 font-mono text-[11px] font-semibold text-[#4B4F5C]">
-                          {p.credits.toLocaleString()} credits
-                        </div>
-                        <p className="mt-2 text-[12px] leading-relaxed text-[#4B4F5C]">
-                          {p.summary}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={busy || active}
-                        onClick={() => handlePlanSwitch(p.id)}
-                        className={`mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-[12px] font-bold transition-all ${
-                          active
-                            ? "bg-emerald-600 text-white"
-                            : "border border-[#E4E1D8] bg-white text-[#111216] hover:border-[#111216]"
-                        }`}
-                      >
-                        {active ? (
-                          <>
-                            <Check className="h-3.5 w-3.5" /> Current Plan
-                          </>
-                        ) : (
-                          <>
-                            Activate {p.name}
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  );
-                })}
+              <h2 className="text-[19px] font-bold text-[#111216]">Buy more credits</h2>
+              <p className="text-[13px] text-[#4B4F5C]">
+                Any pack shows every lead in full, including blurred leads in lists you already have.
+              </p>
+              <div className="mt-5">
+                <CreditPacks
+                  compact
+                  onPurchased={(fresh, message) => {
+                    setUser(fresh);
+                    setNotice(message);
+                    fetchPaymentHistory().then(setPayments).catch(() => undefined);
+                  }}
+                />
               </div>
             </div>
           </div>

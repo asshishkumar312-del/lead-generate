@@ -7,7 +7,7 @@ import re
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 
@@ -22,11 +22,20 @@ from auth import (
     redact_run_for_viewer,
     verify_password,
 )
-from crawler import deep_enrich_single_lead, execute_crawl_run, geocode_location
+from crawler import deep_enrich_single_lead, geocode_location
 from exporter import build_csv_bytes, build_xlsx_bytes
 from models import (
     BulkStatusRequest,
+    CodeLoginRequest,
+    EmailCodeRequest,
+    PasswordResetRequest,
+    NewRecoveryKeyRequest,
+    RecoveryResetRequest,
+    VerifyEmailRequest,
+    CreateOrderRequest,
     CreateRunRequest,
+    FailedPaymentRequest,
+    VerifyPaymentRequest,
     GeocodePreviewRequest,
     GeocodePreviewResponse,
     GrantCreditsRequest,
@@ -37,13 +46,42 @@ from models import (
     SelectPlanRequest,
 )
 from outreach import CATEGORY_CATALOG, generate_followup_sequence, regenerate_outreach_for_tone
+import billing
+import mailer
+import ratelimit
+import secrets
 from storage import (
+    CODE_TTL_SECONDS,
+    consume_email_code,
+    delete_email_code,
+    mail_sent_today,
+    mark_email_verified,
+    record_mail_sent,
+    set_user_password,
+    new_recovery_key,
+    recovery_key_matches,
+    store_email_code,
+    health_snapshot,
+    log_activity,
+    record_login,
+    touch_last_seen,
     bulk_update_lead_status,
+    claim_guest_trial,
+    create_payment_order,
+    delete_run,
+    get_payment_order,
+    guest_run_id,
+    guest_trial_used,
+    hash_ip,
+    list_payment_orders,
+    mark_order_failed,
+    mark_order_paid,
+    record_billing_event,
+    run_guest_ip_hash,
     create_run,
     create_user,
     get_lead,
     get_run,
-    get_run_request_payload,
     get_usage_stats,
     get_user_by_email,
     get_user_by_id,
@@ -51,7 +89,7 @@ from storage import (
     init_db,
     list_runs,
     log_outreach,
-    mark_run_started,
+    queue_position,
     update_lead,
     update_user_plan_and_credits,
     utc_now,
@@ -65,7 +103,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Vantage Lead Studio API",
+    title="Toolyconvert Leads API",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -84,9 +122,26 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):  # type: ignore[no-untyped-def]
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if request.url.path.startswith(("/api/auth", "/api/admin", "/api/billing", "/api/runs", "/api/leads")):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
 @app.get("/api/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "vantage-lead-studio"}
+async def health() -> dict[str, object]:
+    """For uptime checks: database reachable and the search queue moving."""
+    try:
+        snap = health_snapshot()
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="database unavailable")
+    status = "ok" if snap["oldest_queued_seconds"] < 300 else "degraded"
+    return {"status": status, "service": "toolyconvert-leads", **snap}
 
 
 def _extract_token(request: Request, token_query: str = "") -> str:
@@ -103,7 +158,17 @@ def _get_optional_user(request: Request, token_query: str = "") -> dict | None:
     payload = decode_access_token(tok)
     if not payload or not payload.get("sub"):
         return None
-    return get_user_by_id(str(payload["sub"]))
+    user = get_user_by_id(str(payload["sub"]))
+    if user and int(payload.get("v", 0)) != int(user.get("auth_version") or 0):
+        return None  # signed out by a password reset
+    if user and user.get("status") == "suspended":
+        raise HTTPException(
+            status_code=403,
+            detail="This account is suspended. Contact support@toolyconvert.com if you think this is a mistake.",
+        )
+    if user:
+        touch_last_seen(user["id"])
+    return user
 
 
 def _require_user(request: Request, token_query: str = "") -> dict:
@@ -116,11 +181,49 @@ def _require_user(request: Request, token_query: str = "") -> dict:
     return user
 
 
+GUEST_MAX_LEADS = 10
+GUEST_TRIAL_MESSAGE = (
+    "You have used your free guest search. Create a free account to get "
+    f"{PLAN_CONFIGS['free_trial']['credits']} free lead credits."
+)
+
+
+def _client_ip(request: Request) -> str:
+    """Visitor IP. Behind nginx (TRUST_PROXY=1) the real IP is in X-Real-IP."""
+    if os.getenv("TRUST_PROXY") == "1":
+        real = request.headers.get("x-real-ip") or (request.headers.get("x-forwarded-for") or "").split(",")[0]
+        if real.strip():
+            return real.strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _guest_hash(request: Request) -> str:
+    return hash_ip(_client_ip(request))
+
+
+def _can_access_run(run_id: str, owner_id: str, viewer: dict | None, request: Request) -> bool:
+    """Owners see their runs; a guest sees only the one free search they ran."""
+    if owner_id:
+        return bool(viewer and viewer["id"] == owner_id)
+    return run_guest_ip_hash(run_id) == _guest_hash(request)
+
+
+def _assert_run_access(run: dict, viewer: dict | None, request: Request) -> None:
+    if not _can_access_run(run["id"], run.get("user_id") or "", viewer, request):
+        raise HTTPException(status_code=404, detail="Run not found")
+
+
+def _dev_grants_enabled() -> bool:
+    """Free plan switching / credit grants exist only for local testing."""
+    return os.getenv("BILLING_DEV_GRANTS") == "1"
+
+
 @app.post("/api/auth/register")
-async def auth_register(payload: RegisterRequest) -> dict[str, object]:
+async def auth_register(payload: RegisterRequest, request: Request) -> dict[str, object]:
+    ratelimit.check("register", _client_ip(request))
     if get_user_by_email(payload.email):
         raise HTTPException(status_code=409, detail="An account with this email already exists. Please log in.")
-    user_id = f"usr_{uuid.uuid4().hex[:12]}"
+    user_id = str(uuid.uuid4())
     user = create_user(
         {
             "id": user_id,
@@ -134,27 +237,62 @@ async def auth_register(payload: RegisterRequest) -> dict[str, object]:
             "billing_status": "trial",
         }
     )
-    token = create_access_token(user_id, user["email"])
-    return {"token": token, "user": public_user_dict(user)}
+    record_login(user_id)
+    log_activity("signup", user_id=user_id, ip_hash=_guest_hash(request))
+    # Shown once: lets the owner reset the password without any email service.
+    recovery_key = new_recovery_key(user_id)
+    user = get_user_by_id(user_id) or user
+    # Best effort, only when email sending is configured.
+    if mailer.available():
+        await _send_code(user["email"], "verify", user_id=user_id, raise_errors=False)
+    token = _token(user)
+    return {"token": token, "user": _me(user), "recovery_key": recovery_key}
+
+
+def _me(user: dict) -> dict[str, object]:
+    return {
+        **public_user_dict(user),
+        "is_admin": is_admin(user),
+        "email_verified": bool(user.get("email_verified_at")),
+        "has_recovery_key": bool(user.get("recovery_key_hash")),
+    }
+
+
+def _token(user: dict) -> str:
+    return create_access_token(user["id"], user["email"], version=int(user.get("auth_version") or 0))
 
 
 @app.post("/api/auth/login")
-async def auth_login(payload: LoginRequest) -> dict[str, object]:
+async def auth_login(payload: LoginRequest, request: Request) -> dict[str, object]:
+    ip = _client_ip(request)
+    ratelimit.check("login", ip)
+    ratelimit.check("login", f"email:{payload.email.strip().lower()}")
     user = get_user_by_email(payload.email)
     if not user or not verify_password(payload.password, user.get("password_hash", "")):
+        if user:
+            log_activity("login_failed", user_id=user["id"], ip_hash=hash_ip(ip))
         raise HTTPException(status_code=401, detail="Invalid email or password.")
-    token = create_access_token(user["id"], user["email"])
-    return {"token": token, "user": public_user_dict(user)}
+    if user.get("status") == "suspended":
+        raise HTTPException(
+            status_code=403,
+            detail="This account is suspended. Contact support@toolyconvert.com if you think this is a mistake.",
+        )
+    record_login(user["id"])
+    log_activity("login", user_id=user["id"], ip_hash=hash_ip(ip))
+    token = _token(user)
+    return {"token": token, "user": _me(user)}
 
 
 @app.get("/api/auth/me")
 async def auth_me(request: Request) -> dict[str, object]:
     user = _require_user(request)
-    return {"user": public_user_dict(user)}
+    return {"user": _me(user)}
 
 
 @app.post("/api/billing/select-plan")
 async def select_plan(payload: SelectPlanRequest, request: Request) -> dict[str, object]:
+    if not _dev_grants_enabled():
+        raise HTTPException(status_code=403, detail="Lead credits are bought as credit packs on the pricing page.")
     user = _require_user(request)
     cfg = PLAN_CONFIGS.get(payload.plan)
     if not cfg:
@@ -176,6 +314,8 @@ async def select_plan(payload: SelectPlanRequest, request: Request) -> dict[str,
 
 @app.post("/api/billing/grant-credits")
 async def claim_beta_credits(payload: GrantCreditsRequest, request: Request) -> dict[str, object]:
+    if not _dev_grants_enabled():
+        raise HTTPException(status_code=403, detail="Lead credits are bought as credit packs on the pricing page.")
     user = _require_user(request)
     updated = grant_user_credits(user["id"], payload.credits)
     if not updated:
@@ -193,13 +333,8 @@ async def usage_stats() -> dict[str, int]:
 
 @app.get("/api/sample-export")
 async def download_sample_xlsx() -> Response:
-    runs = list_runs(limit=10)
-    target_run = None
-    for r in runs:
-        if r.get("status") == "completed" and (r.get("lead_count") or 0) > 0:
-            target_run = get_run(r["id"])
-            break
-    if not target_run:
+    # Always the fixed sample: never another customer's real leads.
+    if True:
         target_run = {
             "id": "sample",
             "category": "Restaurants & Dining",
@@ -260,23 +395,42 @@ async def get_categories() -> dict[str, object]:
 
 
 @app.post("/api/geocode-preview", response_model=GeocodePreviewResponse)
-async def preview_location(payload: GeocodePreviewRequest) -> GeocodePreviewResponse:
+async def preview_location(payload: GeocodePreviewRequest, request: Request) -> GeocodePreviewResponse:
+    ratelimit.check("geocode", _client_ip(request))
     return await geocode_location(payload.country, payload.city, payload.area or "")
 
 
 @app.post("/api/runs")
 async def start_run(
     payload: CreateRunRequest,
-    background_tasks: BackgroundTasks,
     request: Request,
 ) -> dict[str, object]:
-    user = _require_user(request)
-    remaining = int(user.get("credits_total", 0)) - int(user.get("credits_used", 0))
-    if remaining <= 0:
-        raise HTTPException(
-            status_code=402,
-            detail="You have used all available lead credits. Upgrade to Starter or Growth to continue finding businesses.",
-        )
+    user = _get_optional_user(request)
+    ratelimit.check("search", user["id"] if user else _client_ip(request))
+    guest_hash = ""
+    if user is None:
+        guest_hash = _guest_hash(request)
+        if guest_trial_used(guest_hash):
+            raise HTTPException(status_code=401, detail=GUEST_TRIAL_MESSAGE)
+        remaining = GUEST_MAX_LEADS
+    else:
+        if (
+            os.getenv("REQUIRE_EMAIL_VERIFICATION") == "1"
+            and mailer.available()
+            and user.get("plan") == "free_trial"
+            and not user.get("email_verified_at")
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Please confirm your email first: enter the 6-digit code we emailed you. "
+                "This keeps free credits for real people.",
+            )
+        remaining = int(user.get("credits_total", 0)) - int(user.get("credits_used", 0))
+        if remaining <= 0:
+            raise HTTPException(
+                status_code=402,
+                detail="You have used all your lead credits. Buy a credit pack to keep finding new businesses.",
+            )
 
     if payload.category == "custom" and not (payload.custom_keyword or "").strip():
         raise HTTPException(
@@ -285,15 +439,23 @@ async def start_run(
         )
 
     effective_payload = payload
-    if user.get("plan") == "free_trial" and payload.target_count > 20:
-        effective_payload = payload.model_copy(update={"target_count": 20})
+    cap = payload.target_count
+    if user is None:
+        cap = min(cap, GUEST_MAX_LEADS)
+    elif user.get("plan") == "free_trial":
+        cap = min(cap, 20)
+    else:
+        # 1 credit = 1 lead: never search for more than the credits left.
+        cap = min(cap, remaining)
+    if cap != payload.target_count:
+        effective_payload = payload.model_copy(update={"target_count": max(1, cap)})
 
-    run_id = uuid.uuid4().hex[:10]
+    run_id = str(uuid.uuid4())
     now = utc_now()
     create_run(
         {
             "id": run_id,
-            "user_id": user["id"],
+            "user_id": user["id"] if user else "",
             "category": effective_payload.category,
             "custom_keyword": effective_payload.custom_keyword or "",
             "country": effective_payload.country,
@@ -315,22 +477,37 @@ async def start_run(
             "request_payload": effective_payload.model_dump(),
         }
     )
-    if not os.getenv("VERCEL"):
-        mark_run_started(run_id)
-        background_tasks.add_task(execute_crawl_run, run_id, effective_payload)
+    if user is None and not claim_guest_trial(guest_hash, run_id):
+        delete_run(run_id)
+        raise HTTPException(status_code=401, detail=GUEST_TRIAL_MESSAGE)
+    log_activity(
+        "search_started",
+        user_id=user["id"] if user else None,
+        ip_hash=guest_hash or None,
+        detail={
+            "run_id": run_id,
+            "category": effective_payload.custom_keyword or effective_payload.category,
+            "city": effective_payload.city,
+            "country": effective_payload.country,
+            "target": effective_payload.target_count,
+            "guest": user is None,
+        },
+    )
+    # The search itself runs in the worker process (worker.py), never here.
     return {"run_id": run_id, "status": "queued"}
 
 
 @app.get("/api/runs")
 async def get_runs(request: Request) -> dict[str, object]:
     viewer = _get_optional_user(request)
-    all_runs = list_runs(limit=30)
     if viewer:
-        uid = viewer["id"]
-        filtered = [r for r in all_runs if not r.get("user_id") or r.get("user_id") == uid]
-    else:
-        filtered = [r for r in all_runs if not r.get("user_id")]
-    return {"runs": filtered[:25]}
+        return {"runs": list_runs(limit=100, user_id=viewer["id"])}
+    rid = guest_run_id(_guest_hash(request))
+    run = get_run(rid) if rid else None
+    if not run:
+        return {"runs": []}
+    run.pop("leads", None)
+    return {"runs": [run]}
 
 
 @app.get("/api/runs/{run_id}")
@@ -339,19 +516,21 @@ async def get_run_detail(run_id: str, request: Request) -> dict[str, object]:
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
     viewer = _get_optional_user(request)
+    _assert_run_access(run, viewer, request)
     return redact_run_for_viewer(run, viewer)
 
 
 @app.get("/api/runs/{run_id}/stream")
-async def stream_run(run_id: str) -> StreamingResponse:
+async def stream_run(run_id: str, request: Request, token: str = Query(default="")) -> StreamingResponse:
+    # EventSource cannot send headers, so signed-in users pass ?token=.
+    first = get_run(run_id)
+    if not first:
+        raise HTTPException(status_code=404, detail="Run not found")
+    _assert_run_access(first, _get_optional_user(request, token_query=token), request)
+
     async def event_gen():
         last_payload = ""
-        crawl_task = None
-        initial_run = get_run(run_id)
-        if initial_run and initial_run.get("status") == "queued" and mark_run_started(run_id):
-            req_data = get_run_request_payload(run_id)
-            if req_data:
-                crawl_task = asyncio.create_task(execute_crawl_run(run_id, CreateRunRequest(**req_data)))
+        started = asyncio.get_running_loop().time()
 
         while True:
             run = get_run(run_id)
@@ -367,16 +546,19 @@ async def stream_run(run_id: str) -> StreamingResponse:
                 "logs": run["logs"],
                 "error_message": run["error_message"],
                 "lead_count": len(run.get("leads", [])),
+                "queue_position": queue_position(run_id) if run["status"] == "queued" else 0,
             }
+            if run["status"] == "queued" and snapshot["queue_position"]:
+                snapshot["current_stage"] = f"Waiting in line: {snapshot['queue_position']} search(es) ahead of you"
             encoded = json.dumps(snapshot)
             if encoded != last_payload:
                 last_payload = encoded
                 yield f"data: {encoded}\n\n"
             if run["status"] in ("completed", "failed"):
-                if crawl_task:
-                    await crawl_task
                 break
-            await asyncio.sleep(0.5)
+            if asyncio.get_running_loop().time() - started > 600:
+                break  # the page re-opens the stream or polls the run
+            await asyncio.sleep(1.0)
 
     return StreamingResponse(
         event_gen(),
@@ -387,11 +569,14 @@ async def stream_run(run_id: str) -> StreamingResponse:
 
 def _assert_lead_unlocked(lead: dict, request: Request) -> None:
     viewer = _get_optional_user(request)
+    owner = (lead.get("run_context") or {}).get("user_id") or ""
+    if not _can_access_run(lead["run_id"], owner, viewer, request):
+        raise HTTPException(status_code=404, detail="Lead not found")
     run = get_run(lead["run_id"])
     if run and is_lead_locked_in_run(run, lead["id"], viewer):
         raise HTTPException(
             status_code=402,
-            detail="This business lead is blurred on the Free Trial. Activate Starter or Growth to unlock full contact details.",
+            detail="This business is blurred on the free plan. Buy any credit pack to see its full contact details.",
         )
 
 
@@ -458,6 +643,10 @@ async def enrich_single_lead(lead_id: str, request: Request) -> dict[str, object
     if not existing:
         raise HTTPException(status_code=404, detail="Lead not found")
     _assert_lead_unlocked(existing, request)
+    viewer = _get_optional_user(request)
+    if not (viewer and PLAN_CONFIGS.get(viewer.get("plan", ""), {}).get("can_deep_scan")):
+        raise HTTPException(status_code=402, detail="Deep website scan is included with any credit pack.")
+    ratelimit.check("deep_scan", viewer["id"])
     ctx = existing.get("run_context") or {}
     enriched = await deep_enrich_single_lead(
         existing,
@@ -503,8 +692,14 @@ async def get_lead_sequence(lead_id: str, request: Request) -> dict[str, object]
 
 
 @app.post("/api/leads/bulk-status")
-async def bulk_status_update(payload: BulkStatusRequest) -> dict[str, int]:
-    updated = bulk_update_lead_status(payload.lead_ids, payload.status)
+async def bulk_status_update(payload: BulkStatusRequest, request: Request) -> dict[str, int]:
+    viewer = _require_user(request)
+    owned = [
+        lid
+        for lid in payload.lead_ids
+        if (lead := get_lead(lid)) and (lead.get("run_context") or {}).get("user_id") == viewer["id"]
+    ]
+    updated = bulk_update_lead_status(owned, payload.status)
     return {"updated": updated}
 
 
@@ -521,13 +716,14 @@ async def export_run(
         raise HTTPException(status_code=404, detail="Run not found")
 
     viewer = _get_optional_user(request, token_query=token)
+    _assert_run_access(run, viewer, request)
     limit = get_unlocked_limit_for_viewer(viewer)
     can_xlsx = bool(viewer and PLAN_CONFIGS.get(viewer.get("plan", ""), {}).get("can_export_xlsx"))
 
     if format == "xlsx" and not can_xlsx:
         raise HTTPException(
             status_code=402,
-            detail="Multi-tab Excel (.xlsx) exports require a Starter, Growth, or Agency Scale plan.",
+            detail="Excel (.xlsx) export is included with any credit pack.",
         )
 
     unlocked_leads = list(run.get("leads", []))[:limit]
@@ -536,6 +732,8 @@ async def export_run(
         unlocked_leads = [l for l in unlocked_leads if l.get("id") in id_set]
     run = {**run, "leads": unlocked_leads}
 
+    if viewer:
+        log_activity("export", user_id=viewer["id"], detail={"run_id": run_id, "format": format, "rows": len(unlocked_leads)})
     slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", f"{run['category']}-{run['city']}").strip("-").lower()
     if format == "xlsx":
         data = build_xlsx_bytes(run)
@@ -551,3 +749,279 @@ async def export_run(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="leads-{slug}.csv"'},
     )
+
+
+# ---------------------------------------------------------------- billing
+
+
+@app.get("/api/billing/packs")
+async def billing_packs() -> dict[str, object]:
+    return {
+        "packs": billing.public_packs(),
+        "currencies": list(billing.CURRENCIES),
+        "checkout_enabled": billing.is_configured(),
+        "test_mode": billing.is_test_mode(),
+        "free_signup_credits": PLAN_CONFIGS["free_trial"]["credits"],
+        "free_unlocked_per_search": PLAN_CONFIGS["free_trial"]["unlocked_per_run"],
+        "guest_max_leads": GUEST_MAX_LEADS,
+    }
+
+
+@app.post("/api/billing/orders")
+async def billing_create_order(payload: CreateOrderRequest, request: Request) -> dict[str, object]:
+    user = _require_user(request)
+    ratelimit.check("order", user["id"])
+    if not billing.is_configured() or not billing.test_checkout_allowed(user["email"]):
+        raise HTTPException(status_code=503, detail="Payments are not available yet. Please try again later.")
+    pack = billing.get_pack(payload.pack_id)
+    if not pack or payload.currency not in billing.CURRENCIES:
+        raise HTTPException(status_code=400, detail="Unknown credit pack.")
+    amount = int(pack["prices"][payload.currency])
+    try:
+        order = await billing.create_order(
+            amount=amount,
+            currency=payload.currency,
+            receipt=f"leads-{pack['id']}-{user['id'][:8]}",
+            notes={"user_id": user["id"], "pack_id": pack["id"], "product": "toolyconvert-leads"},
+        )
+    except billing.RazorpayError as exc:
+        print(f"[billing] {exc}")
+        raise HTTPException(status_code=502, detail="Could not start the payment. Please try again.") from exc
+    create_payment_order(
+        user_id=user["id"],
+        pack_id=pack["id"],
+        credits=int(pack["credits"]),
+        amount=amount,
+        currency=payload.currency,
+        razorpay_order_id=order["id"],
+        is_test=billing.is_test_mode(),
+    )
+    return {
+        "key_id": billing.key_id(),
+        "order_id": order["id"],
+        "amount": amount,
+        "currency": payload.currency,
+        "name": "Toolyconvert Leads",
+        "description": f"{pack['label']} pack - {pack['credits']} lead credits",
+        "prefill": {"name": user.get("name", ""), "email": user.get("email", "")},
+    }
+
+
+@app.post("/api/billing/verify")
+async def billing_verify(payload: VerifyPaymentRequest, request: Request) -> dict[str, object]:
+    user = _require_user(request)
+    order = get_payment_order(payload.razorpay_order_id)
+    if not order or order["user_id"] != user["id"]:
+        raise HTTPException(status_code=404, detail="Payment not found.")
+    if not billing.verify_checkout_signature(
+        payload.razorpay_order_id, payload.razorpay_payment_id, payload.razorpay_signature
+    ):
+        raise HTTPException(status_code=400, detail="Payment could not be verified.")
+    if mark_order_paid(payload.razorpay_order_id, payload.razorpay_payment_id):
+        _log_payment(order, "checkout")
+    fresh = get_user_by_id(user["id"]) or user
+    return {
+        "user": _me(fresh),
+        "credits_added": order["credits"],
+        "message": f"Payment received. {order['credits']:,} lead credits added to your account.",
+    }
+
+
+@app.post("/api/billing/failed")
+async def billing_failed(payload: FailedPaymentRequest, request: Request) -> dict[str, str]:
+    user = _require_user(request)
+    order = get_payment_order(payload.razorpay_order_id)
+    if order and order["user_id"] == user["id"]:
+        mark_order_failed(payload.razorpay_order_id)
+    return {"status": "ok"}
+
+
+@app.get("/api/billing/history")
+async def billing_history(request: Request) -> dict[str, object]:
+    user = _require_user(request)
+    return {"payments": list_payment_orders(user["id"])}
+
+
+@app.post("/api/billing/webhook")
+async def billing_webhook(request: Request) -> dict[str, str]:
+    raw = await request.body()
+    if not billing.verify_webhook_signature(raw, request.headers.get("x-razorpay-signature", "")):
+        raise HTTPException(status_code=400, detail="Invalid signature")
+    data = json.loads(raw or b"{}")
+    event_type = str(data.get("event", ""))
+    event_id = (request.headers.get("x-razorpay-event-id") or billing.hmac_hex("event-id", raw))[:64]
+    if not record_billing_event(event_id, event_type, data):
+        return {"status": "duplicate"}
+    payment = (((data.get("payload") or {}).get("payment") or {}).get("entity")) or {}
+    order_id = payment.get("order_id") or ""
+    if event_type in ("payment.captured", "order.paid") and order_id and payment.get("id"):
+        if mark_order_paid(order_id, payment["id"]):
+            order = get_payment_order(order_id)
+            if order:
+                _log_payment(order, "webhook")
+    elif event_type == "payment.failed" and order_id:
+        mark_order_failed(order_id)
+    return {"status": "ok"}
+
+
+def _log_payment(order: dict, via: str) -> None:
+    log_activity(
+        "payment_paid",
+        user_id=order["user_id"],
+        detail={
+            "pack": order.get("pack_id"),
+            "credits": order.get("credits"),
+            "amount": round(int(order.get("amount", 0)) / 100, 2),
+            "currency": order.get("currency"),
+            "test": bool(order.get("is_test")),
+            "via": via,
+        },
+    )
+
+
+EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
+
+
+# ---------------------------------------------------------------- emailed codes
+
+BAD_CODE = "This code is wrong or has expired. Check the latest email, or ask for a new code."
+CODE_SENT = "If an account exists for this email, we have sent a 6-digit code. It expires in 10 minutes."
+
+
+async def _send_code(email: str, purpose: str, *, user_id: str | None = None, raise_errors: bool = True) -> bool:
+    def fail(msg: str) -> bool:
+        if raise_errors:
+            raise HTTPException(status_code=503, detail=msg)
+        return False
+
+    if not mailer.available():
+        return fail("Email codes are not available yet. Please contact support@toolyconvert.com.")
+    if mail_sent_today() >= mailer.daily_cap():
+        print("[mail] daily cap reached", flush=True)
+        return fail("We cannot send more emails today. Please try again tomorrow or contact support@toolyconvert.com.")
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    code_id = store_email_code(email, purpose, code)
+    subject, text, html = mailer.code_email(purpose, code, CODE_TTL_SECONDS // 60)
+    try:
+        await asyncio.to_thread(mailer.send, email, subject, text, html)
+    except mailer.MailError as exc:
+        delete_email_code(code_id)
+        print(f"[mail] send failed: {exc}", flush=True)
+        return fail("The email could not be sent. Please try again in a few minutes.")
+    record_mail_sent(purpose)
+    if user_id:
+        log_activity("email_code_sent", user_id=user_id, detail={"purpose": purpose})
+    return True
+
+
+@app.post("/api/auth/code/request")
+async def request_email_code(payload: EmailCodeRequest, request: Request) -> dict[str, str]:
+    """Sign-in code, password reset code, or (signed in) email confirmation code.
+    The answer never says whether an account exists."""
+    ip = _client_ip(request)
+    if not mailer.available():
+        raise HTTPException(status_code=503, detail="Email codes are switched off. Use your recovery key, or contact support@toolyconvert.com.")
+    if payload.purpose == "verify":
+        user = _require_user(request)
+        if user.get("email_verified_at"):
+            return {"status": "already_verified", "message": "Your email is already confirmed."}
+        ratelimit.check("code_ip", ip)
+        ratelimit.check("code_email", user["email"])
+        await _send_code(user["email"], "verify", user_id=user["id"])
+        return {"status": "sent", "message": f"We sent a 6-digit code to {user['email']}."}
+
+    if not EMAIL_RE.match(payload.email):
+        raise HTTPException(status_code=422, detail="Please enter a valid email address.")
+    ratelimit.check("code_ip", ip)
+    ratelimit.check("code_email", payload.email)
+    user = get_user_by_email(payload.email)
+    if user and user.get("status") == "active":
+        await _send_code(user["email"], payload.purpose, user_id=user["id"])
+    return {"status": "sent", "message": CODE_SENT}
+
+
+@app.post("/api/auth/code/login")
+async def login_with_code(payload: CodeLoginRequest, request: Request) -> dict[str, object]:
+    ratelimit.check("code_check", _client_ip(request))
+    if not consume_email_code(payload.email, "login", payload.code):
+        raise HTTPException(status_code=422, detail=BAD_CODE)
+    user = get_user_by_email(payload.email)
+    if not user or user.get("status") != "active":
+        raise HTTPException(status_code=422, detail=BAD_CODE)
+    mark_email_verified(user["id"])
+    record_login(user["id"])
+    log_activity("login", user_id=user["id"], ip_hash=hash_ip(_client_ip(request)), detail={"method": "email_code"})
+    user = get_user_by_id(user["id"]) or user
+    return {"token": _token(user), "user": _me(user)}
+
+
+@app.post("/api/auth/password/reset")
+async def reset_password(payload: PasswordResetRequest, request: Request) -> dict[str, object]:
+    ratelimit.check("code_check", _client_ip(request))
+    if not consume_email_code(payload.email, "reset", payload.code):
+        raise HTTPException(status_code=422, detail=BAD_CODE)
+    user = get_user_by_email(payload.email)
+    if not user or user.get("status") != "active":
+        raise HTTPException(status_code=422, detail=BAD_CODE)
+    set_user_password(user["id"], hash_password(payload.password))
+    record_login(user["id"])
+    log_activity("password_reset", user_id=user["id"], ip_hash=hash_ip(_client_ip(request)))
+    user = get_user_by_id(user["id"]) or user
+    return {"token": _token(user), "user": _me(user), "message": "Password changed. You are signed in, and other devices were signed out."}
+
+
+@app.get("/api/auth/options")
+async def auth_options() -> dict[str, bool]:
+    """Tells the pages which recovery options exist right now."""
+    return {"email_codes": mailer.available()}
+
+
+@app.post("/api/auth/password/recover")
+async def recover_with_key(payload: RecoveryResetRequest, request: Request) -> dict[str, object]:
+    """Password reset with the recovery key saved at sign-up (no email needed).
+    The used key is replaced by a new one, shown once."""
+    ip = _client_ip(request)
+    ratelimit.check("code_check", ip)
+    ratelimit.check("code_email", f"recover:{payload.email}")
+    user = recovery_key_matches(payload.email, payload.recovery_key)
+    if not user or user.get("status") != "active":
+        raise HTTPException(
+            status_code=422,
+            detail="That email and recovery key do not match. Check the key you saved when you signed up.",
+        )
+    set_user_password(user["id"], hash_password(payload.password))
+    key = new_recovery_key(user["id"])
+    record_login(user["id"])
+    log_activity("password_reset", user_id=user["id"], ip_hash=hash_ip(ip), detail={"method": "recovery_key"})
+    user = get_user_by_id(user["id"]) or user
+    return {"token": _token(user), "user": _me(user), "recovery_key": key}
+
+
+@app.post("/api/auth/recovery-key")
+async def regenerate_recovery_key(payload: NewRecoveryKeyRequest, request: Request) -> dict[str, object]:
+    """Signed-in users can make a new key (the old one stops working)."""
+    user = _require_user(request)
+    ratelimit.check("login", f"email:{user['email']}")
+    if not verify_password(payload.password, user.get("password_hash", "")):
+        raise HTTPException(status_code=401, detail="Your password is not correct.")
+    key = new_recovery_key(user["id"])
+    log_activity("recovery_key_created", user_id=user["id"])
+    return {"recovery_key": key, "user": _me(get_user_by_id(user["id"]) or user)}
+
+
+@app.post("/api/auth/verify-email")
+async def verify_email(payload: VerifyEmailRequest, request: Request) -> dict[str, object]:
+    user = _require_user(request)
+    ratelimit.check("code_check", _client_ip(request))
+    if not user.get("email_verified_at"):
+        if not consume_email_code(user["email"], "verify", payload.code):
+            raise HTTPException(status_code=422, detail=BAD_CODE)
+        mark_email_verified(user["id"])
+        log_activity("email_verified", user_id=user["id"])
+    return {"user": _me(get_user_by_id(user["id"]) or user)}
+
+
+# ---------------------------------------------------------------- super admin
+from admin import is_admin, router as admin_router  # noqa: E402  (admin imports helpers from here)
+
+app.include_router(admin_router)

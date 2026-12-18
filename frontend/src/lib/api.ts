@@ -1,4 +1,8 @@
 import type {
+  BillingInfo,
+  CreditPack,
+  Currency,
+  PaymentRecord,
   CategoryOption,
   CrawlRunDetail,
   CrawlRunSummary,
@@ -9,6 +13,12 @@ import type {
   OutreachChannel,
   PlanId,
   UserAccount,
+  AdminAccount,
+  AdminEvent,
+  AdminOverview,
+  AdminPayment,
+  AdminRun,
+  AdminUserRow,
 } from "./types";
 
 const TOKEN_KEY = "vantage_auth_token";
@@ -111,8 +121,8 @@ export async function registerUser(payload: {
   company: string;
   email: string;
   password: string;
-}): Promise<{ token: string; user: UserAccount }> {
-  const res = await apiFetch<{ token: string; user: UserAccount }>("/api/auth/register", {
+}): Promise<{ token: string; user: UserAccount; recovery_key?: string }> {
+  const res = await apiFetch<{ token: string; user: UserAccount; recovery_key?: string }>("/api/auth/register", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -317,4 +327,159 @@ export function getExportUrl(
     qs.set("token", token);
   }
   return `${getApiBase()}/api/runs/${encodeURIComponent(runId)}/export?${qs.toString()}`;
+}
+
+
+// ---------------------------------------------------------------- billing
+
+export async function fetchBillingInfo(): Promise<BillingInfo> {
+  return apiFetch<BillingInfo>("/api/billing/packs");
+}
+
+export interface CheckoutOrder {
+  key_id: string;
+  order_id: string;
+  amount: number;
+  currency: Currency;
+  name: string;
+  description: string;
+  prefill: { name: string; email: string };
+}
+
+export async function createPaymentOrder(packId: CreditPack["id"], currency: Currency): Promise<CheckoutOrder> {
+  return apiFetch<CheckoutOrder>("/api/billing/orders", {
+    method: "POST",
+    body: JSON.stringify({ pack_id: packId, currency }),
+  });
+}
+
+export async function verifyPayment(payload: {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}): Promise<{ user: UserAccount; credits_added: number; message: string }> {
+  const res = await apiFetch<{ user: UserAccount; credits_added: number; message: string }>("/api/billing/verify", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  updateCachedUser(res.user);
+  return res;
+}
+
+export async function reportPaymentFailed(orderId: string): Promise<void> {
+  await apiFetch("/api/billing/failed", {
+    method: "POST",
+    body: JSON.stringify({ razorpay_order_id: orderId }),
+  }).catch(() => undefined);
+}
+
+export async function fetchPaymentHistory(): Promise<PaymentRecord[]> {
+  const data = await apiFetch<{ payments: PaymentRecord[] }>("/api/billing/history");
+  return data.payments;
+}
+
+// ---------------------------------------------------------------- super admin
+
+export const adminApi = {
+  overview: () => apiFetch<AdminOverview>("/api/admin/overview"),
+  users: (q = "", offset = 0) =>
+    apiFetch<{ users: AdminUserRow[]; total: number }>(
+      `/api/admin/users?q=${encodeURIComponent(q)}&offset=${offset}&limit=50`,
+    ),
+  user: (id: string) =>
+    apiFetch<{ user: AdminAccount; runs: AdminRun[]; payments: AdminPayment[]; activity: AdminEvent[] }>(
+      `/api/admin/users/${encodeURIComponent(id)}`,
+    ),
+  changeCredits: (id: string, delta: number, reason: string) =>
+    apiFetch<{ user: AdminAccount }>(`/api/admin/users/${encodeURIComponent(id)}/credits`, {
+      method: "POST",
+      body: JSON.stringify({ delta, reason }),
+    }),
+  changeStatus: (id: string, status: "active" | "suspended", reason: string) =>
+    apiFetch<{ user: AdminAccount }>(`/api/admin/users/${encodeURIComponent(id)}/status`, {
+      method: "POST",
+      body: JSON.stringify({ status, reason }),
+    }),
+  runs: (status = "") => apiFetch<{ runs: AdminRun[] }>(`/api/admin/runs?status=${status}&limit=200`),
+  retryRun: (id: string) =>
+    apiFetch<{ status: string }>(`/api/admin/runs/${encodeURIComponent(id)}/retry`, { method: "POST" }),
+  payments: () => apiFetch<{ payments: AdminPayment[] }>("/api/admin/payments?limit=200"),
+  resetCode: (id: string) =>
+    apiFetch<{ code: string; email: string; expires_in_hours: number }>(
+      `/api/admin/users/${encodeURIComponent(id)}/reset-code`,
+      { method: "POST" },
+    ),
+  activity: (eventType = "") =>
+    apiFetch<{ events: AdminEvent[] }>(`/api/admin/activity?event_type=${eventType}&limit=300`),
+};
+
+// ---------------------------------------------------------------- emailed codes
+
+export type CodePurpose = "login" | "reset" | "verify";
+
+export async function requestEmailCode(purpose: CodePurpose, email = ""): Promise<string> {
+  const res = await apiFetch<{ status: string; message: string }>("/api/auth/code/request", {
+    method: "POST",
+    body: JSON.stringify({ email, purpose }),
+  });
+  return res.message;
+}
+
+export async function loginWithCode(email: string, code: string): Promise<UserAccount> {
+  const res = await apiFetch<{ token: string; user: UserAccount }>("/api/auth/code/login", {
+    method: "POST",
+    body: JSON.stringify({ email, code }),
+  });
+  setAuthSession(res.token, res.user);
+  return res.user;
+}
+
+export async function resetPassword(email: string, code: string, password: string): Promise<UserAccount> {
+  const res = await apiFetch<{ token: string; user: UserAccount }>("/api/auth/password/reset", {
+    method: "POST",
+    body: JSON.stringify({ email, code, password }),
+  });
+  setAuthSession(res.token, res.user);
+  return res.user;
+}
+
+export async function verifyEmail(code: string): Promise<UserAccount> {
+  const res = await apiFetch<{ user: UserAccount }>("/api/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+  updateCachedUser(res.user);
+  return res.user;
+}
+
+// ---------------------------------------------------------------- recovery without email
+
+export async function fetchAuthOptions(): Promise<{ email_codes: boolean }> {
+  try {
+    return await apiFetch<{ email_codes: boolean }>("/api/auth/options");
+  } catch {
+    return { email_codes: false };
+  }
+}
+
+export async function recoverWithKey(
+  email: string,
+  recoveryKey: string,
+  password: string,
+): Promise<{ user: UserAccount; recovery_key: string }> {
+  const res = await apiFetch<{ token: string; user: UserAccount; recovery_key: string }>("/api/auth/password/recover", {
+    method: "POST",
+    body: JSON.stringify({ email, recovery_key: recoveryKey, password }),
+  });
+  setAuthSession(res.token, res.user);
+  return res;
+}
+
+export async function regenerateRecoveryKey(password: string): Promise<{ user: UserAccount; recovery_key: string }> {
+  const res = await apiFetch<{ user: UserAccount; recovery_key: string }>("/api/auth/recovery-key", {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+  updateCachedUser(res.user);
+  return res;
 }

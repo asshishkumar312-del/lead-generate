@@ -41,7 +41,7 @@ const STATIC_COMMANDS = [
     id: "go-pricing",
     group: "Navigation",
     title: "Pricing & Outbound ROI Calculator",
-    subtitle: "Compare Starter, Growth & Agency Scale plans",
+    subtitle: "Credit packs from $5, no subscription",
     href: "/pricing",
     icon: CreditCard,
   },
@@ -197,7 +197,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
         <div className="flex items-center justify-between border-t border-[#ECE9E0] bg-[#FAF9F5] px-4 py-2 font-mono text-[10.5px] text-[#7C8190]">
           <span>Press ESC to close</span>
-          <span>Vantage Quick Jump</span>
+          <span>Toolyconvert Leads Quick Jump</span>
         </div>
       </div>
     </div>

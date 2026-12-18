@@ -1,7 +1,7 @@
 export type FreshnessMode = "fast_directory" | "balanced_crawl" | "deep_crawl";
 export type LeadStatus = "new" | "qualified" | "contacted" | "replied" | "archived";
 export type OutreachChannel = "whatsapp" | "email";
-export type PlanId = "free_trial" | "starter" | "growth" | "agency_scale";
+export type PlanId = "free_trial" | "credits" | "starter" | "growth" | "agency_scale";
 
 export interface UserAccount {
   id: string;
@@ -18,6 +18,9 @@ export interface UserAccount {
   can_deep_scan: boolean;
   billing_status: string;
   created_at: string;
+  is_admin?: boolean;
+  email_verified?: boolean;
+  has_recovery_key?: boolean;
 }
 
 export interface CategoryOption {
@@ -155,4 +158,144 @@ export interface CrawlRunDetail extends CrawlRunSummary {
   viewer_credits_remaining?: number;
   viewer_can_export_xlsx?: boolean;
   viewer_can_deep_scan?: boolean;
+}
+
+export type Currency = "INR" | "USD";
+
+export interface CreditPack {
+  id: "starter" | "growth" | "agency";
+  label: string;
+  credits: number;
+  blurb: string;
+  popular: boolean;
+  /** Major units, e.g. 199 (rupees) or 5 (dollars). */
+  prices: Record<Currency, number>;
+}
+
+export interface BillingInfo {
+  packs: CreditPack[];
+  currencies: Currency[];
+  checkout_enabled: boolean;
+  test_mode: boolean;
+  free_signup_credits: number;
+  free_unlocked_per_search: number;
+  guest_max_leads: number;
+}
+
+export interface PaymentRecord {
+  id: string;
+  pack_id: string;
+  credits: number;
+  amount: number;
+  currency: Currency;
+  status: "paid" | "failed";
+  razorpay_payment_id: string | null;
+  created_at: string;
+  paid_at: string | null;
+}
+
+// ---------------------------------------------------------------- super admin
+
+export interface AdminOverview {
+  users: { total: number; new_24h: number; new_7d: number; active_7d: number; paying: number; suspended: number };
+  searches: {
+    last_24h: number;
+    last_7d: number;
+    guest_7d: number;
+    failed_7d: number;
+    queued_now: number;
+    running_now: number;
+    avg_seconds_7d: number;
+    leads_found_7d: number;
+  };
+  revenue: {
+    last_30d: Record<string, number>;
+    all_time: Record<string, number>;
+    orders_paid_30d: number;
+    test_orders_paid: number;
+  };
+  credits: { granted: number; used: number };
+}
+
+export interface AdminUserRow {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  plan: string;
+  role: string;
+  status: string;
+  credits_total: number;
+  credits_used: number;
+  billing_status: string;
+  created_at: string | null;
+  last_seen_at: string | null;
+  searches: number;
+  last_search_at: string | null;
+  paid_orders: number;
+}
+
+export interface AdminAccount {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  plan: string;
+  role: string;
+  status: string;
+  suspended_reason: string | null;
+  credits_total: number;
+  credits_used: number;
+  credits_remaining: number;
+  billing_status: string;
+  created_at: string | null;
+  last_login_at: string | null;
+  last_seen_at: string | null;
+}
+
+export interface AdminRun {
+  id: string;
+  category: string;
+  custom_keyword: string;
+  city: string;
+  area: string;
+  country: string;
+  target_count: number;
+  freshness_mode: string;
+  status: string;
+  error_message: string | null;
+  credits_charged: number;
+  attempts: number;
+  created_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  user_id: string | null;
+  user_email: string | null;
+  lead_count: number;
+}
+
+export interface AdminPayment {
+  id: string;
+  pack_id: string;
+  credits: number;
+  amount: number;
+  currency: string;
+  status: string;
+  is_test: boolean;
+  razorpay_order_id: string;
+  razorpay_payment_id: string | null;
+  created_at: string | null;
+  paid_at: string | null;
+  user_id: string;
+  user_email: string;
+}
+
+export interface AdminEvent {
+  id: number;
+  event_type: string;
+  detail: Record<string, unknown> | null;
+  created_at: string | null;
+  user_id: string | null;
+  user_email: string | null;
+  actor_email: string | null;
 }

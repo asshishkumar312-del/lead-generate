@@ -33,9 +33,9 @@ const CHAPTERS: VideoChapter[] = [
     timeRange: "00:00",
     durationSec: 10,
     title: "1. Pick Niche & Offer",
-    subtitle: "Tell Vantage what business you sell to",
+    subtitle: "Tell Toolyconvert Leads what business you sell to",
     caption:
-      "Select an industry like Restaurants or Dental Clinics and enter what you're pitching — Vantage tailors every message automatically.",
+      "Select an industry like Restaurants or Dental Clinics and enter what you're pitching — Toolyconvert Leads tailors every message automatically.",
   },
   {
     id: 1,
@@ -50,10 +50,10 @@ const CHAPTERS: VideoChapter[] = [
     id: 2,
     timeRange: "00:20",
     durationSec: 10,
-    title: "3. Build Verified Lead Sheet",
+    title: "3. Build Your Lead Sheet",
     subtitle: "Extract phones, emails & owner contacts",
     caption:
-      "Vantage scans live business listings and company sites, organizing every phone, email, and Lead Score into a clean sheet.",
+      "Toolyconvert Leads scans live business listings and company sites, organizing every phone, email, and Lead Score into a clean sheet.",
   },
   {
     id: 3,
@@ -281,7 +281,7 @@ export function HowItWorksVideoPlayer() {
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="font-mono text-[11px] font-semibold uppercase text-emerald-700">
-                          Step 03 · Verified Lead Sheet
+                          Step 03 · Ready Lead Sheet
                         </span>
                         <h3 className="text-[20px] font-bold text-[#111216]">
                           Contacts &amp; Approach Signals Extracted Live
@@ -439,7 +439,7 @@ export function HowItWorksVideoPlayer() {
           },
           {
             title: "For B2B SaaS & Suppliers",
-            desc: "Build city-by-city prospect lists for restaurants, clinics, gyms, or hotels with verified phone numbers and public emails.",
+            desc: "Build city-by-city prospect lists for restaurants, clinics, gyms, or hotels with public phone numbers and emails.",
           },
           {
             title: "For WhatsApp & Email Teams",

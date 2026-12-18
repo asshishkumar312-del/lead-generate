@@ -1,568 +1,418 @@
+"""Data access for Toolyconvert Leads.
+
+MySQL 8.4 is the main database (same setup as Toolyconvert Studio): set
+DATABASE_URL to the runtime user's URL. Schema changes are Alembic migrations
+(backend/migrations), run separately with the migration user.
+
+Without DATABASE_URL the same tables are created in a local SQLite file
+(data/leads.db) so the app still runs with no setup. On Vercel with a Blob
+token, the original Blob storage in storage_blob.py is used instead.
+
+Every function takes and returns *public* ids (UUID strings). Internal numeric
+ids never leave this module. Datetimes are returned as ISO-8601 UTC strings.
+"""
+
 from __future__ import annotations
 
 import hashlib
-import json
+import hmac
 import os
-import sqlite3
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-DB_PATH = (
-    Path("/tmp/vantage_leads.db")
-    if os.getenv("VERCEL")
-    else Path(__file__).resolve().parent / "data" / "leads.db"
-)
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 USE_BLOB = bool(os.getenv("BLOB_READ_WRITE_TOKEN") or os.getenv("BLOB_STORE_ID"))
 
-_MEM_RUNS: dict[str, dict[str, Any]] = {}
-_MEM_LEAD_TO_RUN: dict[str, str] = {}
-_STARTED_RUNS: set[str] = set()
-_MEM_USERS: dict[str, dict[str, Any]] = {}
-_MEM_EMAIL_TO_USER: dict[str, str] = {}
+if USE_BLOB:  # pragma: no cover - Vercel only
+    from storage_blob import *  # noqa: F401,F403
+    from storage_blob import utc_now  # noqa: F401
+else:
+    import threading
+    from datetime import timedelta
 
+    from sqlalchemy import String, and_, case, create_engine, delete, event, func, insert, or_, select, update
+    from sqlalchemy import text as text_unit
+    from sqlalchemy.engine import Engine, RowMapping
+    from sqlalchemy.exc import IntegrityError
 
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def _blob_sync():
-    from vercel.blob import sync as blob_sync
-    return blob_sync
-
-
-def _blob_put_json(pathname: str, payload: Any) -> None:
-    b = _blob_sync()
-    raw = json.dumps(payload).encode("utf-8")
-    b.put_blob(
-        pathname,
-        raw,
-        access="public",
-        content_type="application/json",
-        add_random_suffix=False,
-        allow_overwrite=True,
-        cache_control_max_age=0,
+    from db_schema import (
+        activity_events,
+        billing_events,
+        email_codes,
+        mail_log,
+        guest_trials,
+        http_cache,
+        rate_slots,
+        leads,
+        metadata,
+        outreach_events,
+        payment_orders,
+        search_runs,
+        users,
     )
 
+    DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+    SQLITE_PATH = Path(__file__).resolve().parent / "data" / "leads.db"
 
-def _blob_get_json(pathname: str) -> Optional[Any]:
-    b = _blob_sync()
-    try:
-        res = b.get_blob(pathname, access="public")
-        return json.loads(res.body.decode("utf-8"))
-    except Exception:
-        return None
-
-
-def get_conn() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA foreign_keys=ON;")
-    return conn
-
-
-def init_db() -> None:
-    if USE_BLOB:
-        return
-    conn = get_conn()
-    try:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS runs (
-                id TEXT PRIMARY KEY,
-                category TEXT NOT NULL,
-                custom_keyword TEXT DEFAULT '',
-                country TEXT NOT NULL,
-                city TEXT NOT NULL,
-                area TEXT DEFAULT '',
-                radius_km INTEGER DEFAULT 6,
-                target_count INTEGER DEFAULT 25,
-                freshness_mode TEXT DEFAULT 'balanced_crawl',
-                require_phone_or_email INTEGER DEFAULT 0,
-                only_missing_website INTEGER DEFAULT 0,
-                pitch_goal TEXT NOT NULL,
-                sender_name TEXT DEFAULT '',
-                sender_company TEXT DEFAULT '',
-                resolved_location TEXT DEFAULT '',
-                status TEXT DEFAULT 'queued',
-                progress_pct INTEGER DEFAULT 0,
-                current_stage TEXT DEFAULT 'Initializing',
-                logs_json TEXT DEFAULT '[]',
-                error_message TEXT DEFAULT '',
-                created_at TEXT NOT NULL,
-                completed_at TEXT,
-                user_id TEXT DEFAULT '',
-                credits_charged INTEGER DEFAULT 0
-            );
-
-            CREATE TABLE IF NOT EXISTS users (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                company TEXT DEFAULT '',
-                email TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL,
-                plan TEXT DEFAULT 'free_trial',
-                credits_total INTEGER DEFAULT 25,
-                credits_used INTEGER DEFAULT 0,
-                billing_status TEXT DEFAULT 'trial',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS leads (
-                id TEXT PRIMARY KEY,
-                run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
-                business_name TEXT NOT NULL,
-                category TEXT NOT NULL,
-                sub_category TEXT DEFAULT '',
-                contact_name TEXT DEFAULT '',
-                phone TEXT DEFAULT '',
-                whatsapp_number TEXT DEFAULT '',
-                email TEXT DEFAULT '',
-                website TEXT DEFAULT '',
-                address TEXT DEFAULT '',
-                area TEXT DEFAULT '',
-                city TEXT DEFAULT '',
-                country TEXT DEFAULT '',
-                lat REAL,
-                lon REAL,
-                opening_hours TEXT DEFAULT '',
-                instagram TEXT DEFAULT '',
-                linkedin TEXT DEFAULT '',
-                facebook TEXT DEFAULT '',
-                lead_score INTEGER DEFAULT 50,
-                signals_json TEXT DEFAULT '[]',
-                approach_strategy TEXT DEFAULT '',
-                recommended_channel TEXT DEFAULT 'email',
-                personalized_email_subject TEXT DEFAULT '',
-                personalized_email_body TEXT DEFAULT '',
-                personalized_whatsapp TEXT DEFAULT '',
-                status TEXT DEFAULT 'new',
-                notes TEXT DEFAULT '',
-                source TEXT DEFAULT 'Public Business Directory',
-                crawled_at TEXT NOT NULL,
-                last_contacted_at TEXT
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_leads_run_id ON leads(run_id);
-            CREATE INDEX IF NOT EXISTS idx_leads_score ON leads(lead_score DESC);
-
-            CREATE TABLE IF NOT EXISTS outreach_events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
-                channel TEXT NOT NULL,
-                recipient TEXT NOT NULL,
-                subject TEXT DEFAULT '',
-                message TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-            """
-        )
-        for col_sql in (
-            "ALTER TABLE runs ADD COLUMN user_id TEXT DEFAULT ''",
-            "ALTER TABLE runs ADD COLUMN credits_charged INTEGER DEFAULT 0",
-        ):
-            try:
-                conn.execute(col_sql)
-            except sqlite3.OperationalError:
-                pass
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def mark_run_started(run_id: str) -> bool:
-    """Returns True if this process hasn't started the crawl yet."""
-    if run_id in _STARTED_RUNS:
-        return False
-    _STARTED_RUNS.add(run_id)
-    return True
-
-
-def create_run(run_data: dict[str, Any]) -> None:
-    if USE_BLOB:
-        record = {
-            "id": run_data["id"],
-            "category": run_data["category"],
-            "custom_keyword": run_data.get("custom_keyword", ""),
-            "country": run_data["country"],
-            "city": run_data["city"],
-            "area": run_data.get("area", ""),
-            "radius_km": run_data.get("radius_km", 6),
-            "target_count": run_data.get("target_count", 25),
-            "freshness_mode": run_data.get("freshness_mode", "balanced_crawl"),
-            "require_phone_or_email": bool(run_data.get("require_phone_or_email")),
-            "only_missing_website": bool(run_data.get("only_missing_website")),
-            "pitch_goal": run_data["pitch_goal"],
-            "sender_name": run_data.get("sender_name", ""),
-            "sender_company": run_data.get("sender_company", ""),
-            "resolved_location": run_data.get("resolved_location", ""),
-            "status": run_data.get("status", "queued"),
-            "progress_pct": run_data.get("progress_pct", 0),
-            "current_stage": run_data.get("current_stage", "Queued"),
-            "logs": list(run_data.get("logs", [])),
-            "error_message": "",
-            "created_at": run_data["created_at"],
-            "completed_at": None,
-            "user_id": run_data.get("user_id", ""),
-            "credits_charged": 0,
-            "leads": [],
-            "request_payload": run_data.get("request_payload"),
-        }
-        _MEM_RUNS[record["id"]] = record
-        _blob_put_json(f"vantage/runs/{record['id']}.json", record)
-        return
-
-    conn = get_conn()
-    try:
-        conn.execute(
-            """
-            INSERT INTO runs (
-                id, category, custom_keyword, country, city, area, radius_km,
-                target_count, freshness_mode, require_phone_or_email, only_missing_website,
-                pitch_goal, sender_name, sender_company, resolved_location,
-                status, progress_pct, current_stage, logs_json, created_at, user_id, credits_charged
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-            """,
-            (
-                run_data["id"],
-                run_data["category"],
-                run_data.get("custom_keyword", ""),
-                run_data["country"],
-                run_data["city"],
-                run_data.get("area", ""),
-                run_data.get("radius_km", 6),
-                run_data.get("target_count", 25),
-                run_data.get("freshness_mode", "balanced_crawl"),
-                1 if run_data.get("require_phone_or_email") else 0,
-                1 if run_data.get("only_missing_website") else 0,
-                run_data["pitch_goal"],
-                run_data.get("sender_name", ""),
-                run_data.get("sender_company", ""),
-                run_data.get("resolved_location", ""),
-                run_data.get("status", "queued"),
-                run_data.get("progress_pct", 0),
-                run_data.get("current_stage", "Queued"),
-                json.dumps(run_data.get("logs", [])),
-                run_data["created_at"],
-                run_data.get("user_id", ""),
-            ),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def update_run_progress(
-    run_id: str,
-    *,
-    status: Optional[str] = None,
-    progress_pct: Optional[int] = None,
-    current_stage: Optional[str] = None,
-    log_line: Optional[str] = None,
-    resolved_location: Optional[str] = None,
-    error_message: Optional[str] = None,
-    completed_at: Optional[str] = None,
-) -> None:
-    if USE_BLOB:
-        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
-        if not run:
-            return
-        _MEM_RUNS[run_id] = run
-        logs = run.get("logs") or []
-        if log_line:
-            logs.append({"ts": utc_now(), "message": log_line})
-            run["logs"] = logs[-80:]
-        if status is not None:
-            run["status"] = status
-        if progress_pct is not None:
-            run["progress_pct"] = progress_pct
-        if current_stage is not None:
-            run["current_stage"] = current_stage
-        if resolved_location is not None:
-            run["resolved_location"] = resolved_location
-        if error_message is not None:
-            run["error_message"] = error_message
-        if completed_at is not None:
-            run["completed_at"] = completed_at
-
-        if status in ("completed", "failed"):
-            _blob_put_json(f"vantage/runs/{run_id}.json", run)
-        return
-
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT logs_json FROM runs WHERE id = ?", (run_id,)).fetchone()
-        if not row:
-            return
-        logs = json.loads(row["logs_json"] or "[]")
-        if log_line:
-            logs.append({"ts": utc_now(), "message": log_line})
-            logs = logs[-80:]
-
-        fields: list[str] = ["logs_json = ?"]
-        params: list[Any] = [json.dumps(logs)]
-
-        if status is not None:
-            fields.append("status = ?")
-            params.append(status)
-        if progress_pct is not None:
-            fields.append("progress_pct = ?")
-            params.append(progress_pct)
-        if current_stage is not None:
-            fields.append("current_stage = ?")
-            params.append(current_stage)
-        if resolved_location is not None:
-            fields.append("resolved_location = ?")
-            params.append(resolved_location)
-        if error_message is not None:
-            fields.append("error_message = ?")
-            params.append(error_message)
-        if completed_at is not None:
-            fields.append("completed_at = ?")
-            params.append(completed_at)
-
-        params.append(run_id)
-        conn.execute(f"UPDATE runs SET {', '.join(fields)} WHERE id = ?", params)
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def insert_leads(leads: list[dict[str, Any]]) -> None:
-    if not leads:
-        return
-    if USE_BLOB:
-        run_id = leads[0]["run_id"]
-        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
-        if not run:
-            return
-        hydrated = []
-        for item in leads:
-            lead_copy = {**item}
-            lead_copy.setdefault("status", "new")
-            lead_copy.setdefault("notes", "")
-            lead_copy.setdefault("last_contacted_at", None)
-            lead_copy.setdefault("outreach_events", [])
-            hydrated.append(lead_copy)
-            _MEM_LEAD_TO_RUN[item["id"]] = run_id
-            _blob_put_json(f"vantage/leads/{item['id']}.json", {"run_id": run_id})
-        run["leads"] = hydrated
-        _MEM_RUNS[run_id] = run
-        _blob_put_json(f"vantage/runs/{run_id}.json", run)
-        return
-
-    conn = get_conn()
-    try:
-        conn.executemany(
-            """
-            INSERT OR REPLACE INTO leads (
-                id, run_id, business_name, category, sub_category, contact_name,
-                phone, whatsapp_number, email, website, address, area, city, country,
-                lat, lon, opening_hours, instagram, linkedin, facebook,
-                lead_score, signals_json, approach_strategy, recommended_channel,
-                personalized_email_subject, personalized_email_body, personalized_whatsapp,
-                status, notes, source, crawled_at, last_contacted_at
-            ) VALUES (
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    def _make_engine() -> Engine:
+        if DATABASE_URL:
+            return create_engine(
+                DATABASE_URL,
+                pool_pre_ping=True,
+                pool_recycle=1800,
+                pool_size=5,
+                max_overflow=5,
             )
-            """,
-            [
-                (
-                    item["id"],
-                    item["run_id"],
-                    item["business_name"],
-                    item["category"],
-                    item.get("sub_category", ""),
-                    item.get("contact_name", ""),
-                    item.get("phone", ""),
-                    item.get("whatsapp_number", ""),
-                    item.get("email", ""),
-                    item.get("website", ""),
-                    item.get("address", ""),
-                    item.get("area", ""),
-                    item.get("city", ""),
-                    item.get("country", ""),
-                    item.get("lat"),
-                    item.get("lon"),
-                    item.get("opening_hours", ""),
-                    item.get("instagram", ""),
-                    item.get("linkedin", ""),
-                    item.get("facebook", ""),
-                    item.get("lead_score", 50),
-                    json.dumps(item.get("signals", [])),
-                    item.get("approach_strategy", ""),
-                    item.get("recommended_channel", "email"),
-                    item.get("personalized_email_subject", ""),
-                    item.get("personalized_email_body", ""),
-                    item.get("personalized_whatsapp", ""),
-                    item.get("status", "new"),
-                    item.get("notes", ""),
-                    item.get("source", "Public Business Directory"),
-                    item["crawled_at"],
-                    item.get("last_contacted_at"),
-                )
-                for item in leads
-            ],
-        )
-        conn.commit()
-    finally:
-        conn.close()
+        SQLITE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        eng = create_engine(f"sqlite:///{SQLITE_PATH}", connect_args={"check_same_thread": False})
 
+        @event.listens_for(eng, "connect")
+        def _sqlite_pragmas(dbapi_conn, _record):  # type: ignore[no-untyped-def]
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA journal_mode=WAL;")
+            cur.execute("PRAGMA foreign_keys=ON;")
+            cur.close()
 
-def _hydrate_lead(row: sqlite3.Row) -> dict[str, Any]:
-    d = dict(row)
-    d["signals"] = json.loads(d.pop("signals_json", "[]") or "[]")
-    return d
+        return eng
 
+    engine: Engine = _make_engine()
+    IS_MYSQL = engine.dialect.name in ("mysql", "mariadb")
 
-def _hydrate_run(row: sqlite3.Row, lead_count: Optional[int] = None) -> dict[str, Any]:
-    d = dict(row)
-    d["logs"] = json.loads(d.pop("logs_json", "[]") or "[]")
-    d["require_phone_or_email"] = bool(d.get("require_phone_or_email"))
-    d["only_missing_website"] = bool(d.get("only_missing_website"))
-    if lead_count is not None:
-        d["lead_count"] = lead_count
-    return d
+    _STARTED_RUNS: set[str] = set()
 
+    # ------------------------------------------------------------------ helpers
 
-def get_run(run_id: str) -> Optional[dict[str, Any]]:
-    if USE_BLOB:
-        run = _MEM_RUNS.get(run_id)
-        if not run:
-            run = _blob_get_json(f"vantage/runs/{run_id}.json")
-            if run:
-                _MEM_RUNS[run_id] = run
-        if not run:
+    def utc_now() -> str:
+        return datetime.now(timezone.utc).isoformat()
+
+    def _now() -> datetime:
+        return datetime.now(timezone.utc).replace(tzinfo=None)
+
+    def _to_dt(value: Any) -> Optional[datetime]:
+        """ISO string or datetime -> naive UTC datetime (what DATETIME stores)."""
+        if value is None or value == "":
             return None
-        out = {k: v for k, v in run.items() if k != "request_payload"}
-        out["lead_count"] = len(out.get("leads", []))
+        if isinstance(value, datetime):
+            dt = value
+        else:
+            try:
+                dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            except ValueError:
+                return _now()
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
+
+    def _iso(value: Any) -> Optional[str]:
+        if value is None:
+            return None
+        if isinstance(value, datetime):
+            return value.replace(tzinfo=timezone.utc).isoformat()
+        return str(value)
+
+    def _clip(table, values: dict[str, Any]) -> dict[str, Any]:  # type: ignore[no-untyped-def]
+        """Trim strings to their column length so strict MySQL never rejects a row."""
+        out: dict[str, Any] = {}
+        for key, val in values.items():
+            col = table.c.get(key)
+            if col is not None and isinstance(val, str) and isinstance(col.type, String):
+                length = getattr(col.type, "length", None)
+                if length and len(val) > length:
+                    val = val[:length]
+            out[key] = val
         return out
 
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-        if not row:
+    def _new_public_id() -> str:
+        return str(uuid.uuid4())
+
+    def _user_pk(conn, public_id: str) -> Optional[int]:  # type: ignore[no-untyped-def]
+        if not public_id:
             return None
-        leads_rows = conn.execute(
-            "SELECT * FROM leads WHERE run_id = ? ORDER BY lead_score DESC, business_name ASC",
-            (run_id,),
-        ).fetchall()
-        run_dict = _hydrate_run(row, lead_count=len(leads_rows))
-        run_dict["leads"] = [_hydrate_lead(r) for r in leads_rows]
-        return run_dict
-    finally:
-        conn.close()
+        return conn.execute(select(users.c.id).where(users.c.public_id == public_id)).scalar()
 
+    def _run_pk(conn, public_id: str) -> Optional[int]:  # type: ignore[no-untyped-def]
+        return conn.execute(select(search_runs.c.id).where(search_runs.c.public_id == public_id)).scalar()
 
-def get_run_request_payload(run_id: str) -> Optional[dict[str, Any]]:
-    if USE_BLOB:
-        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
-        return (run or {}).get("request_payload")
-    return None
+    def _lead_pk(conn, public_id: str) -> Optional[int]:  # type: ignore[no-untyped-def]
+        return conn.execute(select(leads.c.id).where(leads.c.public_id == public_id)).scalar()
 
+    # ------------------------------------------------------------------ setup
 
-def list_runs(limit: int = 20) -> list[dict[str, Any]]:
-    if USE_BLOB:
-        runs_map: dict[str, dict[str, Any]] = {}
-        for rid, r in _MEM_RUNS.items():
-            runs_map[rid] = r
+    def init_db() -> None:
+        """SQLite fallback: create tables. MySQL: only check migrations ran."""
+        if not IS_MYSQL:
+            metadata.create_all(engine)
+            return
         try:
-            b = _blob_sync()
-            for item in b.query_blobs(prefix="vantage/runs/", page_size=50):
-                rid = item.pathname.split("/")[-1].replace(".json", "")
-                if rid not in runs_map:
-                    data = _blob_get_json(item.pathname)
-                    if data:
-                        runs_map[rid] = data
-                        _MEM_RUNS[rid] = data
-        except Exception:
-            pass
-        summaries = []
-        for r in runs_map.values():
-            s = {k: v for k, v in r.items() if k not in ("leads", "request_payload")}
-            s["lead_count"] = len(r.get("leads", []))
-            summaries.append(s)
-        summaries.sort(key=lambda x: x.get("created_at", ""), reverse=True)
-        return summaries[:limit]
+            with engine.connect() as conn:
+                conn.execute(select(func.count()).select_from(users))
+        except Exception as exc:  # pragma: no cover - startup guidance
+            raise RuntimeError(
+                "Database tables are missing. Run the migrations first: "
+                "cd backend; .venv/Scripts/python -m alembic upgrade head"
+            ) from exc
 
-    conn = get_conn()
-    try:
-        rows = conn.execute(
-            """
-            SELECT r.*, COUNT(l.id) AS lead_count
-            FROM runs r
-            LEFT JOIN leads l ON l.run_id = r.id
-            GROUP BY r.id
-            ORDER BY r.created_at DESC
-            LIMIT ?
-            """,
-            (limit,),
-        ).fetchall()
-        return [_hydrate_run(r, lead_count=r["lead_count"]) for r in rows]
-    finally:
-        conn.close()
+    def mark_run_started(run_id: str) -> bool:
+        """Returns True if this process hasn't started the crawl yet."""
+        if run_id in _STARTED_RUNS:
+            return False
+        _STARTED_RUNS.add(run_id)
+        return True
 
+    # ------------------------------------------------------------------ runs
 
-def get_lead(lead_id: str) -> Optional[dict[str, Any]]:
-    if USE_BLOB:
-        run_id = _MEM_LEAD_TO_RUN.get(lead_id)
-        if not run_id:
-            meta = _blob_get_json(f"vantage/leads/{lead_id}.json")
-            if meta:
-                run_id = meta.get("run_id")
-        run = (_MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")) if run_id else None
-        if not run:
-            for r in list_runs(limit=25):
-                full = get_run(r["id"])
-                if full and any(l["id"] == lead_id for l in full.get("leads", [])):
-                    run = full
-                    break
-        if not run:
-            return None
-        for l in run.get("leads", []):
-            if l["id"] == lead_id:
-                lead = {**l}
-                lead["run_context"] = {
-                    "id": run["id"],
-                    "category": run["category"],
-                    "city": run["city"],
-                    "country": run["country"],
-                    "pitch_goal": run["pitch_goal"],
-                    "sender_name": run.get("sender_name", ""),
-                    "sender_company": run.get("sender_company", ""),
-                }
-                return lead
-        return None
+    _RUN_COLS = [c for c in search_runs.c if c.name not in ("id", "user_id", "public_id", "request_payload")]
 
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
-        if not row:
-            return None
-        lead = _hydrate_lead(row)
-        events = conn.execute(
-            "SELECT * FROM outreach_events WHERE lead_id = ? ORDER BY created_at DESC",
-            (lead_id,),
-        ).fetchall()
-        lead["outreach_events"] = [dict(e) for e in events]
-        run_row = conn.execute(
-            "SELECT id, category, city, country, pitch_goal, sender_name, sender_company FROM runs WHERE id = ?",
-            (lead["run_id"],),
-        ).fetchone()
-        if run_row:
-            lead["run_context"] = dict(run_row)
+    def _run_select():  # type: ignore[no-untyped-def]
+        return select(
+            search_runs.c.id.label("_pk"),
+            search_runs.c.public_id.label("id"),
+            func.coalesce(users.c.public_id, "").label("user_id"),
+            *_RUN_COLS,
+        ).select_from(search_runs.outerjoin(users, users.c.id == search_runs.c.user_id))
+
+    def _hydrate_run(row: RowMapping, lead_count: Optional[int] = None) -> dict[str, Any]:
+        d = dict(row)
+        d.pop("_pk", None)
+        d["logs"] = d.get("logs") or []
+        d["require_phone_or_email"] = bool(d.get("require_phone_or_email"))
+        d["only_missing_website"] = bool(d.get("only_missing_website"))
+        for key in ("created_at", "completed_at", "updated_at"):
+            d[key] = _iso(d.get(key))
+        if lead_count is not None:
+            d["lead_count"] = int(lead_count)
+        return d
+
+    def create_run(run_data: dict[str, Any]) -> None:
+        now = _now()
+        with engine.begin() as conn:
+            values = {
+                "public_id": run_data["id"],
+                "user_id": _user_pk(conn, run_data.get("user_id", "")),
+                "category": run_data["category"],
+                "custom_keyword": run_data.get("custom_keyword", "") or "",
+                "country": run_data["country"],
+                "city": run_data["city"],
+                "area": run_data.get("area", "") or "",
+                "radius_km": run_data.get("radius_km", 6),
+                "target_count": run_data.get("target_count", 25),
+                "freshness_mode": run_data.get("freshness_mode", "balanced_crawl"),
+                "require_phone_or_email": bool(run_data.get("require_phone_or_email")),
+                "only_missing_website": bool(run_data.get("only_missing_website")),
+                "pitch_goal": run_data["pitch_goal"],
+                "sender_name": run_data.get("sender_name", "") or "",
+                "sender_company": run_data.get("sender_company", "") or "",
+                "resolved_location": run_data.get("resolved_location", "") or "",
+                "status": run_data.get("status", "queued"),
+                "progress_pct": run_data.get("progress_pct", 0),
+                "current_stage": run_data.get("current_stage", "Queued"),
+                "logs": run_data.get("logs", []),
+                "request_payload": run_data.get("request_payload"),
+                "credits_charged": 0,
+                "created_at": _to_dt(run_data.get("created_at")) or now,
+                "updated_at": now,
+            }
+            conn.execute(insert(search_runs).values(**_clip(search_runs, values)))
+
+    def update_run_progress(
+        run_id: str,
+        *,
+        status: Optional[str] = None,
+        progress_pct: Optional[int] = None,
+        current_stage: Optional[str] = None,
+        log_line: Optional[str] = None,
+        resolved_location: Optional[str] = None,
+        error_message: Optional[str] = None,
+        completed_at: Optional[str] = None,
+    ) -> None:
+        with engine.begin() as conn:
+            row = conn.execute(
+                select(search_runs.c.id, search_runs.c.logs).where(search_runs.c.public_id == run_id)
+            ).first()
+            if not row:
+                return
+            values: dict[str, Any] = {"updated_at": _now()}
+            if log_line:
+                logs = list(row.logs or [])
+                logs.append({"ts": utc_now(), "message": log_line})
+                values["logs"] = logs[-80:]
+            if status is not None:
+                values["status"] = status
+            if progress_pct is not None:
+                values["progress_pct"] = progress_pct
+            if current_stage is not None:
+                values["current_stage"] = current_stage
+            if resolved_location is not None:
+                values["resolved_location"] = resolved_location
+            if error_message is not None:
+                values["error_message"] = error_message
+            if completed_at is not None:
+                values["completed_at"] = _to_dt(completed_at)
+            conn.execute(update(search_runs).where(search_runs.c.id == row.id).values(**_clip(search_runs, values)))
+
+    def get_run(run_id: str) -> Optional[dict[str, Any]]:
+        with engine.connect() as conn:
+            row = conn.execute(_run_select().where(search_runs.c.public_id == run_id)).mappings().first()
+            if not row:
+                return None
+            lead_rows = conn.execute(
+                _lead_select()
+                .where(leads.c.run_id == row["_pk"])
+                .order_by(leads.c.lead_score.desc(), leads.c.business_name.asc())
+            ).mappings().all()
+        run = _hydrate_run(row, lead_count=len(lead_rows))
+        run["leads"] = [_hydrate_lead(r) for r in lead_rows]
+        return run
+
+    def get_run_request_payload(run_id: str) -> Optional[dict[str, Any]]:
+        with engine.connect() as conn:
+            return conn.execute(
+                select(search_runs.c.request_payload).where(search_runs.c.public_id == run_id)
+            ).scalar()
+
+    def list_runs(limit: int = 20, *, user_id: Optional[str] = None) -> list[dict[str, Any]]:
+        """Newest runs. With user_id, only that account's runs."""
+        lead_count = (
+            select(func.count(leads.c.id)).where(leads.c.run_id == search_runs.c.id).scalar_subquery()
+        )
+        stmt = _run_select().add_columns(lead_count.label("lead_count"))
+        if user_id is not None:
+            stmt = stmt.where(users.c.public_id == user_id)
+        stmt = stmt.order_by(search_runs.c.created_at.desc()).limit(limit)
+        with engine.connect() as conn:
+            rows = conn.execute(stmt).mappings().all()
+        out = []
+        for r in rows:
+            d = dict(r)
+            count = d.pop("lead_count", 0)
+            out.append(_hydrate_run(d, lead_count=count))
+        return out
+
+    # ------------------------------------------------------------------ leads
+
+    _LEAD_COLS = [c for c in leads.c if c.name not in ("id", "public_id", "run_id")]
+
+    def _lead_select():  # type: ignore[no-untyped-def]
+        return select(
+            leads.c.id.label("_pk"),
+            leads.c.public_id.label("id"),
+            search_runs.c.public_id.label("run_id"),
+            *_LEAD_COLS,
+        ).select_from(leads.join(search_runs, search_runs.c.id == leads.c.run_id))
+
+    def _hydrate_lead(row: RowMapping) -> dict[str, Any]:
+        d = dict(row)
+        d.pop("_pk", None)
+        d["signals"] = d.get("signals") or []
+        for key in ("approach_strategy", "personalized_email_body", "personalized_whatsapp", "notes"):
+            d[key] = d.get(key) or ""
+        for key in ("crawled_at", "last_contacted_at", "created_at", "updated_at"):
+            d[key] = _iso(d.get(key))
+        return d
+
+    def _lead_values(item: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "business_name": item["business_name"],
+            "category": item["category"],
+            "sub_category": item.get("sub_category", "") or "",
+            "contact_name": item.get("contact_name", "") or "",
+            "phone": item.get("phone", "") or "",
+            "whatsapp_number": item.get("whatsapp_number", "") or "",
+            "email": item.get("email", "") or "",
+            "website": item.get("website", "") or "",
+            "address": item.get("address", "") or "",
+            "area": item.get("area", "") or "",
+            "city": item.get("city", "") or "",
+            "country": item.get("country", "") or "",
+            "lat": item.get("lat"),
+            "lon": item.get("lon"),
+            "opening_hours": item.get("opening_hours", "") or "",
+            "instagram": item.get("instagram", "") or "",
+            "linkedin": item.get("linkedin", "") or "",
+            "facebook": item.get("facebook", "") or "",
+            "lead_score": int(item.get("lead_score", 50) or 0),
+            "signals": item.get("signals", []) or [],
+            "approach_strategy": item.get("approach_strategy", "") or "",
+            "recommended_channel": item.get("recommended_channel", "email") or "email",
+            "personalized_email_subject": item.get("personalized_email_subject", "") or "",
+            "personalized_email_body": item.get("personalized_email_body", "") or "",
+            "personalized_whatsapp": item.get("personalized_whatsapp", "") or "",
+            "status": item.get("status", "new") or "new",
+            "notes": item.get("notes", "") or "",
+            "source": item.get("source", "Public Business Directory") or "Public Business Directory",
+            "crawled_at": _to_dt(item.get("crawled_at")) or _now(),
+            "last_contacted_at": _to_dt(item.get("last_contacted_at")),
+        }
+
+    def insert_leads(items: list[dict[str, Any]]) -> None:
+        if not items:
+            return
+        now = _now()
+        with engine.begin() as conn:
+            run_pks: dict[str, Optional[int]] = {}
+            for item in items:
+                run_public = item["run_id"]
+                if run_public not in run_pks:
+                    run_pks[run_public] = _run_pk(conn, run_public)
+                run_pk = run_pks[run_public]
+                if run_pk is None:
+                    continue
+                values = _clip(leads, _lead_values(item))
+                existing = _lead_pk(conn, item["id"])
+                if existing:
+                    conn.execute(update(leads).where(leads.c.id == existing).values(**values, updated_at=now))
+                else:
+                    conn.execute(
+                        insert(leads).values(
+                            public_id=item["id"], run_id=run_pk, created_at=now, updated_at=now, **values
+                        )
+                    )
+
+    def get_lead(lead_id: str) -> Optional[dict[str, Any]]:
+        with engine.connect() as conn:
+            row = conn.execute(_lead_select().where(leads.c.public_id == lead_id)).mappings().first()
+            if not row:
+                return None
+            lead = _hydrate_lead(row)
+            events = conn.execute(
+                select(
+                    outreach_events.c.id,
+                    outreach_events.c.channel,
+                    outreach_events.c.recipient,
+                    outreach_events.c.subject,
+                    outreach_events.c.message,
+                    outreach_events.c.created_at,
+                )
+                .where(outreach_events.c.lead_id == row["_pk"])
+                .order_by(outreach_events.c.created_at.desc())
+            ).mappings().all()
+            lead["outreach_events"] = [
+                {**dict(e), "lead_id": lead_id, "created_at": _iso(e["created_at"])} for e in events
+            ]
+            run_row = conn.execute(
+                select(
+                    search_runs.c.public_id.label("id"),
+                    search_runs.c.category,
+                    search_runs.c.city,
+                    search_runs.c.country,
+                    search_runs.c.pitch_goal,
+                    search_runs.c.sender_name,
+                    search_runs.c.sender_company,
+                    func.coalesce(users.c.public_id, "").label("user_id"),
+                )
+                .select_from(search_runs.outerjoin(users, users.c.id == search_runs.c.user_id))
+                .where(search_runs.c.public_id == lead["run_id"])
+            ).mappings().first()
+            if run_row:
+                lead["run_context"] = dict(run_row)
         return lead
-    finally:
-        conn.close()
 
-
-def update_lead(lead_id: str, updates: dict[str, Any]) -> Optional[dict[str, Any]]:
-    allowed = {
+    _LEAD_EDITABLE = {
         "status",
         "contact_name",
         "email",
@@ -572,385 +422,1022 @@ def update_lead(lead_id: str, updates: dict[str, Any]) -> Optional[dict[str, Any
         "personalized_email_body",
         "personalized_whatsapp",
     }
-    clean = {k: v for k, v in updates.items() if k in allowed and v is not None}
-    if not clean:
+
+    def update_lead(lead_id: str, updates: dict[str, Any]) -> Optional[dict[str, Any]]:
+        clean = {k: v for k, v in updates.items() if k in _LEAD_EDITABLE and v is not None}
+        if clean:
+            with engine.begin() as conn:
+                conn.execute(
+                    update(leads)
+                    .where(leads.c.public_id == lead_id)
+                    .values(**_clip(leads, clean), updated_at=_now())
+                )
         return get_lead(lead_id)
 
-    if USE_BLOB:
-        lead = get_lead(lead_id)
-        if not lead:
-            return None
-        run_id = lead["run_id"]
-        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
-        if run:
-            for item in run.get("leads", []):
-                if item["id"] == lead_id:
-                    item.update(clean)
-                    break
-            _MEM_RUNS[run_id] = run
-            _blob_put_json(f"vantage/runs/{run_id}.json", run)
-        return get_lead(lead_id)
-
-    conn = get_conn()
-    try:
-        fields = [f"{k} = ?" for k in clean]
-        params = list(clean.values()) + [lead_id]
-        conn.execute(f"UPDATE leads SET {', '.join(fields)} WHERE id = ?", params)
-        conn.commit()
-    finally:
-        conn.close()
-    return get_lead(lead_id)
-
-
-def log_outreach(
-    lead_id: str,
-    *,
-    channel: str,
-    recipient: str,
-    subject: str,
-    message: str,
-) -> Optional[dict[str, Any]]:
-    now = utc_now()
-    if USE_BLOB:
-        lead = get_lead(lead_id)
-        if not lead:
-            return None
-        run_id = lead["run_id"]
-        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
-        if run:
-            for item in run.get("leads", []):
-                if item["id"] == lead_id:
-                    events = item.setdefault("outreach_events", [])
-                    events.insert(
-                        0,
+    def log_outreach(
+        lead_id: str,
+        *,
+        channel: str,
+        recipient: str,
+        subject: str,
+        message: str,
+    ) -> Optional[dict[str, Any]]:
+        now = _now()
+        with engine.begin() as conn:
+            pk = _lead_pk(conn, lead_id)
+            if pk is None:
+                return None
+            conn.execute(
+                insert(outreach_events).values(
+                    **_clip(
+                        outreach_events,
                         {
-                            "id": len(events) + 1,
-                            "lead_id": lead_id,
+                            "lead_id": pk,
                             "channel": channel,
                             "recipient": recipient,
-                            "subject": subject,
+                            "subject": subject or "",
                             "message": message,
                             "created_at": now,
                         },
                     )
-                    if item.get("status") != "replied":
-                        item["status"] = "contacted"
-                    item["last_contacted_at"] = now
-                    break
-            _MEM_RUNS[run_id] = run
-            _blob_put_json(f"vantage/runs/{run_id}.json", run)
+                )
+            )
+            conn.execute(
+                update(leads)
+                .where(leads.c.id == pk)
+                .values(
+                    status=case((leads.c.status == "replied", "replied"), else_="contacted"),
+                    last_contacted_at=now,
+                    updated_at=now,
+                )
+            )
         return get_lead(lead_id)
 
-    conn = get_conn()
-    try:
-        conn.execute(
-            """
-            INSERT INTO outreach_events (lead_id, channel, recipient, subject, message, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (lead_id, channel, recipient, subject, message, now),
+    def get_existing_business_names(user_id: Optional[str] = None) -> set[str]:
+        """Lower-cased business names this account already has (empty for guests)."""
+        if not user_id:
+            return set()
+        stmt = (
+            select(func.lower(leads.c.business_name))
+            .distinct()
+            .select_from(
+                leads.join(search_runs, search_runs.c.id == leads.c.run_id).join(
+                    users, users.c.id == search_runs.c.user_id
+                )
+            )
+            .where(users.c.public_id == user_id)
         )
-        conn.execute(
-            """
-            UPDATE leads
-            SET status = CASE WHEN status = 'replied' THEN 'replied' ELSE 'contacted' END,
-                last_contacted_at = ?
-            WHERE id = ?
-            """,
-            (now, lead_id),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-    return get_lead(lead_id)
+        with engine.connect() as conn:
+            return {r[0] for r in conn.execute(stmt) if r[0]}
 
+    def bulk_update_lead_status(lead_ids: list[str], status: str) -> int:
+        if not lead_ids:
+            return 0
+        with engine.begin() as conn:
+            res = conn.execute(
+                update(leads).where(leads.c.public_id.in_(lead_ids)).values(status=status, updated_at=_now())
+            )
+            return int(res.rowcount or 0)
 
-def get_existing_business_names() -> set[str]:
-    if USE_BLOB:
-        names: set[str] = set()
-        for r in list_runs(limit=25):
-            full = get_run(r["id"])
-            for l in (full or {}).get("leads", []):
-                if l.get("business_name"):
-                    names.add(l["business_name"].lower())
-        return names
-
-    conn = get_conn()
-    try:
-        rows = conn.execute("SELECT DISTINCT LOWER(business_name) AS bn FROM leads").fetchall()
-        return {r["bn"] for r in rows if r["bn"]}
-    finally:
-        conn.close()
-
-
-def bulk_update_lead_status(lead_ids: list[str], status: str) -> int:
-    if not lead_ids:
-        return 0
-    if USE_BLOB:
-        id_set = set(lead_ids)
-        touched_runs: dict[str, dict[str, Any]] = {}
-        count = 0
-        for lid in lead_ids:
-            lead = get_lead(lid)
-            if not lead:
-                continue
-            rid = lead["run_id"]
-            if rid not in touched_runs:
-                run = _MEM_RUNS.get(rid) or _blob_get_json(f"vantage/runs/{rid}.json")
-                if run:
-                    touched_runs[rid] = run
-        for rid, run in touched_runs.items():
-            for item in run.get("leads", []):
-                if item["id"] in id_set:
-                    item["status"] = status
-                    count += 1
-            _MEM_RUNS[rid] = run
-            _blob_put_json(f"vantage/runs/{rid}.json", run)
-        return count
-
-    conn = get_conn()
-    try:
-        placeholders = ",".join("?" for _ in lead_ids)
-        cur = conn.execute(
-            f"UPDATE leads SET status = ? WHERE id IN ({placeholders})",
-            [status, *lead_ids],
-        )
-        conn.commit()
-        return cur.rowcount
-    finally:
-        conn.close()
-
-
-def get_usage_stats() -> dict[str, int]:
-    if USE_BLOB:
-        runs = list_runs(limit=50)
-        total_leads = sum(r.get("lead_count", 0) for r in runs)
-        total_runs = sum(1 for r in runs if r.get("status") == "completed")
-        return {
-            "total_leads": int(total_leads),
-            "total_runs": int(total_runs),
-            "total_outreach": 0,
-        }
-
-    conn = get_conn()
-    try:
-        total_leads = conn.execute("SELECT COUNT(*) AS c FROM leads").fetchone()["c"]
-        total_runs = conn.execute("SELECT COUNT(*) AS c FROM runs WHERE status = 'completed'").fetchone()["c"]
-        total_outreach = conn.execute("SELECT COUNT(*) AS c FROM outreach_events").fetchone()["c"]
+    def get_usage_stats() -> dict[str, int]:
+        with engine.connect() as conn:
+            total_leads = conn.execute(select(func.count()).select_from(leads)).scalar() or 0
+            total_runs = (
+                conn.execute(
+                    select(func.count()).select_from(search_runs).where(search_runs.c.status == "completed")
+                ).scalar()
+                or 0
+            )
+            total_outreach = conn.execute(select(func.count()).select_from(outreach_events)).scalar() or 0
         return {
             "total_leads": int(total_leads),
             "total_runs": int(total_runs),
             "total_outreach": int(total_outreach),
         }
-    finally:
-        conn.close()
 
+    # ------------------------------------------------------------------ users
 
-def _email_key(email: str) -> str:
-    return hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()[:32]
+    _USER_COLS = [c for c in users.c if c.name not in ("id", "public_id")]
 
+    def _user_dict(row: Optional[RowMapping]) -> Optional[dict[str, Any]]:
+        if not row:
+            return None
+        d = dict(row)
+        for k in ("created_at", "updated_at", "last_login_at", "last_seen_at", "email_verified_at", "recovery_key_created_at"):
+            d[k] = _iso(d.get(k))
+        return d
 
-def create_user(user_data: dict[str, Any]) -> dict[str, Any]:
-    email = user_data["email"].strip().lower()
-    now = utc_now()
-    record = {
-        "id": user_data["id"],
-        "name": user_data["name"],
-        "company": user_data.get("company", ""),
-        "email": email,
-        "password_hash": user_data["password_hash"],
-        "plan": user_data.get("plan", "free_trial"),
-        "credits_total": int(user_data.get("credits_total", 25)),
-        "credits_used": int(user_data.get("credits_used", 0)),
-        "billing_status": user_data.get("billing_status", "trial"),
-        "created_at": now,
-        "updated_at": now,
-    }
-    if USE_BLOB:
-        _MEM_USERS[record["id"]] = record
-        _MEM_EMAIL_TO_USER[email] = record["id"]
-        _blob_put_json(f"vantage/users/{record['id']}.json", record)
-        _blob_put_json(f"vantage/users_by_email/{_email_key(email)}.json", {"user_id": record["id"]})
-        return record
+    def _user_select():  # type: ignore[no-untyped-def]
+        return select(users.c.public_id.label("id"), *_USER_COLS)
 
-    conn = get_conn()
-    try:
-        conn.execute(
-            """
-            INSERT INTO users (
-                id, name, company, email, password_hash, plan,
-                credits_total, credits_used, billing_status, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                record["id"],
-                record["name"],
-                record["company"],
-                record["email"],
-                record["password_hash"],
-                record["plan"],
-                record["credits_total"],
-                record["credits_used"],
-                record["billing_status"],
-                record["created_at"],
-                record["updated_at"],
-            ),
+    def create_user(user_data: dict[str, Any]) -> dict[str, Any]:
+        now = _now()
+        values = {
+            "public_id": user_data["id"],
+            "name": user_data["name"],
+            "company": user_data.get("company", "") or "",
+            "email": user_data["email"].strip().lower(),
+            "password_hash": user_data["password_hash"],
+            "plan": user_data.get("plan", "free_trial"),
+            "credits_total": int(user_data.get("credits_total", 25)),
+            "credits_used": int(user_data.get("credits_used", 0)),
+            "billing_status": user_data.get("billing_status", "trial"),
+            "created_at": now,
+            "updated_at": now,
+        }
+        with engine.begin() as conn:
+            conn.execute(insert(users).values(**_clip(users, values)))
+        return get_user_by_id(user_data["id"])  # type: ignore[return-value]
+
+    def get_user_by_id(user_id: str) -> Optional[dict[str, Any]]:
+        if not user_id:
+            return None
+        with engine.connect() as conn:
+            return _user_dict(conn.execute(_user_select().where(users.c.public_id == user_id)).mappings().first())
+
+    def get_user_by_email(email: str) -> Optional[dict[str, Any]]:
+        norm = (email or "").strip().lower()
+        if not norm:
+            return None
+        with engine.connect() as conn:
+            return _user_dict(conn.execute(_user_select().where(users.c.email == norm)).mappings().first())
+
+    def update_user_plan_and_credits(
+        user_id: str,
+        *,
+        plan: str,
+        credits_total: int,
+        reset_used: bool = True,
+        billing_status: str = "beta_activated",
+    ) -> Optional[dict[str, Any]]:
+        values: dict[str, Any] = {
+            "plan": plan,
+            "credits_total": int(credits_total),
+            "billing_status": billing_status,
+            "updated_at": _now(),
+        }
+        if reset_used:
+            values["credits_used"] = 0
+        with engine.begin() as conn:
+            conn.execute(update(users).where(users.c.public_id == user_id).values(**values))
+        return get_user_by_id(user_id)
+
+    def grant_user_credits(user_id: str, additional_credits: int) -> Optional[dict[str, Any]]:
+        with engine.begin() as conn:
+            conn.execute(
+                update(users)
+                .where(users.c.public_id == user_id)
+                .values(credits_total=users.c.credits_total + int(additional_credits), updated_at=_now())
+            )
+        return get_user_by_id(user_id)
+
+    def charge_user_credits_for_run(run_id: str, unlocked_leads_count: int) -> None:
+        """Charge the run's owner once, for the leads they can see in full."""
+        if unlocked_leads_count <= 0:
+            return
+        from auth import PLAN_CONFIGS  # local import: auth imports nothing from here
+
+        with engine.begin() as conn:
+            row = conn.execute(
+                select(search_runs.c.id, search_runs.c.credits_charged, users.c.id.label("uid"), users.c.plan)
+                .select_from(search_runs.join(users, users.c.id == search_runs.c.user_id))
+                .where(search_runs.c.public_id == run_id)
+                .with_for_update()
+            ).first()
+            if not row or row.credits_charged:
+                return
+            cfg = PLAN_CONFIGS.get(row.plan, PLAN_CONFIGS["free_trial"])
+            charge = min(unlocked_leads_count, int(cfg["unlocked_per_run"]))
+            conn.execute(
+                update(users)
+                .where(users.c.id == row.uid)
+                .values(credits_used=users.c.credits_used + charge, updated_at=_now())
+            )
+            conn.execute(update(search_runs).where(search_runs.c.id == row.id).values(credits_charged=charge))
+
+    # ------------------------------------------------------------------ guest trial
+
+    def hash_ip(ip: str) -> str:
+        """HMAC of the visitor's IP: lets us count one free try without storing the IP."""
+        secret = (os.getenv("IP_HASH_SECRET") or os.getenv("AUTH_SECRET") or "leadgen-local-ip-secret").encode()
+        return hmac.new(secret, (ip or "unknown").encode("utf-8"), hashlib.sha256).hexdigest()
+
+    def guest_trial_used(ip_hash: str) -> bool:
+        with engine.connect() as conn:
+            return bool(
+                conn.execute(select(guest_trials.c.id).where(guest_trials.c.ip_hash == ip_hash)).first()
+            )
+
+    def claim_guest_trial(ip_hash: str, run_id: str) -> bool:
+        """Records the guest's one free search. False if this visitor already used it."""
+        with engine.begin() as conn:
+            try:
+                conn.execute(
+                    insert(guest_trials).values(ip_hash=ip_hash, run_id=_run_pk(conn, run_id), created_at=_now())
+                )
+            except IntegrityError:
+                return False
+        return True
+
+    def run_guest_ip_hash(run_id: str) -> Optional[str]:
+        """The visitor hash that owns a guest run, if it is one."""
+        with engine.connect() as conn:
+            return conn.execute(
+                select(guest_trials.c.ip_hash)
+                .select_from(guest_trials.join(search_runs, search_runs.c.id == guest_trials.c.run_id))
+                .where(search_runs.c.public_id == run_id)
+            ).scalar()
+
+    def guest_run_id(ip_hash: str) -> Optional[str]:
+        """The public id of the free search this visitor ran, if any."""
+        with engine.connect() as conn:
+            return conn.execute(
+                select(search_runs.c.public_id)
+                .select_from(guest_trials.join(search_runs, search_runs.c.id == guest_trials.c.run_id))
+                .where(guest_trials.c.ip_hash == ip_hash)
+            ).scalar()
+
+    def run_owner_id(run_id: str) -> str:
+        """Public id of the account that owns a run ("" for guest runs)."""
+        with engine.connect() as conn:
+            return (
+                conn.execute(
+                    select(users.c.public_id)
+                    .select_from(search_runs.join(users, users.c.id == search_runs.c.user_id))
+                    .where(search_runs.c.public_id == run_id)
+                ).scalar()
+                or ""
+            )
+
+    def delete_run(run_id: str) -> None:
+        with engine.begin() as conn:
+            conn.execute(delete(search_runs).where(search_runs.c.public_id == run_id))
+
+    # ------------------------------------------------------------------ payments
+
+    def create_payment_order(
+        *,
+        user_id: str,
+        pack_id: str,
+        credits: int,
+        amount: int,
+        currency: str,
+        razorpay_order_id: str,
+        is_test: bool,
+    ) -> str:
+        now = _now()
+        public_id = _new_public_id()
+        with engine.begin() as conn:
+            conn.execute(
+                insert(payment_orders).values(
+                    public_id=public_id,
+                    user_id=_user_pk(conn, user_id),
+                    pack_id=pack_id,
+                    credits=credits,
+                    amount=amount,
+                    currency=currency,
+                    razorpay_order_id=razorpay_order_id,
+                    status="created",
+                    is_test=is_test,
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+        return public_id
+
+    def get_payment_order(razorpay_order_id: str) -> Optional[dict[str, Any]]:
+        with engine.connect() as conn:
+            row = conn.execute(
+                select(
+                    payment_orders.c.public_id.label("id"),
+                    users.c.public_id.label("user_id"),
+                    payment_orders.c.pack_id,
+                    payment_orders.c.credits,
+                    payment_orders.c.amount,
+                    payment_orders.c.currency,
+                    payment_orders.c.razorpay_order_id,
+                    payment_orders.c.razorpay_payment_id,
+                    payment_orders.c.status,
+                    payment_orders.c.is_test,
+                    payment_orders.c.created_at,
+                    payment_orders.c.paid_at,
+                )
+                .select_from(payment_orders.join(users, users.c.id == payment_orders.c.user_id))
+                .where(payment_orders.c.razorpay_order_id == razorpay_order_id)
+            ).mappings().first()
+        if not row:
+            return None
+        d = dict(row)
+        d["created_at"] = _iso(d["created_at"])
+        d["paid_at"] = _iso(d["paid_at"])
+        return d
+
+    def mark_order_paid(razorpay_order_id: str, razorpay_payment_id: str) -> bool:
+        """Marks the order paid and adds its credits, exactly once.
+
+        Returns True only for the call that actually added the credits, so the
+        Checkout callback and the webhook can both call it safely.
+        """
+        now = _now()
+        with engine.begin() as conn:
+            row = conn.execute(
+                select(payment_orders.c.id, payment_orders.c.user_id, payment_orders.c.credits, payment_orders.c.status)
+                .where(payment_orders.c.razorpay_order_id == razorpay_order_id)
+                .with_for_update()
+            ).first()
+            if not row or row.status == "paid":
+                return False
+            conn.execute(
+                update(payment_orders)
+                .where(payment_orders.c.id == row.id)
+                .values(status="paid", razorpay_payment_id=razorpay_payment_id, paid_at=now, updated_at=now)
+            )
+            # A paid pack also lifts the account off the free trial (full contact
+            # details, Excel export, deep scan).
+            conn.execute(
+                update(users)
+                .where(users.c.id == row.user_id)
+                .values(
+                    credits_total=users.c.credits_total + row.credits,
+                    plan=case((users.c.plan == "free_trial", "credits"), else_=users.c.plan),
+                    billing_status="paid",
+                    updated_at=now,
+                )
+            )
+        return True
+
+    def mark_order_failed(razorpay_order_id: str) -> None:
+        with engine.begin() as conn:
+            conn.execute(
+                update(payment_orders)
+                .where(and_(payment_orders.c.razorpay_order_id == razorpay_order_id, payment_orders.c.status == "created"))
+                .values(status="failed", updated_at=_now())
+            )
+
+    def list_payment_orders(user_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        with engine.connect() as conn:
+            rows = conn.execute(
+                select(
+                    payment_orders.c.public_id.label("id"),
+                    payment_orders.c.pack_id,
+                    payment_orders.c.credits,
+                    payment_orders.c.amount,
+                    payment_orders.c.currency,
+                    payment_orders.c.status,
+                    payment_orders.c.razorpay_payment_id,
+                    payment_orders.c.created_at,
+                    payment_orders.c.paid_at,
+                )
+                .select_from(payment_orders.join(users, users.c.id == payment_orders.c.user_id))
+                .where(and_(users.c.public_id == user_id, or_(payment_orders.c.status == "paid", payment_orders.c.status == "failed")))
+                .order_by(payment_orders.c.created_at.desc())
+                .limit(limit)
+            ).mappings().all()
+        return [{**dict(r), "created_at": _iso(r["created_at"]), "paid_at": _iso(r["paid_at"])} for r in rows]
+
+    def record_billing_event(event_id: str, event_type: str, payload: dict[str, Any]) -> bool:
+        """False if this webhook delivery was already processed."""
+        with engine.begin() as conn:
+            try:
+                conn.execute(
+                    insert(billing_events).values(
+                        **_clip(
+                            billing_events,
+                            {"event_id": event_id, "event_type": event_type, "payload": payload, "created_at": _now()},
+                        )
+                    )
+                )
+            except IntegrityError:
+                return False
+        return True
+
+    # ------------------------------------------------------------------ cache + rate slots
+
+    def cache_get(cache_key: str) -> Any:
+        with engine.connect() as conn:
+            row = conn.execute(
+                select(http_cache.c.payload).where(
+                    and_(http_cache.c.cache_key == cache_key, http_cache.c.expires_at > _now())
+                )
+            ).first()
+        return row[0] if row else None
+
+    def cache_put(cache_key: str, service: str, payload: Any, ttl_seconds: int) -> None:
+        now = _now()
+        values = {
+            "service": service,
+            "payload": payload,
+            "expires_at": now + timedelta(seconds=ttl_seconds),
+            "created_at": now,
+        }
+        with engine.begin() as conn:
+            updated = conn.execute(update(http_cache).where(http_cache.c.cache_key == cache_key).values(**values))
+            if not updated.rowcount:
+                try:
+                    conn.execute(insert(http_cache).values(cache_key=cache_key, **values))
+                except IntegrityError:
+                    pass
+
+    def purge_expired_cache() -> int:
+        with engine.begin() as conn:
+            return int(conn.execute(delete(http_cache).where(http_cache.c.expires_at <= _now())).rowcount or 0)
+
+    _SLOT_LOCK = threading.Lock()
+
+    def reserve_rate_slot(service: str, interval_seconds: float) -> float:
+        """Books the next request slot for a service; returns seconds to wait.
+
+        The row lock makes this safe across processes (API and workers), so the
+        services together never exceed one request per interval.
+        """
+        interval = timedelta(seconds=interval_seconds)
+        with _SLOT_LOCK, engine.begin() as conn:
+            now = _now()
+            row = conn.execute(
+                select(rate_slots.c.next_at).where(rate_slots.c.service == service).with_for_update()
+            ).first()
+            if row is None:
+                try:
+                    conn.execute(insert(rate_slots).values(service=service, next_at=now + interval))
+                    return 0.0
+                except IntegrityError:
+                    row = conn.execute(
+                        select(rate_slots.c.next_at).where(rate_slots.c.service == service).with_for_update()
+                    ).first()
+            slot = max(now, row.next_at)
+            conn.execute(update(rate_slots).where(rate_slots.c.service == service).values(next_at=slot + interval))
+            return max(0.0, (slot - now).total_seconds())
+
+    # ------------------------------------------------------------------ job queue
+
+    LOCK_SECONDS = int(os.getenv("WORKER_LOCK_SECONDS", "300"))
+    MAX_ATTEMPTS = 2
+
+    def claim_next_run(worker_id: str) -> Optional[str]:
+        """Atomically takes the oldest queued search for this worker."""
+        now = _now()
+        with engine.begin() as conn:
+            stmt = (
+                select(search_runs.c.id, search_runs.c.public_id)
+                .where(
+                    and_(
+                        search_runs.c.status == "queued",
+                        or_(search_runs.c.run_after.is_(None), search_runs.c.run_after <= now),
+                    )
+                )
+                .order_by(search_runs.c.created_at)
+                .limit(1)
+            )
+            stmt = stmt.with_for_update(skip_locked=True) if IS_MYSQL else stmt
+            row = conn.execute(stmt).first()
+            if not row:
+                return None
+            res = conn.execute(
+                update(search_runs)
+                .where(and_(search_runs.c.id == row.id, search_runs.c.status == "queued"))
+                .values(
+                    status="running",
+                    locked_by=worker_id,
+                    locked_until=now + timedelta(seconds=LOCK_SECONDS),
+                    started_at=now,
+                    attempts=search_runs.c.attempts + 1,
+                    updated_at=now,
+                )
+            )
+            return row.public_id if res.rowcount else None
+
+    def heartbeat_run(run_id: str, worker_id: str) -> None:
+        with engine.begin() as conn:
+            conn.execute(
+                update(search_runs)
+                .where(and_(search_runs.c.public_id == run_id, search_runs.c.locked_by == worker_id))
+                .values(locked_until=_now() + timedelta(seconds=LOCK_SECONDS))
+            )
+
+    def release_run(run_id: str) -> None:
+        with engine.begin() as conn:
+            conn.execute(
+                update(search_runs)
+                .where(search_runs.c.public_id == run_id)
+                .values(locked_by=None, locked_until=None)
+            )
+
+    def recover_stale_runs() -> int:
+        """Searches whose worker died: retry once, then mark failed."""
+        now = _now()
+        with engine.begin() as conn:
+            stale = conn.execute(
+                select(search_runs.c.id, search_runs.c.attempts).where(
+                    and_(search_runs.c.status == "running", search_runs.c.locked_until < now)
+                )
+            ).all()
+            for row in stale:
+                if row.attempts < MAX_ATTEMPTS:
+                    values = {"status": "queued", "run_after": now, "current_stage": "Retrying after an interruption"}
+                else:
+                    values = {
+                        "status": "failed",
+                        "progress_pct": 100,
+                        "current_stage": "Stopped",
+                        "error_message": "The search was interrupted. No credits were charged; please try again.",
+                        "completed_at": now,
+                    }
+                conn.execute(
+                    update(search_runs)
+                    .where(search_runs.c.id == row.id)
+                    .values(locked_by=None, locked_until=None, updated_at=now, **values)
+                )
+            return len(stale)
+
+    def queue_position(run_id: str) -> int:
+        """How many searches are ahead of this one (0 = next / running)."""
+        with engine.connect() as conn:
+            created = conn.execute(
+                select(search_runs.c.created_at).where(search_runs.c.public_id == run_id)
+            ).scalar()
+            if created is None:
+                return 0
+            return int(
+                conn.execute(
+                    select(func.count())
+                    .select_from(search_runs)
+                    .where(and_(search_runs.c.status == "queued", search_runs.c.created_at < created))
+                ).scalar()
+                or 0
+            )
+
+    # ------------------------------------------------------------------ activity + admin
+
+    def log_activity(
+        event_type: str,
+        *,
+        user_id: Optional[str] = None,
+        actor_id: Optional[str] = None,
+        detail: Optional[dict[str, Any]] = None,
+        ip_hash: Optional[str] = None,
+    ) -> None:
+        """Best effort: a logging failure must never break the user's request."""
+        try:
+            with engine.begin() as conn:
+                conn.execute(
+                    insert(activity_events).values(
+                        user_id=_user_pk(conn, user_id) if user_id else None,
+                        actor_user_id=_user_pk(conn, actor_id) if actor_id else None,
+                        event_type=event_type[:48],
+                        detail=detail or None,
+                        ip_hash=ip_hash,
+                        created_at=_now(),
+                    )
+                )
+        except Exception:  # noqa: BLE001
+            pass
+
+    def record_login(user_id: str) -> None:
+        now = _now()
+        with engine.begin() as conn:
+            conn.execute(
+                update(users).where(users.c.public_id == user_id).values(last_login_at=now, last_seen_at=now)
+            )
+
+    _SEEN: dict[str, datetime] = {}
+
+    def touch_last_seen(user_id: str) -> None:
+        """At most one write per user every 5 minutes."""
+        now = _now()
+        if user_id in _SEEN and (now - _SEEN[user_id]).total_seconds() < 300:
+            return
+        _SEEN[user_id] = now
+        with engine.begin() as conn:
+            conn.execute(update(users).where(users.c.public_id == user_id).values(last_seen_at=now))
+
+    def set_user_status(user_id: str, status: str, reason: str = "") -> Optional[dict[str, Any]]:
+        with engine.begin() as conn:
+            conn.execute(
+                update(users)
+                .where(users.c.public_id == user_id)
+                .values(status=status, suspended_reason=(reason or None) if status == "suspended" else None, updated_at=_now())
+            )
+        return get_user_by_id(user_id)
+
+    def set_user_role(user_id: str, role: str) -> None:
+        with engine.begin() as conn:
+            conn.execute(update(users).where(users.c.public_id == user_id).values(role=role, updated_at=_now()))
+
+    def adjust_user_credits(user_id: str, delta: int) -> Optional[dict[str, Any]]:
+        """Admin credit change; never lets the balance go below what is already used."""
+        with engine.begin() as conn:
+            row = conn.execute(
+                select(users.c.credits_total, users.c.credits_used).where(users.c.public_id == user_id).with_for_update()
+            ).first()
+            if not row:
+                return None
+            new_total = max(int(row.credits_used), int(row.credits_total) + int(delta))
+            conn.execute(
+                update(users).where(users.c.public_id == user_id).values(credits_total=new_total, updated_at=_now())
+            )
+        return get_user_by_id(user_id)
+
+    def _paid_totals(conn, where=None) -> dict[str, float]:  # type: ignore[no-untyped-def]
+        stmt = (
+            select(payment_orders.c.currency, func.sum(payment_orders.c.amount))
+            .where(and_(payment_orders.c.status == "paid", payment_orders.c.is_test.is_(False)))
+            .group_by(payment_orders.c.currency)
         )
-        conn.commit()
-    finally:
-        conn.close()
-    return record
+        if where is not None:
+            stmt = stmt.where(where)
+        return {cur: round(int(total or 0) / 100, 2) for cur, total in conn.execute(stmt).all()}
 
+    def admin_overview() -> dict[str, Any]:
+        now = _now()
+        day, week, month = now - timedelta(days=1), now - timedelta(days=7), now - timedelta(days=30)
 
-def get_user_by_id(user_id: str) -> Optional[dict[str, Any]]:
-    if not user_id:
-        return None
-    if USE_BLOB:
-        user = _MEM_USERS.get(user_id) or _blob_get_json(f"vantage/users/{user_id}.json")
-        if user:
-            _MEM_USERS[user_id] = user
-        return user
+        def count(conn, table, *conds):  # type: ignore[no-untyped-def]
+            stmt = select(func.count()).select_from(table)
+            if conds:
+                stmt = stmt.where(and_(*conds))
+            return int(conn.execute(stmt).scalar() or 0)
 
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
-        return dict(row) if row else None
-    finally:
-        conn.close()
+        with engine.connect() as conn:
+            runs = search_runs.c
+            return {
+                "users": {
+                    "total": count(conn, users),
+                    "new_24h": count(conn, users, users.c.created_at >= day),
+                    "new_7d": count(conn, users, users.c.created_at >= week),
+                    "active_7d": count(conn, users, users.c.last_seen_at >= week),
+                    "paying": int(
+                        conn.execute(
+                            select(func.count(func.distinct(payment_orders.c.user_id))).where(
+                                and_(payment_orders.c.status == "paid", payment_orders.c.is_test.is_(False))
+                            )
+                        ).scalar()
+                        or 0
+                    ),
+                    "suspended": count(conn, users, users.c.status == "suspended"),
+                },
+                "searches": {
+                    "last_24h": count(conn, search_runs, runs.created_at >= day),
+                    "last_7d": count(conn, search_runs, runs.created_at >= week),
+                    "guest_7d": count(conn, search_runs, runs.created_at >= week, runs.user_id.is_(None)),
+                    "failed_7d": count(conn, search_runs, runs.created_at >= week, runs.status == "failed"),
+                    "queued_now": count(conn, search_runs, runs.status == "queued"),
+                    "running_now": count(conn, search_runs, runs.status == "running"),
+                    "avg_seconds_7d": round(
+                        float(
+                            conn.execute(
+                                select(func.avg(func.timestampdiff(text_unit("SECOND"), runs.started_at, runs.completed_at)))
+                                .where(and_(runs.created_at >= week, runs.status == "completed", runs.started_at.is_not(None)))
+                            ).scalar()
+                            or 0
+                        ),
+                        1,
+                    )
+                    if IS_MYSQL
+                    else 0,
+                    "leads_found_7d": int(
+                        conn.execute(
+                            select(func.count())
+                            .select_from(leads.join(search_runs, search_runs.c.id == leads.c.run_id))
+                            .where(runs.created_at >= week)
+                        ).scalar()
+                        or 0
+                    ),
+                },
+                "revenue": {
+                    "last_30d": _paid_totals(conn, payment_orders.c.paid_at >= month),
+                    "all_time": _paid_totals(conn),
+                    "orders_paid_30d": count(
+                        conn,
+                        payment_orders,
+                        payment_orders.c.status == "paid",
+                        payment_orders.c.is_test.is_(False),
+                        payment_orders.c.paid_at >= month,
+                    ),
+                    "test_orders_paid": count(conn, payment_orders, payment_orders.c.status == "paid", payment_orders.c.is_test.is_(True)),
+                },
+                "credits": {
+                    "granted": int(conn.execute(select(func.coalesce(func.sum(users.c.credits_total), 0))).scalar() or 0),
+                    "used": int(conn.execute(select(func.coalesce(func.sum(users.c.credits_used), 0))).scalar() or 0),
+                },
+            }
 
+    def admin_list_users(q: str = "", limit: int = 50, offset: int = 0) -> dict[str, Any]:
+        run_counts = (
+            select(search_runs.c.user_id, func.count().label("searches"), func.max(search_runs.c.created_at).label("last_search_at"))
+            .group_by(search_runs.c.user_id)
+            .subquery()
+        )
+        paid = (
+            select(payment_orders.c.user_id, func.count().label("paid_orders"))
+            .where(and_(payment_orders.c.status == "paid", payment_orders.c.is_test.is_(False)))
+            .group_by(payment_orders.c.user_id)
+            .subquery()
+        )
+        cond = None
+        if q.strip():
+            like = f"%{q.strip().lower()}%"
+            cond = or_(func.lower(users.c.email).like(like), func.lower(users.c.name).like(like), func.lower(users.c.company).like(like))
+        stmt = (
+            select(
+                users.c.public_id.label("id"),
+                users.c.name,
+                users.c.company,
+                users.c.email,
+                users.c.plan,
+                users.c.role,
+                users.c.status,
+                users.c.credits_total,
+                users.c.credits_used,
+                users.c.billing_status,
+                users.c.created_at,
+                users.c.last_seen_at,
+                func.coalesce(run_counts.c.searches, 0).label("searches"),
+                run_counts.c.last_search_at,
+                func.coalesce(paid.c.paid_orders, 0).label("paid_orders"),
+            )
+            .select_from(
+                users.outerjoin(run_counts, run_counts.c.user_id == users.c.id).outerjoin(paid, paid.c.user_id == users.c.id)
+            )
+            .order_by(users.c.created_at.desc())
+            .limit(max(1, min(limit, 200)))
+            .offset(max(0, offset))
+        )
+        total_stmt = select(func.count()).select_from(users)
+        if cond is not None:
+            stmt, total_stmt = stmt.where(cond), total_stmt.where(cond)
+        with engine.connect() as conn:
+            rows = [dict(r) for r in conn.execute(stmt).mappings().all()]
+            total = int(conn.execute(total_stmt).scalar() or 0)
+        for r in rows:
+            for k in ("created_at", "last_seen_at", "last_search_at"):
+                r[k] = _iso(r.get(k))
+        return {"users": rows, "total": total}
 
-def get_user_by_email(email: str) -> Optional[dict[str, Any]]:
-    norm = (email or "").strip().lower()
-    if not norm:
-        return None
-    if USE_BLOB:
-        uid = _MEM_EMAIL_TO_USER.get(norm)
-        if not uid:
-            meta = _blob_get_json(f"vantage/users_by_email/{_email_key(norm)}.json")
-            uid = (meta or {}).get("user_id")
-            if uid:
-                _MEM_EMAIL_TO_USER[norm] = uid
-        return get_user_by_id(uid) if uid else None
+    def _events_select():  # type: ignore[no-untyped-def]
+        actor = users.alias("actor")
+        subject = users.alias("subject")
+        return select(
+            activity_events.c.id,
+            activity_events.c.event_type,
+            activity_events.c.detail,
+            activity_events.c.created_at,
+            subject.c.public_id.label("user_id"),
+            subject.c.email.label("user_email"),
+            actor.c.email.label("actor_email"),
+        ).select_from(
+            activity_events.outerjoin(subject, subject.c.id == activity_events.c.user_id).outerjoin(
+                actor, actor.c.id == activity_events.c.actor_user_id
+            )
+        ), subject
 
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT * FROM users WHERE LOWER(email) = ?", (norm,)).fetchone()
-        return dict(row) if row else None
-    finally:
-        conn.close()
+    def admin_activity(limit: int = 100, event_type: str = "", user_id: str = "") -> list[dict[str, Any]]:
+        stmt, subject = _events_select()
+        if event_type:
+            stmt = stmt.where(activity_events.c.event_type == event_type)
+        if user_id:
+            stmt = stmt.where(subject.c.public_id == user_id)
+        stmt = stmt.order_by(activity_events.c.id.desc()).limit(max(1, min(limit, 500)))
+        with engine.connect() as conn:
+            rows = [dict(r) for r in conn.execute(stmt).mappings().all()]
+        for r in rows:
+            r["created_at"] = _iso(r["created_at"])
+        return rows
 
+    def admin_list_runs(limit: int = 100, status: str = "", user_id: str = "") -> list[dict[str, Any]]:
+        lead_counts = select(leads.c.run_id, func.count().label("lead_count")).group_by(leads.c.run_id).subquery()
+        stmt = (
+            select(
+                search_runs.c.public_id.label("id"),
+                search_runs.c.category,
+                search_runs.c.custom_keyword,
+                search_runs.c.city,
+                search_runs.c.area,
+                search_runs.c.country,
+                search_runs.c.target_count,
+                search_runs.c.freshness_mode,
+                search_runs.c.status,
+                search_runs.c.error_message,
+                search_runs.c.credits_charged,
+                search_runs.c.attempts,
+                search_runs.c.created_at,
+                search_runs.c.started_at,
+                search_runs.c.completed_at,
+                users.c.public_id.label("user_id"),
+                users.c.email.label("user_email"),
+                func.coalesce(lead_counts.c.lead_count, 0).label("lead_count"),
+            )
+            .select_from(
+                search_runs.outerjoin(users, users.c.id == search_runs.c.user_id).outerjoin(
+                    lead_counts, lead_counts.c.run_id == search_runs.c.id
+                )
+            )
+            .order_by(search_runs.c.created_at.desc())
+            .limit(max(1, min(limit, 500)))
+        )
+        if status:
+            stmt = stmt.where(search_runs.c.status == status)
+        if user_id:
+            stmt = stmt.where(users.c.public_id == user_id)
+        with engine.connect() as conn:
+            rows = [dict(r) for r in conn.execute(stmt).mappings().all()]
+        for r in rows:
+            for k in ("created_at", "started_at", "completed_at"):
+                r[k] = _iso(r.get(k))
+        return rows
 
-def update_user_plan_and_credits(
-    user_id: str,
-    *,
-    plan: str,
-    credits_total: int,
-    reset_used: bool = True,
-    billing_status: str = "beta_activated",
-) -> Optional[dict[str, Any]]:
-    now = utc_now()
-    if USE_BLOB:
+    def admin_list_payments(limit: int = 100, user_id: str = "") -> list[dict[str, Any]]:
+        stmt = (
+            select(
+                payment_orders.c.public_id.label("id"),
+                payment_orders.c.pack_id,
+                payment_orders.c.credits,
+                payment_orders.c.amount,
+                payment_orders.c.currency,
+                payment_orders.c.status,
+                payment_orders.c.is_test,
+                payment_orders.c.razorpay_order_id,
+                payment_orders.c.razorpay_payment_id,
+                payment_orders.c.created_at,
+                payment_orders.c.paid_at,
+                users.c.public_id.label("user_id"),
+                users.c.email.label("user_email"),
+            )
+            .select_from(payment_orders.join(users, users.c.id == payment_orders.c.user_id))
+            .order_by(payment_orders.c.created_at.desc())
+            .limit(max(1, min(limit, 500)))
+        )
+        if user_id:
+            stmt = stmt.where(users.c.public_id == user_id)
+        with engine.connect() as conn:
+            rows = [dict(r) for r in conn.execute(stmt).mappings().all()]
+        for r in rows:
+            r["amount"] = round(int(r["amount"]) / 100, 2)
+            r["is_test"] = bool(r["is_test"])
+            for k in ("created_at", "paid_at"):
+                r[k] = _iso(r.get(k))
+        return rows
+
+    def health_snapshot() -> dict[str, Any]:
+        now = _now()
+        with engine.connect() as conn:
+            conn.execute(select(1))
+            queued = int(
+                conn.execute(select(func.count()).select_from(search_runs).where(search_runs.c.status == "queued")).scalar() or 0
+            )
+            oldest = conn.execute(
+                select(func.min(search_runs.c.created_at)).where(search_runs.c.status == "queued")
+            ).scalar()
+        return {"queued": queued, "oldest_queued_seconds": int((now - oldest).total_seconds()) if oldest else 0}
+
+    def requeue_run(run_id: str) -> None:
+        """Admin retry of a failed search (credits are only charged on success)."""
+        now = _now()
+        with engine.begin() as conn:
+            conn.execute(
+                update(search_runs)
+                .where(and_(search_runs.c.public_id == run_id, search_runs.c.status == "failed"))
+                .values(
+                    status="queued",
+                    progress_pct=0,
+                    current_stage="Queued again by support",
+                    error_message="",
+                    attempts=0,
+                    run_after=now,
+                    locked_by=None,
+                    locked_until=None,
+                    completed_at=None,
+                    updated_at=now,
+                )
+            )
+
+    # ------------------------------------------------------------------ email codes
+
+    CODE_TTL_SECONDS = 600
+    MAX_CODE_ATTEMPTS = 5
+
+    def _code_key() -> bytes:
+        secret = os.getenv("AUTH_SECRET") or "local-dev-only"
+        return hmac.new(secret.encode(), b"email-code-v1", hashlib.sha256).digest()
+
+    def _code_hash(email: str, purpose: str, code: str) -> str:
+        return hmac.new(_code_key(), f"{purpose}|{email}|{code}".encode(), hashlib.sha256).hexdigest()
+
+    def store_email_code(email: str, purpose: str, code: str, ttl_seconds: int = 0) -> int:
+        """Saves a new code; older codes for the same email+purpose stop working."""
+        now = _now()
+        with engine.begin() as conn:
+            conn.execute(delete(email_codes).where(and_(email_codes.c.email == email, email_codes.c.purpose == purpose)))
+            res = conn.execute(
+                insert(email_codes).values(
+                    email=email,
+                    purpose=purpose,
+                    code_hash=_code_hash(email, purpose, code),
+                    attempts=0,
+                    expires_at=now + timedelta(seconds=ttl_seconds or CODE_TTL_SECONDS),
+                    created_at=now,
+                )
+            )
+            return int(res.inserted_primary_key[0])
+
+    def delete_email_code(code_id: int) -> None:
+        with engine.begin() as conn:
+            conn.execute(delete(email_codes).where(email_codes.c.id == code_id))
+
+    def consume_email_code(email: str, purpose: str, code: str) -> bool:
+        """True once for the right, unexpired code. Attempts are counted before
+        comparing (atomically), so parallel guesses cannot pass the limit."""
+        now = _now()
+        with engine.begin() as conn:
+            row = conn.execute(
+                select(email_codes.c.id, email_codes.c.code_hash)
+                .where(and_(email_codes.c.email == email, email_codes.c.purpose == purpose, email_codes.c.expires_at > now))
+                .order_by(email_codes.c.id.desc())
+                .limit(1)
+            ).first()
+            if not row:
+                return False
+            counted = conn.execute(
+                update(email_codes)
+                .where(and_(email_codes.c.id == row.id, email_codes.c.attempts < MAX_CODE_ATTEMPTS))
+                .values(attempts=email_codes.c.attempts + 1)
+            )
+        if not counted.rowcount or not hmac.compare_digest(row.code_hash, _code_hash(email, purpose, code)):
+            return False
+        with engine.begin() as conn:
+            # Single use: whoever deletes it first wins.
+            return bool(conn.execute(delete(email_codes).where(email_codes.c.id == row.id)).rowcount)
+
+    def mail_sent_today() -> int:
+        start = _now().replace(hour=0, minute=0, second=0, microsecond=0)
+        with engine.connect() as conn:
+            return int(conn.execute(select(func.count()).select_from(mail_log).where(mail_log.c.created_at >= start)).scalar() or 0)
+
+    def record_mail_sent(kind: str) -> None:
+        with engine.begin() as conn:
+            conn.execute(insert(mail_log).values(kind=kind, created_at=_now()))
+
+    def purge_expired_codes() -> None:
+        with engine.begin() as conn:
+            conn.execute(delete(email_codes).where(email_codes.c.expires_at <= _now()))
+            conn.execute(delete(mail_log).where(mail_log.c.created_at <= _now() - timedelta(days=60)))
+
+    def mark_email_verified(user_id: str) -> None:
+        with engine.begin() as conn:
+            conn.execute(
+                update(users)
+                .where(and_(users.c.public_id == user_id, users.c.email_verified_at.is_(None)))
+                .values(email_verified_at=_now())
+            )
+
+    def set_user_password(user_id: str, password_hash: str) -> None:
+        """New password; bumping auth_version signs out every other device."""
+        with engine.begin() as conn:
+            conn.execute(
+                update(users)
+                .where(users.c.public_id == user_id)
+                .values(
+                    password_hash=password_hash,
+                    auth_version=users.c.auth_version + 1,
+                    email_verified_at=func.coalesce(users.c.email_verified_at, _now()),
+                    updated_at=_now(),
+                )
+            )
+
+    # ------------------------------------------------------------------ recovery keys
+
+    _KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 32 symbols, no 0/O or 1/I
+
+    def _normalize_key(raw: str) -> str:
+        return "".join(ch for ch in (raw or "").upper() if ch.isalnum())
+
+    def _recovery_hash(email: str, key: str) -> str:
+        secret = os.getenv("AUTH_SECRET") or "local-dev-only"
+        k = hmac.new(secret.encode(), b"recovery-key-v1", hashlib.sha256).digest()
+        return hmac.new(k, f"{email}|{_normalize_key(key)}".encode(), hashlib.sha256).hexdigest()
+
+    def new_recovery_key(user_id: str) -> str:
+        """Creates (or replaces) the account's recovery key. 100 random bits.
+        Returned once for the user to save; only a keyed hash is stored."""
+        import secrets as _secrets
+
+        raw = "".join(_secrets.choice(_KEY_ALPHABET) for _ in range(20))
+        key = "-".join(raw[i : i + 5] for i in range(0, 20, 5))
         user = get_user_by_id(user_id)
         if not user:
-            return None
-        user["plan"] = plan
-        user["credits_total"] = int(credits_total)
-        if reset_used:
-            user["credits_used"] = 0
-        user["billing_status"] = billing_status
-        user["updated_at"] = now
-        _MEM_USERS[user_id] = user
-        _blob_put_json(f"vantage/users/{user_id}.json", user)
-        return user
-
-    conn = get_conn()
-    try:
-        if reset_used:
+            raise ValueError("unknown user")
+        with engine.begin() as conn:
             conn.execute(
-                """
-                UPDATE users
-                SET plan = ?, credits_total = ?, credits_used = 0, billing_status = ?, updated_at = ?
-                WHERE id = ?
-                """,
-                (plan, int(credits_total), billing_status, now, user_id),
+                update(users)
+                .where(users.c.public_id == user_id)
+                .values(recovery_key_hash=_recovery_hash(user["email"], key), recovery_key_created_at=_now(), updated_at=_now())
             )
-        else:
-            conn.execute(
-                """
-                UPDATE users
-                SET plan = ?, credits_total = ?, billing_status = ?, updated_at = ?
-                WHERE id = ?
-                """,
-                (plan, int(credits_total), billing_status, now, user_id),
-            )
-        conn.commit()
-    finally:
-        conn.close()
-    return get_user_by_id(user_id)
+        return key
 
-
-def grant_user_credits(user_id: str, additional_credits: int) -> Optional[dict[str, Any]]:
-    now = utc_now()
-    if USE_BLOB:
-        user = get_user_by_id(user_id)
-        if not user:
-            return None
-        user["credits_total"] = int(user.get("credits_total", 0)) + int(additional_credits)
-        user["updated_at"] = now
-        _MEM_USERS[user_id] = user
-        _blob_put_json(f"vantage/users/{user_id}.json", user)
-        return user
-
-    conn = get_conn()
-    try:
-        conn.execute(
-            "UPDATE users SET credits_total = credits_total + ?, updated_at = ? WHERE id = ?",
-            (int(additional_credits), now, user_id),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-    return get_user_by_id(user_id)
-
-
-def charge_user_credits_for_run(run_id: str, unlocked_leads_count: int) -> None:
-    if unlocked_leads_count <= 0:
-        return
-    if USE_BLOB:
-        run = _MEM_RUNS.get(run_id) or _blob_get_json(f"vantage/runs/{run_id}.json")
-        if not run or run.get("credits_charged") or not run.get("user_id"):
-            return
-        user = get_user_by_id(run["user_id"])
-        if user:
-            max_unlock = 5 if user.get("plan") == "free_trial" else unlocked_leads_count
-            charge = min(unlocked_leads_count, max_unlock)
-            user["credits_used"] = int(user.get("credits_used", 0)) + charge
-            user["updated_at"] = utc_now()
-            _MEM_USERS[user["id"]] = user
-            _blob_put_json(f"vantage/users/{user['id']}.json", user)
-            run["credits_charged"] = charge
-            _MEM_RUNS[run_id] = run
-            _blob_put_json(f"vantage/runs/{run_id}.json", run)
-        return
-
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT user_id, credits_charged FROM runs WHERE id = ?", (run_id,)).fetchone()
-        if not row or row["credits_charged"] or not row["user_id"]:
-            return
-        user_row = conn.execute("SELECT id, plan FROM users WHERE id = ?", (row["user_id"],)).fetchone()
-        if not user_row:
-            return
-        max_unlock = 5 if user_row["plan"] == "free_trial" else unlocked_leads_count
-        charge = min(unlocked_leads_count, max_unlock)
-        conn.execute(
-            "UPDATE users SET credits_used = credits_used + ?, updated_at = ? WHERE id = ?",
-            (charge, utc_now(), user_row["id"]),
-        )
-        conn.execute(
-            "UPDATE runs SET credits_charged = ? WHERE id = ?",
-            (charge, run_id),
-        )
-        conn.commit()
-    finally:
-        conn.close()
+    def recovery_key_matches(email: str, key: str) -> Optional[dict[str, Any]]:
+        user = get_user_by_email(email)
+        expected = (user or {}).get("recovery_key_hash") or ""
+        given = _recovery_hash(email, key)
+        # Compare even when there is no user, so timing does not reveal accounts.
+        if hmac.compare_digest(expected or "0" * 64, given) and user and expected:
+            return user
+        return None

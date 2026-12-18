@@ -164,3 +164,71 @@ class LeadRecord(BaseModel):
     has_phone: bool = False
     has_whatsapp: bool = False
     last_contacted_at: Optional[str] = None
+
+
+class CreateOrderRequest(BaseModel):
+    pack_id: Literal["starter", "growth", "agency"]
+    currency: Literal["INR", "USD"] = "USD"
+
+
+class VerifyPaymentRequest(BaseModel):
+    razorpay_order_id: str = Field(..., pattern=r"^[A-Za-z0-9_]{1,64}$")
+    razorpay_payment_id: str = Field(..., pattern=r"^[A-Za-z0-9_]{1,64}$")
+    razorpay_signature: str = Field(..., pattern=r"^[a-f0-9]{64}$")
+
+
+class FailedPaymentRequest(BaseModel):
+    razorpay_order_id: str = Field(..., pattern=r"^[A-Za-z0-9_]{1,64}$")
+
+
+class EmailCodeRequest(BaseModel):
+    email: str = Field(default="", max_length=140)
+    purpose: Literal["login", "reset", "verify"]
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def clean_email(cls, v: str) -> str:
+        return (v or "").strip().lower()
+
+
+class CodeLoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=140)
+    code: str = Field(..., min_length=6, max_length=12)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def clean_email(cls, v: str) -> str:
+        return (v or "").strip().lower()
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def clean_code(cls, v: str) -> str:
+        return "".join((v or "").split())
+
+
+class PasswordResetRequest(CodeLoginRequest):
+    password: str = Field(..., min_length=8, max_length=120)
+
+
+class VerifyEmailRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=12)
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def clean_code(cls, v: str) -> str:
+        return "".join((v or "").split())
+
+
+class RecoveryResetRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=140)
+    recovery_key: str = Field(..., min_length=16, max_length=40)
+    password: str = Field(..., min_length=8, max_length=120)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def clean_email(cls, v: str) -> str:
+        return (v or "").strip().lower()
+
+
+class NewRecoveryKeyRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=120)

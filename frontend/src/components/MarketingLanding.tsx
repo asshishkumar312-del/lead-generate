@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FAQS } from "@/lib/faqs";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -11,31 +12,28 @@ import {
   ChevronDown,
   Download,
   FileSpreadsheet,
-  Globe,
   Kanban,
-  Layers,
   MapPin,
   MessageCircle,
   Search,
-  ShieldCheck,
   Sparkles,
   X,
   Zap,
 } from "lucide-react";
-import { getAuthToken, getSampleExportUrl, selectUserPlan } from "@/lib/api";
-import type { PlanId } from "@/lib/types";
+import { getSampleExportUrl } from "@/lib/api";
+import { CreditPacks } from "./CreditPacks";
 import { HowItWorksVideoPlayer } from "./HowItWorksVideoPlayer";
 import { GLOBE_NODES, InteractiveGlobe3D } from "./InteractiveGlobe3D";
 import { SpotlightCard } from "./SpotlightCard";
 
 const MARQUEE_ITEMS = [
   "12+ LOCAL INDUSTRIES",
-  "VERIFIED PHONES & EMAILS",
+  "PUBLIC PHONES & EMAILS",
   "READY-TO-SEND WHATSAPP",
   "3-DAY FOLLOW-UP MESSAGES",
   "VISUAL PIPELINE BOARD",
   "CLEAN EXCEL DOWNLOADS",
-  "WORKS IN 150+ COUNTRIES",
+  "WORKS WORLDWIDE",
   "ZERO TECH SKILLS NEEDED",
 ];
 
@@ -50,9 +48,9 @@ const SIMPLE_STEPS = [
   },
   {
     step: "02",
-    title: "Get verified contacts & buying clues",
+    title: "Get public contacts & buying clues",
     description:
-      "Vantage gathers listed phone numbers, emails, WhatsApp links, and social pages — and spots easy wins like missing booking buttons.",
+      "Toolyconvert Leads gathers listed phone numbers, emails, WhatsApp links, and social pages — and spots easy wins like missing booking buttons.",
     icon: Sparkles,
     accent: "text-blue-700 bg-blue-50 border-blue-200",
   },
@@ -66,73 +64,7 @@ const SIMPLE_STEPS = [
   },
 ];
 
-const PRICING_TIERS = [
-  {
-    name: "Starter",
-    monthly: 29,
-    annual: 23,
-    tagline: "Great for freelancers, solo sellers, and local consultants.",
-    leads: "500 verified business leads / mo",
-    features: [
-      "Fast contact lookup across 12+ industries",
-      "Clean CSV spreadsheet exports",
-      "International WhatsApp number formatting",
-      "Ready-to-send Email & WhatsApp drafts",
-    ],
-    highlighted: false,
-  },
-  {
-    name: "Growth",
-    monthly: 79,
-    annual: 63,
-    tagline: "Built for agencies & small sales teams reaching new clients daily.",
-    leads: "3,000 verified business leads / mo",
-    features: [
-      "Deep website contact & buying-clue checkup",
-      "Formatted multi-tab Excel (.xlsx) downloads",
-      "Visual Pipeline Board + 3-Day Follow-up sequences",
-      "1-Click Deep-Scan & booking-gap filters",
-    ],
-    highlighted: true,
-  },
-  {
-    name: "Agency Scale",
-    monthly: 199,
-    annual: 159,
-    tagline: "For busy agencies running campaigns across multiple cities.",
-    leads: "15,000 verified business leads / mo",
-    features: [
-      "High-volume multi-city campaign searches",
-      "Unlimited saved workspaces & client lists",
-      "Worldwide city verification & phone formatting",
-      "Full team outreach playbooks & priority exports",
-    ],
-    highlighted: false,
-  },
-];
 
-const FAQS = [
-  {
-    q: "Do I need any technical skills or setup to use Vantage?",
-    a: "Not at all. If you can type a business type and a city name, you can use Vantage. Everything runs in your browser — just answer 3 quick questions, review your list of businesses, and click to message or download Excel.",
-  },
-  {
-    q: "How does 1-Click WhatsApp & Email outreach work?",
-    a: "Every business phone number is automatically formatted with its country code (+1, +44, +91, +971, etc.). Click any business in your list, pick Email or WhatsApp, choose a Day 1, Day 3, or Day 7 message, and click Send — it opens WhatsApp or your email app with the message already written.",
-  },
-  {
-    q: "What comes inside the Excel (.xlsx) and CSV download?",
-    a: "Your spreadsheet includes clean columns for Business Name, Category, Owner/Contact Name, Phone, WhatsApp-Ready Number, Email, Website, Social Links, Full Address, Lead Score, Buying Clues, Approach Tips, and custom Email & WhatsApp messages. Excel exports also include a Campaign Summary tab.",
-  },
-  {
-    q: "What if a business is missing an email at first?",
-    a: "Click any lead and hit the 'Deep-Scan Site' button inside the Outreach Studio. Vantage immediately checks the business's contact and about pages to pull any extra email addresses, WhatsApp links, and website clues in seconds.",
-  },
-  {
-    q: "Can I search for businesses outside the United States?",
-    a: "Yes. Vantage works worldwide across 150+ countries including India, the UK, UAE, Canada, Australia, Europe, and Singapore, and covers 12 built-in industries plus any custom business keyword you enter.",
-  },
-];
 
 const COMPARISON_ROWS = [
   [
@@ -170,8 +102,6 @@ export function MarketingLanding() {
   const [quickCity, setQuickCity] = useState("Austin");
   const [quickCountry, setQuickCountry] = useState("United States");
 
-  const [annualBilling, setAnnualBilling] = useState(true);
-  const [selectedPlanModal, setSelectedPlanModal] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   function handleQuickLaunch(e: React.FormEvent) {
@@ -182,25 +112,6 @@ export function MarketingLanding() {
       country: quickCountry.trim() || "United States",
     });
     router.push(`/workspace?${params.toString()}`);
-  }
-
-  async function handleActivatePlan(planName: string) {
-    const planMap: Record<string, PlanId> = {
-      Starter: "starter",
-      Growth: "growth",
-      "Agency Scale": "agency_scale",
-    };
-    const planId = planMap[planName] || "starter";
-    if (!getAuthToken()) {
-      router.push(`/register?next=${encodeURIComponent("/pricing")}`);
-      return;
-    }
-    try {
-      await selectUserPlan(planId, annualBilling ? "annual" : "monthly");
-      setSelectedPlanModal(planName);
-    } catch {
-      router.push("/pricing");
-    }
   }
 
   return (
@@ -239,7 +150,7 @@ export function MarketingLanding() {
             </h1>
 
             <p className="mt-5 max-w-xl text-[15.5px] leading-[1.65] text-[#4B4F5C] sm:text-[17px]">
-              Pick who you sell to (like Restaurants, Clinics, or Salons), choose any city, and get verified phone numbers, emails, Excel downloads, and 1-click WhatsApp &amp; Email messages — zero tech skills required.
+              Pick who you sell to (like Restaurants, Clinics, or Salons), choose any city, and get public phone numbers, emails, Excel downloads, and 1-click WhatsApp &amp; Email messages — zero tech skills required.
             </p>
 
             {/* HERO QUICK-LAUNCH SEARCH BAR */}
@@ -444,7 +355,7 @@ export function MarketingLanding() {
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700">
-              Everything Inside Vantage
+              Everything Inside Toolyconvert Leads
             </span>
             <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[40px]">
               Built so anyone can win{" "}
@@ -479,7 +390,7 @@ export function MarketingLanding() {
                   Collects direct emails, WhatsApp links, and website opportunities for you.
                 </h3>
                 <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-                  Vantage checks business pages automatically to find real emails, owner names, and Instagram/Facebook handles — plus easy selling points like missing online booking or outdated sites. Need more detail? Hit <strong>Deep-Scan Site</strong> on any lead.
+                  Toolyconvert Leads checks business pages automatically to find real emails, owner names, and Instagram/Facebook handles — plus easy selling points like missing online booking or outdated sites. Need more detail? Hit <strong>Deep-Scan Site</strong> on any lead.
                 </p>
                 <div className="mt-5 flex flex-wrap gap-2 font-mono text-[11px]">
                   <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-emerald-800">
@@ -496,7 +407,7 @@ export function MarketingLanding() {
               <div className="relative min-h-[220px] overflow-hidden border-t border-[#E4E1D8] sm:col-span-5 sm:border-l sm:border-t-0">
                 <img
                   src="/images/light-team.jpg"
-                  alt="Sales team using Vantage together"
+                  alt="Sales team using Toolyconvert Leads together"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               </div>
@@ -515,7 +426,7 @@ export function MarketingLanding() {
               Confirms the exact neighborhood and formats WhatsApp numbers automatically.
             </h3>
             <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-              Before searching, Vantage double-checks your city, area, and distance radius — and cleans up every phone number with the right international prefix so WhatsApp works in one tap.
+              Before searching, Toolyconvert Leads double-checks your city, area, and distance radius — and cleans up every phone number with the right international prefix so WhatsApp works in one tap.
             </p>
             <div className="mt-5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-3.5 font-mono text-[11.5px] font-medium text-[#4B4F5C]">
               <div className="flex justify-between">
@@ -564,7 +475,7 @@ export function MarketingLanding() {
                   Never stare at a blank screen — send tailored Day 1, Day 3 &amp; Day 7 messages.
                 </h3>
                 <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-                  Click any business row to see &ldquo;How to Approach&rdquo; advice plus a 3-step follow-up sequence for both WhatsApp and Email. Switch tones anytime, click Send, and Vantage marks them contacted automatically.
+                  Click any business row to see &ldquo;How to Approach&rdquo; advice plus a 3-step follow-up sequence for both WhatsApp and Email. Switch tones anytime, click Send, and Toolyconvert Leads marks them contacted automatically.
                 </p>
               </div>
               <div className="relative min-h-[220px] overflow-hidden border-t border-[#E4E1D8] sm:col-span-5 sm:border-l sm:border-t-0">
@@ -579,12 +490,12 @@ export function MarketingLanding() {
         </div>
       </section>
 
-      {/* WHO USES VANTAGE */}
+      {/* WHO USES IT */}
       <section className="mx-auto max-w-[1320px] px-4 py-16 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-              Who Uses Vantage
+              Who Uses Toolyconvert Leads
             </span>
             <h2 className="mt-2 text-[30px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[40px]">
               Ready-made playbooks for every{" "}
@@ -678,7 +589,7 @@ export function MarketingLanding() {
           <div className="hidden border-b border-[#E4E1D8] bg-[#FAF9F5] px-5 py-3.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#7C8190] sm:grid sm:grid-cols-3">
             <span>What You Need</span>
             <span>The Old Manual Way</span>
-            <span className="text-emerald-700">With Vantage</span>
+            <span className="text-emerald-700">With Toolyconvert Leads</span>
           </div>
           {COMPARISON_ROWS.map(([label, manual, vantage]) => (
             <div
@@ -699,164 +610,23 @@ export function MarketingLanding() {
         </div>
       </section>
 
-      {/* SOCIAL PROOF */}
-      <section className="border-y border-[#E4E1D8] bg-white py-16">
-        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            {[
-              {
-                initials: "MR",
-                name: "Marcus Reid",
-                role: "Founder · Local Web Studio",
-                quote:
-                  "Filtering for restaurants without a booking link gave us 34 Austin prospects in two minutes — and the built-in WhatsApp message booked 6 calls that afternoon.",
-              },
-              {
-                initials: "AK",
-                name: "Ananya Kapoor",
-                role: "Owner · Clinic Marketing Agency",
-                quote:
-                  "I don't know coding at all, and I had an Excel file with clinic phone numbers, emails, and custom pitches ready before my morning coffee finished.",
-              },
-              {
-                initials: "DL",
-                name: "Daniel Lindqvist",
-                role: "Sales Director · Wholesale Supply",
-                quote:
-                  "The Pipeline Board and 3-day follow-up messages keep our whole sales team organized without needing a complicated CRM.",
-              },
-            ].map((t) => (
-              <div
-                key={t.name}
-                className="rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-6"
-              >
-                <p className="text-[14px] leading-relaxed text-[#272A34]">
-                  &ldquo;{t.quote}&rdquo;
-                </p>
-                <div className="mt-5 flex items-center gap-3 border-t border-[#E4E1D8] pt-4">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-600 font-mono text-[12px] font-bold text-white">
-                    {t.initials}
-                  </span>
-                  <div>
-                    <div className="text-[13px] font-bold text-[#111216]">{t.name}</div>
-                    <div className="text-[11.5px] text-[#4B4F5C]">{t.role}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* SUBSCRIPTION PRICING */}
+      {/* PRICING */}
       <section id="pricing" className="mx-auto max-w-[1320px] px-4 py-20 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-            Simple Pricing
+            Simple pricing
           </span>
           <h2 className="mt-2 text-[34px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[44px]">
-            Plans that pay for themselves on{" "}
-            <span className="font-serif italic font-normal text-emerald-700">
-              your very first customer
-            </span>
-            .
+            Pay once for{" "}
+            <span className="font-serif italic font-normal text-emerald-700">new clients</span>, not every month.
           </h2>
           <p className="mt-3 text-[15.5px] text-[#4B4F5C]">
-            Choose a plan to start finding customers right away, or see how many deals you can close with our ROI calculator.
+            One credit is one business with its full contact details. Try a search free, sign up for 25 free credits,
+            then top up only when you need more.
           </p>
-
-          <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-[#E4E1D8] bg-white p-1.5 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setAnnualBilling(false)}
-              className={`rounded-full px-4 py-1.5 text-[12.5px] font-semibold transition-all ${
-                !annualBilling ? "bg-[#111216] text-white" : "text-[#4B4F5C] hover:text-[#111216]"
-              }`}
-            >
-              Monthly
-            </button>
-            <button
-              type="button"
-              onClick={() => setAnnualBilling(true)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold transition-all ${
-                annualBilling ? "bg-emerald-600 text-white" : "text-[#4B4F5C] hover:text-[#111216]"
-              }`}
-            >
-              Annual
-              <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">
-                SAVE 20%
-              </span>
-            </button>
-          </div>
         </div>
-
-        <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {PRICING_TIERS.map((tier) => {
-            const price = annualBilling ? tier.annual : tier.monthly;
-            return (
-              <div
-                key={tier.name}
-                className={`relative flex flex-col justify-between rounded-2xl p-7 ${
-                  tier.highlighted
-                    ? "border-2 border-emerald-600 bg-white shadow-[0_24px_60px_-20px_rgba(5,150,105,0.22)]"
-                    : "paper-card"
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-[19px] font-bold text-[#111216]">{tier.name}</h3>
-                    {tier.highlighted ? (
-                      <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
-                        Most Popular
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-2 text-[13.5px] text-[#4B4F5C]">{tier.tagline}</p>
-                  <div className="mt-6 flex items-baseline gap-1.5">
-                    <span className="font-mono text-[44px] font-bold tracking-tight text-[#111216]">
-                      ${price}
-                    </span>
-                    <span className="text-[13px] text-[#7C8190]">/ month</span>
-                  </div>
-                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-[11.5px] font-semibold text-emerald-800">
-                    <Layers className="h-3.5 w-3.5" />
-                    {tier.leads}
-                  </div>
-
-                  <ul className="mt-6 space-y-3 border-t border-[#ECE9E0] pt-6">
-                    {tier.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2.5 text-[13.5px] text-[#272A34]">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleActivatePlan(tier.name)}
-                  className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[13.5px] font-bold transition-all ${
-                    tier.highlighted
-                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                      : "border border-[#E4E1D8] bg-[#FAF9F5] text-[#111216] hover:border-[#111216]"
-                  }`}
-                >
-                  Choose {tier.name}
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="mt-8 text-center">
-          <Link
-            href="/pricing"
-            className="inline-flex items-center gap-1.5 font-mono text-[12px] font-semibold text-blue-700 hover:underline"
-          >
-            Calculate Your Monthly ROI →
-          </Link>
+        <div className="mt-10">
+          <CreditPacks onPurchased={() => router.push("/workspace")} />
         </div>
       </section>
 
@@ -942,89 +712,7 @@ export function MarketingLanding() {
         </div>
       </section>
 
-      {/* FOOTER */}
-      <footer className="border-t border-[#E4E1D8] bg-[#FAF9F5] py-10">
-        <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Globe className="h-4 w-4 text-emerald-700" />
-            <span className="text-[13px] font-semibold text-[#111216]">
-              Vantage
-            </span>
-            <span className="font-mono text-[11px] text-[#7C8190]">
-              · Simple business lead finder &amp; outreach studio
-            </span>
-          </div>
-          <div className="flex items-center gap-5 text-[12.5px] text-[#4B4F5C]">
-            <Link href="/workspace" className="hover:text-[#111216]">
-              Find Leads
-            </Link>
-            <Link href="/runs" className="hover:text-[#111216]">
-              Saved Lists
-            </Link>
-            <Link href="/pricing" className="hover:text-[#111216]">
-              Pricing &amp; ROI
-            </Link>
-            <Link href="/terms" className="hover:text-[#111216]">
-              Terms
-            </Link>
-            <Link href="/privacy" className="hover:text-[#111216]">
-              Privacy
-            </Link>
-          </div>
-        </div>
-      </footer>
 
-      {/* PLAN MODAL */}
-      {selectedPlanModal ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111216]/45 p-4 backdrop-blur-sm"
-          onClick={() => setSelectedPlanModal(null)}
-        >
-          <div
-            className="paper-card w-full max-w-md rounded-2xl p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-emerald-700">
-                <ShieldCheck className="h-5 w-5" />
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
-                  Plan Ready
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedPlanModal(null)}
-                className="text-[#4B4F5C] hover:text-[#111216]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <h3 className="mt-3 text-[22px] font-bold text-[#111216]">
-              {selectedPlanModal} Plan Selected
-            </h3>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-[#4B4F5C]">
-              Your session is now set to <strong className="text-[#111216]">{selectedPlanModal}</strong>. Open the Lead Studio to search any city and download your Excel sheet.
-            </p>
-            <div className="mt-6 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setSelectedPlanModal(null)}
-                className="rounded-lg border border-[#E4E1D8] px-4 py-2 text-[13px] font-medium text-[#4B4F5C] hover:text-[#111216]"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => router.push("/workspace")}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-emerald-700"
-              >
-                <Sparkles className="h-4 w-4" />
-                Start Finding Leads
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

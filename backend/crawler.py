@@ -13,9 +13,18 @@ from bs4 import BeautifulSoup
 
 from models import CreateRunRequest, GeocodePreviewResponse
 from outreach import CATEGORY_CATALOG, score_and_craft_outreach
-from storage import charge_user_credits_for_run, get_existing_business_names, insert_leads, update_run_progress, utc_now
+from map_services import GEOCODE_TTL, nominatim_search, overpass_query, photon_search
+from safe_http import fetch_html, host_of, make_safe_client
+from storage import (
+    charge_user_credits_for_run,
+    get_existing_business_names,
+    insert_leads,
+    run_owner_id,
+    update_run_progress,
+    utc_now,
+)
 
-USER_AGENT = "VantageLeadStudio/2.0 (+https://localhost; public-directory-research)"
+USER_AGENT = "ToolyconvertLeads/1.0 (+https://www.toolyconvert.com/contact; public business directory research)"
 
 OVERPASS_ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
@@ -102,39 +111,36 @@ async def geocode_location(country: str, city: str, area: str = "") -> GeocodePr
         queries.append(f"{area}, {city}, {country}")
     queries.append(f"{city}, {country}")
 
-    async with httpx.AsyncClient(timeout=12.0, headers={"User-Agent": USER_AGENT}) as client:
+    async with httpx.AsyncClient(timeout=12.0, headers={"User-Agent": USER_AGENT}, trust_env=False) as client:
         for idx, q in enumerate(queries):
-            resp = await client.get(
-                "https://nominatim.openstreetmap.org/search",
-                params={"q": q, "format": "jsonv2", "addressdetails": 1, "limit": 1},
+            data = await nominatim_search(
+                client, {"q": q, "addressdetails": 1, "limit": 1}, ttl=GEOCODE_TTL
             )
-            if resp.status_code == 200 and resp.text.strip().startswith("["):
-                data = resp.json()
-                if data:
-                    hit = data[0]
-                    addr = hit.get("address") or {}
-                    cc = (addr.get("country_code") or "").upper()
-                    bbox_raw = hit.get("boundingbox") or []
-                    bbox = [float(x) for x in bbox_raw] if len(bbox_raw) == 4 else []
-                    note = (
-                        "Exact area & city verified."
-                        if idx == 0 and area
-                        else (
-                            f"Area '{area}' was broad; resolved to {city}, {country} center."
-                            if area
-                            else "City & country verified."
-                        )
+            if data:
+                hit = data[0]
+                addr = hit.get("address") or {}
+                cc = (addr.get("country_code") or "").upper()
+                bbox_raw = hit.get("boundingbox") or []
+                bbox = [float(x) for x in bbox_raw] if len(bbox_raw) == 4 else []
+                note = (
+                    "Exact area & city verified."
+                    if idx == 0 and area
+                    else (
+                        f"Area '{area}' was broad; resolved to {city}, {country} center."
+                        if area
+                        else "City & country verified."
                     )
-                    return GeocodePreviewResponse(
-                        valid=True,
-                        display_name=hit.get("display_name", q),
-                        lat=float(hit["lat"]),
-                        lon=float(hit["lon"]),
-                        country_code=cc,
-                        dial_code=get_dial_code(cc),
-                        bbox=bbox,
-                        message=note,
-                    )
+                )
+                return GeocodePreviewResponse(
+                    valid=True,
+                    display_name=hit.get("display_name", q),
+                    lat=float(hit["lat"]),
+                    lon=float(hit["lon"]),
+                    country_code=cc,
+                    dial_code=get_dial_code(cc),
+                    bbox=bbox,
+                    message=note,
+                )
 
     return GeocodePreviewResponse(
         valid=False,
@@ -266,7 +272,7 @@ def _tags_to_lead(
     ).replace("_", " ").title()
 
     return {
-        "id": uuid.uuid4().hex[:12],
+        "id": str(uuid.uuid4()),
         "run_id": run_id,
         "category_id": category_id,
         "business_name": name,
@@ -304,13 +310,10 @@ async def _query_overpass(
                 progress_pct=26,
                 log_line="Scanning primary local business directory...",
             )
-            resp = await client.post(endpoint, data={"data": overpass_ql}, timeout=14.0)
-            body = resp.text.strip()
-            if resp.status_code == 200 and body.startswith("{"):
-                payload = json.loads(body)
-                elems = payload.get("elements") or []
-                if elems:
-                    return elems
+            payload = await overpass_query(client, endpoint, overpass_ql)
+            elems = payload.get("elements") or []
+            if elems:
+                return elems
         except Exception:
             continue
     return []
@@ -327,58 +330,55 @@ async def _query_nominatim_term(
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     try:
-        resp = await client.get(
-            "https://nominatim.openstreetmap.org/search",
-            params={
+        items = await nominatim_search(
+            client,
+            {
                 "q": term,
-                "format": "jsonv2",
                 "addressdetails": 1,
                 "extratags": 1,
                 "viewbox": viewbox,
                 "bounded": 1,
                 "limit": 40,
             },
-            timeout=14.0,
         )
-        if resp.status_code == 200 and resp.text.strip().startswith("["):
-            for item in resp.json():
-                name = (item.get("name") or "").strip()
-                if not name:
-                    continue
-                extratags = item.get("extratags") or {}
-                addr = item.get("address") or {}
-                tags = {**extratags}
-                if addr.get("road"):
-                    tags.setdefault("addr:street", addr.get("road", ""))
-                if addr.get("house_number"):
-                    tags.setdefault("addr:housenumber", addr.get("house_number", ""))
-                if addr.get("suburb") or addr.get("neighbourhood"):
-                    tags.setdefault("addr:suburb", addr.get("suburb") or addr.get("neighbourhood") or "")
-                if addr.get("city") or addr.get("town"):
-                    tags.setdefault("addr:city", addr.get("city") or addr.get("town") or "")
-                if addr.get("postcode"):
-                    tags.setdefault("addr:postcode", addr.get("postcode", ""))
-                if item.get("type"):
-                    tags.setdefault("amenity", item["type"])
+        for item in items:
+            name = (item.get("name") or "").strip()
+            if not name:
+                continue
+            extratags = item.get("extratags") or {}
+            addr = item.get("address") or {}
+            tags = {**extratags}
+            if addr.get("road"):
+                tags.setdefault("addr:street", addr.get("road", ""))
+            if addr.get("house_number"):
+                tags.setdefault("addr:housenumber", addr.get("house_number", ""))
+            if addr.get("suburb") or addr.get("neighbourhood"):
+                tags.setdefault("addr:suburb", addr.get("suburb") or addr.get("neighbourhood") or "")
+            if addr.get("city") or addr.get("town"):
+                tags.setdefault("addr:city", addr.get("city") or addr.get("town") or "")
+            if addr.get("postcode"):
+                tags.setdefault("addr:postcode", addr.get("postcode", ""))
+            if item.get("type"):
+                tags.setdefault("amenity", item["type"])
 
-                lead = _tags_to_lead(
-                    tags=tags,
-                    name=name,
-                    lat=float(item["lat"]) if item.get("lat") else None,
-                    lon=float(item["lon"]) if item.get("lon") else None,
-                    run_id=run_id,
-                    category_id=req.category,
-                    cat_label=cat_label,
-                    default_area=req.area or "",
-                    default_city=req.city,
-                    default_country=req.country,
-                    only_missing_website=req.only_missing_website,
-                    source_name="Public Business Directory",
-                    now=now,
-                    fallback_address=item.get("display_name", ""),
-                )
-                if lead:
-                    out.append(lead)
+            lead = _tags_to_lead(
+                tags=tags,
+                name=name,
+                lat=float(item["lat"]) if item.get("lat") else None,
+                lon=float(item["lon"]) if item.get("lon") else None,
+                run_id=run_id,
+                category_id=req.category,
+                cat_label=cat_label,
+                default_area=req.area or "",
+                default_city=req.city,
+                default_country=req.country,
+                only_missing_website=req.only_missing_website,
+                source_name="Public Business Directory",
+                now=now,
+                fallback_address=item.get("display_name", ""),
+            )
+            if lead:
+                out.append(lead)
     except Exception:
         pass
     return out
@@ -395,55 +395,50 @@ async def _query_photon_term(
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     try:
-        resp = await client.get(
-            "https://photon.komoot.io/api/",
-            params={"q": term, "lat": geo.lat, "lon": geo.lon, "limit": 35},
-            timeout=12.0,
-        )
-        if resp.status_code == 200 and resp.text.strip().startswith("{"):
-            features = (resp.json() or {}).get("features") or []
-            for feat in features:
-                props = feat.get("properties") or {}
-                coords = (feat.get("geometry") or {}).get("coordinates") or []
-                name = (props.get("name") or "").strip()
-                if not name:
-                    continue
-                if len(coords) == 2:
-                    flon, flat = float(coords[0]), float(coords[1])
-                    dist_km = math.hypot(
-                        (flat - geo.lat) * 111.0,
-                        (flon - geo.lon) * 111.0 * math.cos(math.radians(geo.lat)),
-                    )
-                    if dist_km > max(req.radius_km * 1.6, 8):
-                        continue
-                else:
-                    flat, flon = None, None
-
-                tags = {
-                    "addr:housenumber": props.get("housenumber", ""),
-                    "addr:street": props.get("street", ""),
-                    "addr:suburb": props.get("district") or props.get("locality") or "",
-                    "addr:city": props.get("city") or req.city,
-                    "addr:postcode": props.get("postcode", ""),
-                    "amenity": props.get("osm_value", ""),
-                }
-                lead = _tags_to_lead(
-                    tags=tags,
-                    name=name,
-                    lat=flat,
-                    lon=flon,
-                    run_id=run_id,
-                    category_id=req.category,
-                    cat_label=cat_label,
-                    default_area=req.area or "",
-                    default_city=req.city,
-                    default_country=req.country,
-                    only_missing_website=req.only_missing_website,
-                    source_name="Public Business Directory",
-                    now=now,
+        data = await photon_search(client, {"q": term, "lat": geo.lat, "lon": geo.lon, "limit": 35})
+        features = data.get("features") or []
+        for feat in features:
+            props = feat.get("properties") or {}
+            coords = (feat.get("geometry") or {}).get("coordinates") or []
+            name = (props.get("name") or "").strip()
+            if not name:
+                continue
+            if len(coords) == 2:
+                flon, flat = float(coords[0]), float(coords[1])
+                dist_km = math.hypot(
+                    (flat - geo.lat) * 111.0,
+                    (flon - geo.lon) * 111.0 * math.cos(math.radians(geo.lat)),
                 )
-                if lead:
-                    out.append(lead)
+                if dist_km > max(req.radius_km * 1.6, 8):
+                    continue
+            else:
+                flat, flon = None, None
+
+            tags = {
+                "addr:housenumber": props.get("housenumber", ""),
+                "addr:street": props.get("street", ""),
+                "addr:suburb": props.get("district") or props.get("locality") or "",
+                "addr:city": props.get("city") or req.city,
+                "addr:postcode": props.get("postcode", ""),
+                "amenity": props.get("osm_value", ""),
+            }
+            lead = _tags_to_lead(
+                tags=tags,
+                name=name,
+                lat=flat,
+                lon=flon,
+                run_id=run_id,
+                category_id=req.category,
+                cat_label=cat_label,
+                default_area=req.area or "",
+                default_city=req.city,
+                default_country=req.country,
+                only_missing_website=req.only_missing_website,
+                source_name="Public Business Directory",
+                now=now,
+            )
+            if lead:
+                out.append(lead)
     except Exception:
         pass
     return out
@@ -655,14 +650,13 @@ async def _enrich_website(
 
     async with sem:
         try:
-            resp = await client.get(url, follow_redirects=True, timeout=7.0)
-            ctype = resp.headers.get("content-type", "").lower()
-            if resp.status_code >= 400 or "text/html" not in ctype:
+            page = await fetch_html(client, url, timeout=7.0)
+            if page is None:
                 return lead
 
-            final_url = str(resp.url)
+            final_url, html = page
             lead["website"] = final_url
-            parsed = _parse_page_contacts(resp.text, final_url)
+            parsed = _parse_page_contacts(html, final_url)
 
             all_emails = list(parsed["emails"])
             if not lead["email"] and all_emails:
@@ -696,9 +690,12 @@ async def _enrich_website(
                     sub_urls = [urljoin(final_url, "/contact"), urljoin(final_url, "/about")]
                 for sub_url in sub_urls[:3]:
                     try:
-                        sub_resp = await client.get(sub_url, follow_redirects=True, timeout=5.5)
-                        if sub_resp.status_code < 400 and "text/html" in sub_resp.headers.get("content-type", "").lower():
-                            sub_parsed = _parse_page_contacts(sub_resp.text, str(sub_resp.url))
+                        # Only follow contact/about links on the business's own site.
+                        if host_of(sub_url) != host_of(final_url):
+                            continue
+                        sub_page = await fetch_html(client, sub_url, timeout=5.5)
+                        if sub_page is not None:
+                            sub_parsed = _parse_page_contacts(sub_page[1], sub_page[0])
                             for e in sub_parsed["emails"]:
                                 if e not in all_emails:
                                     all_emails.append(e)
@@ -738,7 +735,7 @@ async def deep_enrich_single_lead(
     if not lead.get("website"):
         return lead
     sem = asyncio.Semaphore(1)
-    async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}, verify=False) as web_client:
+    async with make_safe_client(user_agent=USER_AGENT) as web_client:
         updated = await _enrich_website(web_client, sem, {**lead}, deep_subpages=True)
     return score_and_craft_outreach(
         updated,
@@ -792,10 +789,10 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
             req.target_count,
         )
 
-        seen_names: set[str] = get_existing_business_names() if req.deduplicate_across_runs else set()
+        seen_names: set[str] = get_existing_business_names(run_owner_id(run_id)) if req.deduplicate_across_runs else set()
         raw_leads: list[dict[str, Any]] = []
 
-        async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}) as client:
+        async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}, trust_env=False) as client:
             elements = await _query_overpass(client, run_id, overpass_ql)
             for el in elements:
                 tags = el.get("tags") or {}
@@ -853,10 +850,7 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
         if req.freshness_mode != "fast_directory" and candidates:
             deep_subpages = req.freshness_mode == "deep_crawl"
             sem = asyncio.Semaphore(8)
-            async with httpx.AsyncClient(
-                headers={"User-Agent": USER_AGENT},
-                verify=False,
-            ) as web_client:
+            async with make_safe_client(user_agent=USER_AGENT) as web_client:
                 tasks = [_enrich_website(web_client, sem, lead, deep_subpages) for lead in candidates]
                 candidates = await asyncio.gather(*tasks)
 

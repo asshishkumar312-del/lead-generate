@@ -1,0 +1,31 @@
+/** Shared by the landing page and its FAQPage structured data. Keep answers true to the product. */
+export const FAQS = [
+  {
+    q: "Do I need any technical skills or setup to use Toolyconvert Leads?",
+    a: "No. There is nothing to install: it works in your browser. Type a business type and a city, review the list of businesses we find, then message them or download the list as a spreadsheet.",
+  },
+  {
+    q: "Where does the business data come from?",
+    a: "Every search runs live on public sources: OpenStreetMap business listings for the area you choose, then the public pages of each business's own website for emails, phone numbers and social links. Coverage is best in larger cities and varies by country and business type.",
+  },
+  {
+    q: "How does 1-click WhatsApp and email outreach work?",
+    a: "Phone numbers are formatted with their country code (+1, +44, +91, +971 and so on). Open a business, pick Email or WhatsApp, choose a Day 1, Day 3 or Day 7 message, and click Send: it opens WhatsApp or your email app with the message already written. Nothing is sent without you.",
+  },
+  {
+    q: "What comes inside the Excel and CSV download?",
+    a: "Business name, category, contact name, phone, WhatsApp-ready number, email, website, social links, address, lead score, buying clues, approach tips and a ready-made email and WhatsApp message. CSV is free; Excel (.xlsx) with a campaign summary tab comes with any credit pack.",
+  },
+  {
+    q: "What if a business has no email at first?",
+    a: "With any credit pack you can run a Deep scan on a lead: we check the business's contact and about pages for extra emails, WhatsApp links and website clues.",
+  },
+  {
+    q: "How do credits work?",
+    a: "One credit shows one business in full. New accounts get 25 free credits, and you only pay for the businesses you can see. Credit packs are one-time payments, not subscriptions.",
+  },
+  {
+    q: "Can I search outside the United States?",
+    a: "Yes. Searches work worldwide, including India, the UK, the UAE, Canada, Australia, Europe and Singapore, with 12 built-in industries plus any custom business keyword.",
+  },
+];
