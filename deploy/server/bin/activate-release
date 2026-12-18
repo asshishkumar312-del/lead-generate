@@ -4,6 +4,7 @@
 # Old releases are kept; remove them by hand when disk space is needed.
 set -euo pipefail
 ROOT=/srv/toolyconvert-leads
+cd "$ROOT"   # the leads user cannot enter /root, and find(1) needs a readable start folder
 version=${1:?version}
 [[ "$version" =~ ^[0-9a-zA-Z-]+$ ]] || { echo "bad version"; exit 1; }
 exec 9>"$ROOT/.activate.lock"; flock -n 9 || { echo "another release is running"; exit 1; }
