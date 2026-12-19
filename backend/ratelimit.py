@@ -4,6 +4,7 @@ Buckets (per client IP unless noted):
   login     10 / 10 min   - password guessing
   register   5 / hour     - account farming for free credits
   geocode   30 / min      - each call can hit Nominatim
+  suggest  120 / min      - city and area suggestions while typing
   search    12 / hour     - each search is real crawling work
   order     20 / hour     - Razorpay order creation
   deep_scan 60 / hour
@@ -23,6 +24,7 @@ LIMITS: dict[str, tuple[int, int]] = {
     "login": (10, 600),
     "register": (5, 3600),
     "geocode": (30, 60),
+    "suggest": (120, 60),  # one per pause in typing
     "search": (12, 3600),
     "watch": (60, 3600),  # create/edit/check-now on Lead Watch
     "order": (20, 3600),

@@ -54,6 +54,7 @@ export function UpgradeModal({
               company: company.trim() || "Independent",
               email,
               password,
+              website: new FormData(e.currentTarget as HTMLFormElement).get("website")?.toString() || "",
             })
           : await loginUser({ email, password });
       if (onUpgraded) onUpgraded(res.user);
@@ -142,7 +143,9 @@ export function UpgradeModal({
               </button>
             </div>
 
-            <form onSubmit={handleInlineAuth} className="space-y-3">
+            <form onSubmit={handleInlineAuth} className="relative space-y-3">
+              {/* People never see this field; sign-up robots fill it in. */}
+              <input name="website" type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" className="sr-only" />
               {authTab === "register" ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="relative">

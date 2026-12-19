@@ -49,11 +49,16 @@ export interface CreateRunPayload {
   country: string;
   city: string;
   area: string;
+  region?: string;
   radius_km: number;
   target_count: number;
   freshness_mode: FreshnessMode;
   require_phone_or_email: boolean;
   only_missing_website: boolean;
+  require_email?: boolean;
+  require_whatsapp?: boolean;
+  skip_chains?: boolean;
+  exclude_words?: string;
   deduplicate_across_runs?: boolean;
   pitch_goal: string;
   sender_name: string;

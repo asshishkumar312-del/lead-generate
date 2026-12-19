@@ -37,6 +37,7 @@ function RegisterForm() {
         company: company || "Independent",
         email,
         password,
+        website: new FormData(e.currentTarget as HTMLFormElement).get("website")?.toString() || "",
       });
       if (res.recovery_key) setRecoveryKey(res.recovery_key);
       else router.push(nextUrl);
@@ -94,7 +95,9 @@ function RegisterForm() {
       </div>
 
       <div className="lg:col-span-6">
-        <form onSubmit={handleSubmit} className="paper-card rounded-3xl p-6 sm:p-8">
+        <form onSubmit={handleSubmit} className="paper-card relative rounded-3xl p-6 sm:p-8">
+          {/* People never see this field; sign-up robots fill it in. */}
+          <input name="website" type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" className="sr-only" />
           <h2 className="text-[22px] font-bold text-[#111216]">Create your account</h2>
           <p className="mt-1 text-[14px] text-[#4B4F5C]">
             Already have an account?{" "}

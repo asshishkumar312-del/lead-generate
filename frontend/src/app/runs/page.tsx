@@ -23,6 +23,16 @@ export default function RunsPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Searches for several cities finish one after the other: keep the list current.
+  const working = runs.some((r) => r.status === "queued" || r.status === "running");
+  useEffect(() => {
+    if (!working) return;
+    const timer = setInterval(() => {
+      fetchRuns().then(setRuns).catch(() => {});
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [working]);
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF9F5]">
       <TopBar activeTab="runs" runCount={runs.length} />

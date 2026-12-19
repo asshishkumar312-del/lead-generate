@@ -570,6 +570,32 @@ else:
         with engine.connect() as conn:
             return _user_dict(conn.execute(_user_select().where(users.c.email == norm)).mappings().first())
 
+    def has_same_inbox(email: str) -> bool:
+        """True when an account uses this inbox in another spelling (dots or +tags)."""
+        from signup_guard import same_inbox
+
+        wanted = same_inbox(email)
+        local, _, domain = wanted.partition("@")
+        domains = ("gmail.com", "googlemail.com") if domain == "gmail.com" else (domain,)
+        like = [users.c.email.startswith(local[0], autoescape=True) & users.c.email.endswith(f"@{d}", autoescape=True) for d in domains]
+        with engine.connect() as conn:
+            return any(same_inbox(e) == wanted for e in conn.execute(select(users.c.email).where(or_(*like))).scalars())
+
+    def signups_today(ip_hash: str) -> int:
+        with engine.connect() as conn:
+            return int(
+                conn.execute(
+                    select(func.count()).where(
+                        and_(
+                            activity_events.c.event_type == "signup",
+                            activity_events.c.ip_hash == ip_hash,
+                            activity_events.c.created_at > _now() - timedelta(days=1),
+                        )
+                    )
+                ).scalar()
+                or 0
+            )
+
     def update_user_plan_and_credits(
         user_id: str,
         *,
@@ -1487,6 +1513,27 @@ else:
             "radius_km": p.get("radius_km", 0),
         }
         return d
+
+    def credits_on_hold(user_id: str) -> int:
+        """Credits that searches still waiting or running may use. Old stuck runs do not count."""
+        from auth import PLAN_CONFIGS
+
+        with engine.connect() as conn:
+            rows = conn.execute(
+                select(search_runs.c.target_count, users.c.plan)
+                .select_from(search_runs.join(users, users.c.id == search_runs.c.user_id))
+                .where(
+                    and_(
+                        users.c.public_id == user_id,
+                        search_runs.c.status.in_(("queued", "running")),
+                        search_runs.c.created_at > _now() - timedelta(hours=1),
+                    )
+                )
+            ).all()
+        return sum(
+            min(int(r.target_count), int(PLAN_CONFIGS.get(r.plan, PLAN_CONFIGS["free_trial"])["unlocked_per_run"]))
+            for r in rows
+        )
 
     def count_active_watches(user_id: str) -> int:
         with engine.connect() as conn:

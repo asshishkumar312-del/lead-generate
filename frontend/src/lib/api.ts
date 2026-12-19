@@ -124,6 +124,7 @@ export async function registerUser(payload: {
   company: string;
   email: string;
   password: string;
+  website?: string; // the hidden trap field
 }): Promise<{ token: string; user: UserAccount; recovery_key?: string }> {
   const res = await apiFetch<{ token: string; user: UserAccount; recovery_key?: string }>("/api/auth/register", {
     method: "POST",
@@ -197,15 +198,42 @@ export async function fetchUsageStats(): Promise<{
   }>("/api/usage");
 }
 
-export async function fetchCategories(): Promise<CategoryOption[]> {
-  const data = await apiFetch<{ categories: CategoryOption[] }>("/api/categories");
-  return data.categories;
+export async function fetchCategories(): Promise<{ categories: CategoryOption[]; trades: string[] }> {
+  const data = await apiFetch<{ categories: CategoryOption[]; trades?: string[] }>("/api/categories");
+  return { categories: data.categories, trades: data.trades ?? [] };
+}
+
+interface PlaceSuggestion {
+  name: string;
+  detail: string;
+  region: string;
+  country: string;
+}
+
+export async function suggestPlaces(payload: {
+  kind: "city" | "area";
+  query: string;
+  country: string;
+  city?: string;
+  region?: string;
+  session?: string;
+}): Promise<{ suggestions: PlaceSuggestion[]; source: string }> {
+  return apiFetch("/api/places/suggest", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function nearbyCity(lat: number, lon: number): Promise<PlaceSuggestion | null> {
+  const data = await apiFetch<{ city: PlaceSuggestion | null }>("/api/places/nearby", {
+    method: "POST",
+    body: JSON.stringify({ lat, lon }),
+  });
+  return data.city;
 }
 
 export async function previewGeocode(payload: {
   country: string;
   city: string;
   area: string;
+  region?: string;
 }): Promise<GeocodePreviewResponse> {
   return apiFetch<GeocodePreviewResponse>("/api/geocode-preview", {
     method: "POST",

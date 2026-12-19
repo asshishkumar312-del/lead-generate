@@ -7,6 +7,8 @@ certifi==2026.11.20
 cffi==2.1.1
 click==8.5.1
 cryptography==51.0.1
+disposable-email-domains==0.0.304
+dnspython==2.9.2
 et_xmlfile==2.0.0
 fastapi==0.168.3
 h11==0.16.0

@@ -20,16 +20,26 @@ export default function HelpPage() {
         <li>
           Open <Link href="/workspace">Find leads</Link>. Choose a business type, or type your own.
         </li>
-        <li>Add the city and country. A green tick shows that we found the place.</li>
+        <li>
+          Start typing the city and pick it from the list, or press Use my location. If you allow it, your own city is filled in for you. A green tick shows that we found it.
+        </li>
         <li>Say what you offer, so the messages fit. Then press the green button.</li>
       </ol>
       <p>Your list opens when it is ready, usually within a minute. Busy map servers can make it slower.</p>
+
+      <h2>Search better</h2>
+      <ul>
+        <li>Log in and press Add another city to search up to 5 cities at once. Each city gets its own list.</li>
+        <li>Choose Have an email, Are on WhatsApp, Have no website or Are not a chain to get only those businesses.</li>
+        <li>Under More options you can pick one area of the city, or leave out names with certain words.</li>
+        <li>Your last searches are at the top of the page, on this device only.</li>
+      </ul>
 
       <h2>If you get few results</h2>
       <ul>
         <li>Search a wider area. Open More options and choose 10 or 20 km.</li>
         <li>Use a common word, for example “pharmacy” instead of “24 hour medical store”.</li>
-        <li>Turn off “Businesses with a phone or email” to see every business found.</li>
+        <li>Turn off the filters, and “Businesses with a phone or email” under More options, to see every business found.</li>
         <li>Try a larger city nearby. The public map knows more businesses there.</li>
       </ul>
 

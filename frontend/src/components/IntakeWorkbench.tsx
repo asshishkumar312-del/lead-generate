@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, ChevronDown, Loader2, Lock, Search } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, ChevronDown, History, Loader2, LocateFixed, Lock, Plus, Search, X } from "lucide-react";
 import {
   createCrawlRun,
   fetchCategories,
@@ -11,7 +11,9 @@ import {
   getApiBase,
   getAuthToken,
   getCachedUser,
+  nearbyCity,
   previewGeocode,
+  suggestPlaces,
 } from "@/lib/api";
 import {
   BUSINESS_TYPES,
@@ -21,14 +23,18 @@ import {
   OFFER_IDEAS,
   PRESETS,
   RADIUS_KM,
+  addRecentSearches,
   guessCountry,
+  loadRecentSearches,
   loadSavedSearch,
   resolveBusiness,
   saveSearch,
 } from "@/lib/searchOptions";
+import type { RecentSearch } from "@/lib/searchOptions";
 import type { CategoryOption, CrawlRunSummary, FreshnessMode, GeocodePreviewResponse, UserAccount } from "@/lib/types";
 import { SamplePanel } from "./SamplePanel";
 import { SearchProgress } from "./SearchProgress";
+import { SuggestField } from "./SuggestField";
 import { UpgradeModal } from "./UpgradeModal";
 
 // 16px on phones: iOS zooms the page when a focused field is smaller.
@@ -44,7 +50,12 @@ const FALLBACK_OFFER = "a website that brings in more local customers";
 // Names the sign-up form fills in when left empty: not something to sign a message with.
 const PLACEHOLDER_NAMES = ["Business Owner", "Independent"];
 
+const LINK_BUTTON =
+  "inline-flex min-h-10 items-center gap-1.5 text-[14px] font-semibold text-emerald-800 underline-offset-4 hover:underline";
+const MAX_CITIES = 5;
+
 type Field = "business" | "city" | "offer";
+type Place = { city: string; region: string; country: string };
 
 function maxLeads(user: UserAccount | null): number {
   if (!user) return 10;
@@ -59,6 +70,12 @@ export function IntakeWorkbench() {
   const [city, setCity] = useState("");
   const [country, setCountry] = useState("United States");
   const [area, setArea] = useState("");
+  const [region, setRegion] = useState("");
+  const [moreCities, setMoreCities] = useState<Place[]>([]);
+  const [locating, setLocating] = useState(false);
+  const [locationNote, setLocationNote] = useState("");
+  const [recent, setRecent] = useState<RecentSearch[]>([]);
+  const [trades, setTrades] = useState<string[]>([]);
   const [count, setCount] = useState(20);
   const [offer, setOffer] = useState("");
   const [senderName, setSenderName] = useState("");
@@ -68,6 +85,10 @@ export function IntakeWorkbench() {
   const [needContact, setNeedContact] = useState(true);
   const [noWebsite, setNoWebsite] = useState(false);
   const [skipSaved, setSkipSaved] = useState(true);
+  const [needEmail, setNeedEmail] = useState(false);
+  const [needWhatsapp, setNeedWhatsapp] = useState(false);
+  const [skipChains, setSkipChains] = useState(false);
+  const [excludeWords, setExcludeWords] = useState("");
   const [showAllTypes, setShowAllTypes] = useState(false);
 
   const [categories, setCategories] = useState<CategoryOption[]>([]);
@@ -88,15 +109,30 @@ export function IntakeWorkbench() {
   const { category, keyword } = resolveBusiness(business);
   const businessLabel = business.trim() || "businesses";
   const defaultOffer = categories.find((c) => c.id === category)?.default_pitch || FALLBACK_OFFER;
-  const geoKey = [country, city, area].map((x) => x.trim().toLowerCase()).join("|");
+  const geoKey = [country, region, city, area].map((x) => x.trim().toLowerCase()).join("|");
   const place = geo?.key === geoKey ? geo.res : null;
   const visibleTypes = showAllTypes ? BUSINESS_TYPES : BUSINESS_TYPES.slice(0, 6);
 
   const maxCount = maxLeads(user);
-  const effectiveCount = Math.min(count, maxCount, user ? Math.max(1, user.credits_remaining) : 10);
+  const cityCount = moreCities.length + (city.trim() ? 1 : 0);
+  const effectiveCount = perCity(user, Math.max(1, cityCount));
+
+  /** Businesses to find in each city: paid credits are shared between the cities. */
+  function perCity(account: UserAccount | null, cities: number): number {
+    const wanted = Math.min(count, maxLeads(account));
+    if (!account) return Math.min(wanted, 10);
+    // The free plan pays for the businesses shown in full, not for every one found.
+    if (account.plan === "free_trial" && cities > 1) return wanted;
+    return Math.min(wanted, Math.max(1, Math.floor(account.credits_remaining / cities)));
+  }
 
   useEffect(() => {
-    fetchCategories().then(setCategories).catch(() => {});
+    fetchCategories()
+      .then((data) => {
+        setCategories(data.categories);
+        setTrades(data.trades);
+      })
+      .catch(() => {});
   }, []);
 
   // Start from the link that was opened, else from the last search on this device.
@@ -109,9 +145,11 @@ export function IntakeWorkbench() {
       country: searchParams.get("country") || "",
       area: searchParams.get("area") || "",
     };
-    const start = link.business || link.city ? link : saved;
+    const start: Partial<RecentSearch> = link.business || link.city ? link : saved;
     setBusiness(start.business || "");
     setCity(start.city || "");
+    setRegion(start.region || "");
+    setRecent(loadRecentSearches());
     setCountry(start.country || saved.country || guessCountry());
     setArea(start.area || "");
     setOffer(saved.offer || "");
@@ -143,7 +181,7 @@ export function IntakeWorkbench() {
     if (city.trim().length < 2) return;
     let active = true;
     const timer = setTimeout(() => {
-      previewGeocode({ country: country.trim(), city: city.trim(), area: area.trim() })
+      previewGeocode({ country: country.trim(), city: city.trim(), area: area.trim(), region })
         .then((res) => {
           if (active) setGeo({ key: geoKey, res });
         })
@@ -153,7 +191,102 @@ export function IntakeWorkbench() {
       active = false;
       clearTimeout(timer);
     };
-  }, [geoKey, country, city, area]);
+  }, [geoKey, country, city, area, region]);
+
+  // Groups the letters of one search into one session, when Google is used.
+  const session = useRef("");
+  function placeSession(): string {
+    session.current ||= crypto.randomUUID?.() ?? "";
+    return session.current;
+  }
+
+  function choosePlace(p: { name: string; region?: string; country?: string }) {
+    session.current = "";
+    setCity(p.name);
+    setRegion(p.region || "");
+    if (p.country) setCountry(p.country);
+    setArea("");
+    setLocationNote("");
+    setError(null);
+  }
+
+  /** auto: started by the page, so it stays quiet when refused and never replaces typed text. */
+  function locate(auto = false) {
+    const say = (text: string) => {
+      if (!auto) setLocationNote(text);
+    };
+    if (!navigator.geolocation) {
+      say("This browser cannot share a location. Type your city instead.");
+      return;
+    }
+    setLocating(true);
+    setLocationNote("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        nearbyCity(pos.coords.latitude, pos.coords.longitude)
+          .then((found) => {
+            if (auto && cityRef.current?.value) return;
+            if (found) choosePlace(found);
+            else say("We found no city near you. Type one instead.");
+          })
+          .catch(() => say("Your location could not be checked. Type your city instead."))
+          .finally(() => setLocating(false));
+      },
+      (err) => {
+        setLocating(false);
+        say(
+          err.code === err.PERMISSION_DENIED
+            ? "Location is blocked in your browser. Allow it, or type your city."
+            : "Your location was not found. Type your city instead.",
+        );
+      },
+      { timeout: 10000, maximumAge: 600000 },
+    );
+  }
+
+  // Fill in the visitor's own city by default. The browser asks for permission first.
+  const autoLocate = useEffectEvent(() => {
+    if (!cityRef.current?.value) locate(true);
+  });
+  useEffect(() => {
+    const timer = setTimeout(autoLocate, 600); // after the last search or the opened link is filled in
+    return () => clearTimeout(timer);
+  }, []);
+
+  function addCity() {
+    if (!user) {
+      setUpgradeOpen(true);
+      return;
+    }
+    const next = { city: city.trim(), region, country };
+    const same = (p: Place) => p.city === next.city && p.region === next.region && p.country === next.country;
+    if (!moreCities.some(same)) setMoreCities([...moreCities, next]);
+    setCity("");
+    setRegion("");
+    setArea("");
+    cityRef.current?.focus();
+  }
+
+  function openRecent(r: RecentSearch) {
+    setBusiness(r.business);
+    setCity(r.city);
+    setRegion(r.region || "");
+    setCountry(r.country);
+    setArea(r.area || "");
+    setMoreCities([]);
+    setError(null);
+  }
+
+  function suggestBusiness(text: string) {
+    const q = text.trim().toLowerCase();
+    if (!q) return { suggestions: [] };
+    const all = [...new Set([...BUSINESS_TYPES.map((t) => t.label), ...trades])];
+    const starts = all.filter((t) => t.toLowerCase().startsWith(q));
+    const inside = all.filter((t) => !starts.includes(t) && t.toLowerCase().includes(` ${q}`));
+    const found = [...starts, ...inside].slice(0, 6);
+    const done = found.length === 1 && found[0].toLowerCase() === q;
+    return { suggestions: done ? [] : found.map((name) => ({ name })) };
+  }
 
   function fail(text: string, field: Field) {
     setError({ text, field });
@@ -163,7 +296,7 @@ export function IntakeWorkbench() {
   async function launch(account: UserAccount | null = user) {
     setError(null);
     if (business.trim().length < 2) return fail("Type a kind of business, for example “dentists”.", "business");
-    if (city.trim().length < 2) return fail("Type the city to search in.", "city");
+    if (city.trim() ? city.trim().length < 2 : !moreCities.length) return fail("Type the city to search in.", "city");
     if (offer.trim() && offer.trim().length < 3) return fail("Describe your offer in a few more words.", "offer");
 
     const payer = getAuthToken() ? account : null;
@@ -172,39 +305,70 @@ export function IntakeWorkbench() {
       return;
     }
 
+    const current: Place = { city: city.trim(), region, country: country.trim() };
+    const targets = [...moreCities, ...(current.city ? [current] : [])].slice(0, payer ? MAX_CITIES : 1);
+    if (payer && targets.length > 1) {
+      const each = payer.plan === "free_trial" ? payer.unlocked_per_run : 5;
+      if (payer.credits_remaining < each * targets.length) {
+        setError({
+          text: `You have ${payer.credits_remaining} credits, and each city needs at least ${each}. Remove a city or buy credits.`,
+        });
+        return;
+      }
+    }
+
     setSubmitting(true);
+    const started: string[] = [];
     try {
-      // Check the city first: a typing mistake must not use up the free search.
-      const found = place ?? (await previewGeocode({ country: country.trim(), city: city.trim(), area: area.trim() }));
-      setGeo({ key: geoKey, res: found });
-      if (!found.valid) {
-        setSubmitting(false);
-        return fail(found.message || `We could not find ${city.trim()} in ${country}. Check the spelling.`, "city");
+      if (current.city) {
+        // Check the city first: a typing mistake must not use up the free search.
+        const found =
+          place ?? (await previewGeocode({ country: current.country, city: current.city, area: area.trim(), region }));
+        setGeo({ key: geoKey, res: found });
+        if (!found.valid) {
+          setSubmitting(false);
+          return fail(found.message || `We could not find ${current.city} in ${country}. Check the spelling.`, "city");
+        }
       }
 
-      const { run_id } = await createCrawlRun({
+      const payload = {
         category,
         custom_keyword: keyword,
-        country: country.trim(),
-        city: city.trim(),
-        area: area.trim(),
         radius_km: radiusKm,
         // The API takes 5 or more and lowers it to the credits left.
-        target_count: Math.max(5, Math.min(count, maxLeads(payer), payer ? payer.credits_remaining : 10)),
+        target_count: Math.max(5, perCity(payer, targets.length)),
         freshness_mode: level,
         require_phone_or_email: needContact,
         only_missing_website: noWebsite,
+        require_email: needEmail,
+        require_whatsapp: needWhatsapp,
+        skip_chains: skipChains,
+        exclude_words: excludeWords.trim(),
         deduplicate_across_runs: skipSaved,
         pitch_goal: offer.trim() || defaultOffer,
         sender_name: senderName.trim() || "[Your name]",
         sender_company: senderCompany.trim() || "[Your business]",
-      });
-      saveSearch({ business, city, country, area, offer, senderName, senderCompany });
-      setLiveRun({ id: run_id, status: "running", progress_pct: 6 });
+      };
+      const onlyArea = targets.length === 1 && current.city ? area.trim() : "";
+      for (const target of targets) {
+        started.push((await createCrawlRun({ ...payload, ...target, area: onlyArea })).run_id);
+      }
+      saveSearch({ business, ...targets[targets.length - 1], area: onlyArea, offer, senderName, senderCompany });
+      addRecentSearches(targets.map((target) => ({ business, ...target, area: onlyArea })));
+      if (started.length > 1) {
+        router.push("/runs");
+        return;
+      }
+      setLiveRun({ id: started[0], status: "running", progress_pct: 6 });
       setRunning(true);
       window.scrollTo({ top: 0 });
-      follow(run_id);
+      follow(started[0]);
     } catch (err) {
+      if (started.length) {
+        // Some cities did start: show those instead of losing them.
+        router.push("/runs");
+        return;
+      }
       setSubmitting(false);
       const text = err instanceof Error ? err.message : "The search could not start. Please try again.";
       const lower = text.toLowerCase();
@@ -258,7 +422,7 @@ export function IntakeWorkbench() {
   if (running) {
     return (
       <div className="mx-auto max-w-[1180px] px-4 py-8 sm:px-6 sm:py-14">
-        <SearchProgress run={liveRun} title={`Finding ${businessLabel} in ${city.trim()}`} saved={Boolean(user)} />
+        <SearchProgress run={liveRun} title={`Finding ${businessLabel} in ${city.trim() || moreCities[0]?.city || "your city"}`} saved={Boolean(user)} />
       </div>
     );
   }
@@ -283,18 +447,41 @@ export function IntakeWorkbench() {
           className="paper-card rounded-2xl"
         >
           <div className="space-y-6 p-4 sm:p-7">
+            {recent.length ? (
+              <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+                <span className="flex shrink-0 items-center gap-1.5 text-[13.5px] font-semibold text-[#4B4F5C]">
+                  <History className="h-4 w-4" /> Recent
+                </span>
+                {recent.map((r) => (
+                  <button
+                    key={[r.business, r.city, r.region, r.country, r.area].join("|")}
+                    type="button"
+                    onClick={() => openRecent(r)}
+                    className={`${CHIP} ${CHIP_OFF} max-w-64 shrink-0 truncate`}
+                  >
+                    {r.business} in {r.area ? `${r.area}, ` : ""}
+                    {r.city}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <div>
               <label htmlFor="business" className={LABEL}>
                 Who do you want to reach?
               </label>
-              <input
+              <SuggestField
                 id="business"
-                ref={businessRef}
+                inputRef={businessRef}
                 value={business}
-                onChange={(e) => setBusiness(e.target.value)}
+                onText={setBusiness}
+                onPick={(s) => {
+                  setBusiness(s.name);
+                  setError(null);
+                }}
+                load={suggestBusiness}
+                delay={0}
                 placeholder="Any business type, e.g. plumbers"
                 maxLength={80}
-                autoComplete="off"
                 aria-invalid={error?.field === "business"}
                 className={`${FIELD} mt-2`}
               />
@@ -324,19 +511,42 @@ export function IntakeWorkbench() {
             </div>
 
             <div>
+              {moreCities.length ? (
+                <ul aria-label="Cities in this search" className="mb-3 flex flex-wrap gap-2">
+                  {moreCities.map((p) => (
+                    <li key={`${p.city}|${p.region}|${p.country}`}>
+                      <button
+                        type="button"
+                        onClick={() => setMoreCities(moreCities.filter((x) => x !== p))}
+                        aria-label={`Remove ${p.city}`}
+                        className={`${CHIP} ${CHIP_ON} inline-flex items-center gap-1.5`}
+                      >
+                        {p.city}
+                        <X className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="city" className={LABEL}>
                     City
                   </label>
-                  <input
+                  <SuggestField
                     id="city"
-                    ref={cityRef}
+                    inputRef={cityRef}
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onText={(text) => {
+                      setCity(text);
+                      setRegion("");
+                      setLocationNote("");
+                    }}
+                    onPick={choosePlace}
+                    load={(query) => suggestPlaces({ kind: "city", query, country, session: placeSession() })}
+                    listClassName="w-[calc(200%+0.75rem)]"
                     placeholder="e.g. Pune"
                     maxLength={100}
-                    autoComplete="off"
                     autoCapitalize="words"
                     aria-invalid={error?.field === "city" || place?.valid === false}
                     aria-describedby="city-status"
@@ -350,7 +560,10 @@ export function IntakeWorkbench() {
                   <select
                     id="country"
                     value={country}
-                    onChange={(e) => setCountry(e.target.value)}
+                    onChange={(e) => {
+                      setCountry(e.target.value);
+                      setRegion("");
+                    }}
                     className={`${FIELD} mt-2 truncate`}
                   >
                     {COUNTRIES.includes(country) ? null : <option value={country}>{country}</option>}
@@ -362,8 +575,10 @@ export function IntakeWorkbench() {
                   </select>
                 </div>
               </div>
-              <p id="city-status" className="-mb-3 mt-2 flex min-h-5 items-start gap-1.5 text-[13.5px]" aria-live="polite">
-                {city.trim().length < 2 ? null : !place ? (
+              <p id="city-status" className="mt-2 flex min-h-5 items-start gap-1.5 text-[13.5px]" aria-live="polite">
+                {locationNote ? (
+                  <span className="text-rose-700">{locationNote}</span>
+                ) : city.trim().length < 2 ? null : !place ? (
                   <span className="text-[#4B4F5C]">Checking the city…</span>
                 ) : place.valid ? (
                   <>
@@ -374,10 +589,22 @@ export function IntakeWorkbench() {
                   <span className="text-rose-700">{place.message}</span>
                 )}
               </p>
+              <div className="-mb-2 mt-1 flex flex-wrap gap-x-5">
+                <button type="button" onClick={() => locate()} disabled={locating} className={LINK_BUTTON}>
+                  {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
+                  Use my location
+                </button>
+                {place?.valid && moreCities.length < MAX_CITIES - 1 ? (
+                  <button type="button" onClick={addCity} className={LINK_BUTTON}>
+                    <Plus className="h-4 w-4" />
+                    Add another city
+                  </button>
+                ) : null}
+              </div>
             </div>
 
             <fieldset>
-              <legend className={LABEL}>How many businesses?</legend>
+              <legend className={LABEL}>{cityCount > 1 ? "How many businesses in each city?" : "How many businesses?"}</legend>
               <div className="mt-2 grid grid-cols-4 gap-2">
                 {LEAD_COUNTS.map((n) => {
                   const locked = authReady && n > maxCount;
@@ -401,6 +628,41 @@ export function IntakeWorkbench() {
                   );
                 })}
               </div>
+            </fieldset>
+
+            <fieldset>
+              <legend className={LABEL}>
+                Only businesses that <span className="font-normal text-[#4B4F5C]">(optional)</span>
+              </legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[
+                  { on: needEmail, set: setNeedEmail, text: "Have an email", web: true },
+                  { on: needWhatsapp, set: setNeedWhatsapp, text: "Are on WhatsApp", web: false },
+                  { on: noWebsite, set: setNoWebsite, text: "Have no website", web: false },
+                  { on: skipChains, set: setSkipChains, text: "Are not a chain", web: false },
+                ].map((f) => (
+                  <button
+                    key={f.text}
+                    type="button"
+                    aria-pressed={f.on}
+                    onClick={() => {
+                      f.set(!f.on);
+                      // Most emails are on the websites, which the quick check does not open.
+                      if (f.web && !f.on && level === "fast_directory") setLevel("balanced_crawl");
+                    }}
+                    className={`${CHIP} ${f.on ? CHIP_ON : CHIP_OFF}`}
+                  >
+                    {f.text}
+                  </button>
+                ))}
+              </div>
+              {needEmail || needWhatsapp || noWebsite || skipChains ? (
+                <p className="mt-2 text-[13.5px] text-[#4B4F5C]">
+                  {needEmail && noWebsite
+                    ? "Few businesses without a website list an email, so expect a short list."
+                    : "You pay only for businesses that match, so the list can be shorter."}
+                </p>
+              ) : null}
             </fieldset>
 
             <div>
@@ -470,16 +732,43 @@ export function IntakeWorkbench() {
                   </div>
                 </div>
 
+                {cityCount > 1 ? null : (
+                  <div>
+                    <label htmlFor="area" className={SMALL_LABEL}>
+                      Area in the city
+                    </label>
+                    <SuggestField
+                      id="area"
+                      value={area}
+                      onText={setArea}
+                      onPick={(s) => {
+                        session.current = "";
+                        setArea(s.name);
+                      }}
+                      load={(query) =>
+                        city.trim().length < 2
+                          ? { suggestions: [] }
+                          : suggestPlaces({ kind: "area", query, country, city: city.trim(), region, session: placeSession() })
+                      }
+                      delay={350}
+                      openOnFocus
+                      maxLength={120}
+                      placeholder="e.g. Koregaon Park"
+                      className={`${FIELD} mt-1.5`}
+                    />
+                  </div>
+                )}
+
                 <div>
-                  <label htmlFor="area" className={SMALL_LABEL}>
-                    Area in the city
+                  <label htmlFor="exclude" className={SMALL_LABEL}>
+                    Leave out names with these words
                   </label>
                   <input
-                    id="area"
-                    value={area}
-                    onChange={(e) => setArea(e.target.value)}
-                    maxLength={120}
-                    placeholder="e.g. Koregaon Park"
+                    id="exclude"
+                    value={excludeWords}
+                    onChange={(e) => setExcludeWords(e.target.value)}
+                    maxLength={200}
+                    placeholder="e.g. hospital, franchise"
                     autoComplete="off"
                     className={`${FIELD} mt-1.5`}
                   />
@@ -530,7 +819,6 @@ export function IntakeWorkbench() {
                   <div className="mt-0.5">
                     {[
                       { on: needContact, set: setNeedContact, text: "Businesses with a phone or email" },
-                      { on: noWebsite, set: setNoWebsite, text: "Businesses without a website" },
                       { on: skipSaved, set: setSkipSaved, text: "Businesses not in my saved lists yet" },
                     ].map((f) => (
                       <label key={f.text} className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] text-[#111216]">
@@ -566,9 +854,11 @@ export function IntakeWorkbench() {
               <span className="truncate">
                 {submitting
                   ? "Starting…"
-                  : business.trim() && city.trim()
-                    ? `Find ${effectiveCount} ${businessLabel} in ${city.trim()}`
-                    : "Find customers"}
+                  : !business.trim() || !cityCount
+                    ? "Find customers"
+                    : cityCount > 1
+                      ? `Find ${businessLabel} in ${cityCount} cities`
+                      : `Find ${effectiveCount} ${businessLabel} in ${city.trim() || moreCities[0].city}`}
               </span>
             </button>
             <p className="mt-2 min-h-5 text-center text-[13px] text-[#4B4F5C]">

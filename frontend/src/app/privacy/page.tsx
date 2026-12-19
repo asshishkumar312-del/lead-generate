@@ -47,6 +47,10 @@ export default function PrivacyPage() {
         The place and business type you search for are sent to public OpenStreetMap services to get results. Your name and
         email are not. Messages open in your own WhatsApp or email app, and we do not send them for you.
       </p>
+      <p>
+        The search page can fill in your city, and your browser asks you first. We use the position once and do not save
+        it. City names come from <a href="https://www.geonames.org" rel="noopener">GeoNames</a> (CC BY 4.0).
+      </p>
 
       <h2>See or delete your data</h2>
       <p>

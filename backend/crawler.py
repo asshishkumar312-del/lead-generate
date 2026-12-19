@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+from collections import Counter
 import re
 import time
 import uuid
@@ -14,6 +15,7 @@ from bs4 import BeautifulSoup
 
 from models import CreateRunRequest, GeocodePreviewResponse
 from outreach import CATEGORY_CATALOG, score_and_craft_outreach
+import places
 from map_services import GEOCODE_TTL, nominatim_search, overpass_query, photon_search
 from phones import clean_phone
 from safe_http import fetch_html, host_of, make_safe_client
@@ -30,10 +32,11 @@ USER_AGENT = "ToolyconvertLeads/1.0 (+https://www.toolyconvert.com/contact; publ
 
 OVERPASS_ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
-    "https://lz4.overpass-api.de/api/interpreter",
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ]
+MAP_PATIENCE_SECONDS = 5.0
 
 CATEGORY_SEARCH_TERMS: dict[str, list[str]] = {
     "restaurants": ["restaurant", "bistro", "kitchen", "grill"],
@@ -101,11 +104,12 @@ def clean_website_url(raw_url: str) -> str:
     return url
 
 
-async def geocode_location(country: str, city: str, area: str = "") -> GeocodePreviewResponse:
+async def geocode_location(country: str, city: str, area: str = "", region: str = "") -> GeocodePreviewResponse:
     queries = []
+    where = f"{city}, {region}, {country}" if region and region != city else f"{city}, {country}"
     if area:
-        queries.append(f"{area}, {city}, {country}")
-    queries.append(f"{city}, {country}")
+        queries.append(f"{area}, {where}")
+    queries.append(where)
 
     async with httpx.AsyncClient(timeout=12.0, headers={"User-Agent": USER_AGENT}, trust_env=False) as client:
         for idx, q in enumerate(queries):
@@ -138,6 +142,20 @@ async def geocode_location(country: str, city: str, area: str = "") -> GeocodePr
                     message=note,
                 )
 
+    # The map server is down or writes the region another way: our own list knows the larger places.
+    known = await asyncio.to_thread(places.find_city, city, country, region)
+    if known:
+        return GeocodePreviewResponse(
+            valid=True,
+            display_name=", ".join(dict.fromkeys(x for x in (known.name, known.region, country) if x)),
+            lat=known.lat,
+            lon=known.lon,
+            country_code=known.country_code,
+            dial_code=get_dial_code(known.country_code),
+            bbox=[],
+            message="City & country verified.",
+        )
+
     return GeocodePreviewResponse(
         valid=False,
         display_name="",
@@ -146,7 +164,7 @@ async def geocode_location(country: str, city: str, area: str = "") -> GeocodePr
         country_code="",
         dial_code="",
         bbox=[],
-        message=f"Could not verify '{city}, {country}'. Check spelling or try a nearby major city.",
+        message=f"We could not find {city} in {country}. Check the spelling, or pick a city from the list.",
     )
 
 
@@ -189,7 +207,126 @@ KEYWORD_TAGS: dict[str, list[str]] = {
     "dry cleaner": ['["shop"="dry_cleaning"]'],
     "kindergarten": ['["amenity"="kindergarten"]'],
     "daycare": ['["amenity"~"^(childcare|kindergarten)$"]'],
+    "barber": ['["shop"="hairdresser"]'],
+    "hair salon": ['["shop"="hairdresser"]'],
+    "beauty salon": ['["shop"="beauty"]'],
+    "nail salon": ['["beauty"="nails"]', '["shop"="nails"]'],
+    "tattoo studio": ['["shop"="tattoo"]'],
+    "massage center": ['["shop"="massage"]'],
+    "optician": ['["shop"="optician"]', '["healthcare"="optometrist"]'],
+    "physiotherapist": ['["healthcare"="physiotherapist"]'],
+    "hospital": ['["amenity"="hospital"]'],
+    "clinic": ['["amenity"="clinic"]', '["healthcare"="clinic"]'],
+    "diagnostic lab": ['["healthcare"="laboratory"]'],
+    "psychologist": ['["healthcare"="psychotherapist"]'],
+    "bakery": ['["shop"="bakery"]'],
+    "butcher": ['["shop"="butcher"]'],
+    "bar": ['["amenity"="bar"]', '["amenity"="pub"]'],
+    "coffee shop": ['["amenity"="cafe"]', '["shop"="coffee"]'],
+    "guest house": ['["tourism"="guest_house"]'],
+    "hostel": ['["tourism"="hostel"]'],
+    "yoga studio": ['["sport"="yoga"]'],
+    "dance school": ['["leisure"="dance"]', '["amenity"="dancing_school"]'],
+    "driving school": ['["amenity"="driving_school"]'],
+    "language school": ['["amenity"="language_school"]'],
+    "music school": ['["amenity"="music_school"]'],
+    "school": ['["amenity"="school"]'],
+    "car dealer": ['["shop"="car"]'],
+    "car repair": ['["shop"="car_repair"]'],
+    "car wash": ['["amenity"="car_wash"]'],
+    "car rental": ['["amenity"="car_rental"]'],
+    "tyre shop": ['["shop"="tyres"]'],
+    "motorcycle shop": ['["shop"="motorcycle"]'],
+    "bike shop": ['["shop"="bicycle"]'],
+    "computer shop": ['["shop"="computer"]'],
+    "electronics store": ['["shop"="electronics"]'],
+    "clothing store": ['["shop"="clothes"]', '["shop"="boutique"]'],
+    "shoe store": ['["shop"="shoes"]'],
+    "book shop": ['["shop"="books"]'],
+    "gift shop": ['["shop"="gift"]'],
+    "toy store": ['["shop"="toys"]'],
+    "liquor store": ['["shop"="alcohol"]', '["shop"="wine"]'],
+    "garden center": ['["shop"="garden_centre"]'],
+    "print shop": ['["shop"="copyshop"]', '["shop"="printing"]'],
+    "storage company": ['["shop"="storage_rental"]'],
+    "funeral home": ['["shop"="funeral_directors"]'],
+    "it company": ['["office"="it"]'],
+    "advertising agency": ['["office"="advertising_agency"]'],
+    "recruitment agency": ['["office"="employment_agency"]'],
+    "moving company": ['["office"="moving_company"]'],
+    "financial advisor": ['["office"="financial_advisor"]'],
+    "tax advisor": ['["office"="tax_advisor"]'],
+    "notary": ['["office"="notary"]'],
+    "real estate agent": ['["office"="estate_agent"]', '["shop"="estate_agent"]'],
+    "wedding venue": ['["amenity"="events_venue"]'],
+    "hvac company": ['["craft"="hvac"]'],
+    "locksmith": ['["craft"="locksmith"]', '["shop"="locksmith"]'],
+    "gardener": ['["craft"="gardener"]'],
+    "cleaning company": ['["craft"="cleaning"]'],
+    "builder": ['["craft"="builder"]', '["office"="construction_company"]'],
+    "glazier": ['["craft"="window_construction"]', '["craft"="glaziery"]'],
+    "metal worker": ['["craft"="metal_construction"]'],
 }
+
+# The same trade under another name: understood, but not offered as a suggestion.
+_SAME_TRADE = {"vet", "chemist", "jeweller", "travel agent", "medical store", "coworking", "mobile shop"}
+
+
+def trade_names() -> list[str]:
+    """Business types the search knows well, as people write them: "Plumbers", "Pharmacies"."""
+    names = []
+    for kw in KEYWORD_TAGS:
+        if kw in _SAME_TRADE:
+            continue
+        if kw.endswith("y") and kw[-2] not in "aeiou":
+            plural = kw[:-1] + "ies"
+        else:
+            plural = kw + ("es" if kw.endswith(("s", "x", "ch", "sh")) else "s")
+        names.append({"it companies": "IT companies", "hvac companies": "HVAC companies"}.get(plural, plural.capitalize()))
+    return sorted(names)
+
+
+def chain_names(elements: list[dict[str, Any]]) -> set[str]:
+    """Names of chains: marked with a brand on the map, or found three or more times in one search."""
+    counts: dict[str, int] = {}
+    branded: set[str] = set()
+    for el in elements:
+        tags = el.get("tags") or {}
+        name = (tags.get("name") or "").strip().lower()
+        if not name:
+            continue
+        counts[name] = counts.get(name, 0) + 1
+        if tags.get("brand") or tags.get("brand:wikidata"):
+            branded.add(name)
+    return branded | {n for n, c in counts.items() if c >= 3}
+
+
+_BRANCH_PAGE = re.compile(r"/(shops?|stores?|store-locator|locations?|branches|branch|our-(shops|stores|locations))/[^/?#]+", re.I)
+_SHARED_SITES = ("facebook.com", "instagram.com", "google.com", "wixsite.com", "linktr.ee", "business.site", "booksy.com")
+
+
+def drop_chains(leads: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """For sources that do not mark brands: a page for one branch, or one name or website three or more times."""
+
+    def host(lead: dict[str, Any]) -> str:
+        h = (urlparse(lead.get("website") or "").hostname or "").removeprefix("www.")
+        return "" if h.endswith(_SHARED_SITES) else h
+
+    sites = Counter(h for h in map(host, leads) if h)
+    names = Counter(places.normalize(x["business_name"]) for x in leads)
+    return [
+        x
+        for x in leads
+        if sites[host(x)] < 3
+        and names[places.normalize(x["business_name"])] < 3
+        and not (host(x) and _BRANCH_PAGE.search(urlparse(x["website"]).path))
+    ]
+
+
+def excluded(name: str, words: str) -> bool:
+    """True when the name contains one of the comma separated words."""
+    low = f" {places.normalize(name)} "
+    return any(w and f" {w} " in low for w in (places.normalize(x) for x in (words or "").split(",")))
 
 
 def keyword_stem(keyword: str) -> str:
@@ -401,24 +538,49 @@ async def _query_overpass(
     run_id: str,
     overpass_ql: str,
 ) -> list[dict[str, Any]]:
-    for endpoint in endpoints_by_health(time.monotonic()):
+    update_run_progress(run_id, progress_pct=26, log_line="Reading the public map...")
+
+    async def ask(endpoint: str) -> Optional[list[dict[str, Any]]]:
         try:
-            update_run_progress(
-                run_id,
-                progress_pct=26,
-                log_line="Reading the public map...",
-            )
             payload = await overpass_query(client, endpoint, overpass_ql)
-            elems = payload.get("elements") or []
-            # "remark" = the server gave up. Without one, an empty answer is final:
-            # asking three more servers only makes the user wait.
-            if elems or ("elements" in payload and not payload.get("remark")):
-                _endpoint_failed_at.pop(endpoint, None)
-                return elems
-            _endpoint_failed_at[endpoint] = time.monotonic()
         except Exception:
-            _endpoint_failed_at[endpoint] = time.monotonic()
-            continue
+            payload = {}
+        elems = payload.get("elements") or []
+        # "remark" = the server gave up. Without one, an empty answer is final.
+        if elems or ("elements" in payload and not payload.get("remark")):
+            _endpoint_failed_at.pop(endpoint, None)
+            return elems
+        _endpoint_failed_at[endpoint] = time.monotonic()
+        return None
+
+    # One server at a time, but a slow one gets company instead of making the user wait for it.
+    began = time.monotonic()
+    waiting = endpoints_by_health(began)
+    all_failed = all(began - _endpoint_failed_at.get(e, float("-inf")) < _ENDPOINT_RETRY_SECONDS for e in waiting)
+    give_up_at = began + (10 if all_failed else 35)  # the backup sources are better than a long wait
+    running: dict[asyncio.Task, tuple[str, float]] = {}
+    try:
+        while (waiting or running) and time.monotonic() < give_up_at:
+            if waiting:
+                endpoint = waiting.pop(0)
+                running[asyncio.create_task(ask(endpoint))] = (endpoint, time.monotonic())
+            left = max(0.1, give_up_at - time.monotonic())
+            done, _ = await asyncio.wait(
+                running, timeout=min(MAP_PATIENCE_SECONDS, left) if waiting else left, return_when=asyncio.FIRST_COMPLETED
+            )
+            answers = [task.result() for task in done]
+            for task in done:
+                running.pop(task)
+            for elems in answers:
+                if elems is not None:
+                    now = time.monotonic()
+                    for endpoint, started in running.values():
+                        if now - started >= MAP_PATIENCE_SECONDS:  # slow today: ask it last next time
+                            _endpoint_failed_at[endpoint] = now
+                    return elems
+    finally:
+        for task in running:
+            task.cancel()
     return []
 
 
@@ -433,22 +595,26 @@ async def _query_nominatim_term(
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     try:
-        items = await nominatim_search(
-            client,
-            {
-                "q": term,
-                "addressdetails": 1,
-                "extratags": 1,
-                "viewbox": viewbox,
-                "bounded": 1,
-                "limit": 40,
-            },
-        )
+        params = {
+            "q": term,
+            "addressdetails": 1,
+            "extratags": 1,
+            "viewbox": viewbox,
+            "bounded": 1,
+            "limit": 40,
+        }
+        items = await nominatim_search(client, params)
+        if len(items) >= 40:
+            items = items + await nominatim_search(
+                client, {**params, "exclude_place_ids": ",".join(str(i.get("place_id")) for i in items)}
+            )
         for item in items:
             name = (item.get("name") or "").strip()
             if not name:
                 continue
             extratags = item.get("extratags") or {}
+            if req.skip_chains and (extratags.get("brand") or extratags.get("brand:wikidata")):
+                continue
             addr = item.get("address") or {}
             tags = {**extratags}
             if addr.get("road"):
@@ -547,6 +713,23 @@ async def _query_photon_term(
     return out
 
 
+_ONE_TAG = re.compile(r'^\["([^"]+)"(?:="([^"]+)"|~"\^\(([^()"]+)\)\$")\]$')
+
+
+def category_phrases(category_id: str, custom_keyword: str) -> list[str]:
+    """Nominatim's way to ask for a kind of place, not for a name: [amenity=cafe]."""
+    if category_id == "custom":
+        filters = KEYWORD_TAGS.get(keyword_stem(custom_keyword), [])
+    else:
+        filters = next((c["osm_filters"] for c in CATEGORY_CATALOG if c["id"] == category_id), [])
+    phrases = []
+    for flt in filters:
+        m = _ONE_TAG.match(flt)
+        if m:
+            phrases.extend(f"[{m[1]}={v}]" for v in (m[2] or m[3]).split("|"))
+    return phrases
+
+
 async def _query_nominatim_and_photon(
     client: httpx.AsyncClient,
     run_id: str,
@@ -574,8 +757,11 @@ async def _query_nominatim_and_photon(
     )
 
     tasks = []
-    for term in terms[:3]:
+    # Kinds of place first; the typed words only when we do not know the trade.
+    phrases = category_phrases(req.category, req.custom_keyword or "")
+    for term in phrases[:4] or terms[:3]:
         tasks.append(_query_nominatim_term(client, term, viewbox, req, cat_label, now, run_id))
+    for term in terms[:3]:
         tasks.append(_query_photon_term(client, term, geo, req, cat_label, now, run_id))
 
     batches = await asyncio.gather(*tasks, return_exceptions=True)
@@ -861,7 +1047,7 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
             log_line=f"Verifying {req.area + ', ' if req.area else ''}{req.city}, {req.country}...",
         )
 
-        geo = await geocode_location(req.country, req.city, req.area or "")
+        geo = await geocode_location(req.country, req.city, req.area or "", req.region or "")
         if not geo.valid:
             update_run_progress(
                 run_id,
@@ -892,6 +1078,8 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
                 run_id,
                 log_line=f"Skipping {len(seen_names)} businesses already in your lists.",
             )
+        # Strict filters drop many businesses, so look at more of them.
+        strict = req.require_email or req.require_whatsapp or req.skip_chains or req.only_missing_website
         overpass_ql = _build_overpass_query(
             req.category,
             req.custom_keyword or "",
@@ -899,16 +1087,19 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
             geo.lon,
             req.radius_km * 1000,
             req.target_count,
-            skip=len(seen_names),
+            skip=len(seen_names) + (req.target_count * 4 if strict else 0),
         )
         raw_leads: list[dict[str, Any]] = []
 
         async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}, trust_env=False) as client:
             elements = await _query_overpass(client, run_id, overpass_ql)
+            chains = chain_names(elements) if req.skip_chains else set()
             for el in elements:
                 tags = el.get("tags") or {}
                 name = (tags.get("name") or "").strip()
-                if not name or name.lower() in seen_names:
+                if not name or name.lower() in seen_names or name.lower() in chains:
+                    continue
+                if excluded(name, req.exclude_words or ""):
                     continue
                 if is_name_only_match(req.custom_keyword or "", [tags.get(k, "") for k in _PLACE_KEYS]):
                     continue
@@ -941,19 +1132,25 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
                         log_line="The main map server is busy. Trying other public sources...",
                     )
                 fallback_leads = await _query_nominatim_and_photon(client, run_id, req, geo, cat_label, now)
+                if req.skip_chains:
+                    fallback_leads = drop_chains(fallback_leads)
                 for lead in fallback_leads:
                     k = lead["business_name"].lower()
+                    if k in chains or excluded(k, req.exclude_words or ""):
+                        continue
                     if k not in seen_names and not is_name_only_match(
                         req.custom_keyword or "", [lead.get("sub_category") or ""]
                     ):
                         seen_names.add(k)
                         raw_leads.append(lead)
 
+        if req.skip_chains:
+            raw_leads = drop_chains(raw_leads)
         raw_leads.sort(
             key=lambda x: (1 if x["email"] else 0) * 3 + (1 if x["phone"] else 0) * 2 + (1 if x["website"] else 0),
             reverse=True,
         )
-        candidates = raw_leads[: max(req.target_count * 2, req.target_count)]
+        candidates = raw_leads[: min(req.target_count * (4 if strict else 2), 160)]
 
         update_run_progress(
             run_id,
@@ -980,6 +1177,10 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
         for lead in candidates:
             finalize_contacts(lead, geo.country_code)
             if req.require_phone_or_email and not (lead.get("phone") or lead.get("email")):
+                continue
+            if req.require_email and not lead.get("email"):
+                continue
+            if req.require_whatsapp and not lead.get("whatsapp_number"):
                 continue
             if lead.get("website") or lead.get("email"):
                 lead["source"] = f"{lead['source']} + Public Web"

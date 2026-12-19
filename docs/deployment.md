@@ -20,3 +20,16 @@ Live since 2026-12-19 on the Hostinger VPS (200.97.166.50), next to toolyconvert
 Razorpay webhook: `https://leads.toolyconvert.com/api/billing/webhook`, events `payment.captured`, `order.paid`, `payment.failed`.
 
 `deploy/server/setup.sh` was run once (`base`, then `nginx`). Old releases are not deleted automatically.
+
+## City search and Google Places (optional)
+
+Suggestions come from `backend/geo/cities.tsv.gz` (GeoNames, CC BY 4.0). Rebuild it once or twice a year
+with `python tools/build_cities.py <folder>`.
+
+`GOOGLE_PLACES_API_KEY` adds small towns and neighbourhoods the list does not know. Rules we follow:
+
+- Names for suggestions only. Google does not allow storing or exporting its business data, so leads never come from it.
+- The key must be a server key: API restriction "Places API (New)", application restriction "IP addresses" with the
+  server's address. A key restricted to websites does not work here.
+- `GOOGLE_PLACES_DAILY_CAP` (300) stays under the 10,000 free requests a month. Set a quota in Google Cloud as well.
+- Before turning it on, name Google Maps in the Privacy and Terms pages, with links to Google's terms and privacy policy.

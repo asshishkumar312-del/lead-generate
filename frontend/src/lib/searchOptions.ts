@@ -104,6 +104,7 @@ export const PRESETS: Record<string, { business: string; city: string; country: 
 export interface SavedSearch {
   business: string;
   city: string;
+  region: string;
   country: string;
   area: string;
   offer: string;
@@ -124,6 +125,31 @@ export function loadSavedSearch(): Partial<SavedSearch> {
 export function saveSearch(value: SavedSearch): void {
   try {
     localStorage.setItem(SAVED_KEY, JSON.stringify(value));
+  } catch {
+    // private browsing: nothing to remember
+  }
+}
+
+export type RecentSearch = Pick<SavedSearch, "business" | "city" | "region" | "country" | "area">;
+
+const RECENT_KEY = "tc_leads_recent_searches";
+
+export function loadRecentSearches(): RecentSearch[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    return Array.isArray(list) ? (list as RecentSearch[]).filter((r) => r?.business && r?.city) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Newest first, no doubles, at most five. Kept on this device only. */
+export function addRecentSearches(added: RecentSearch[]): void {
+  const key = (r: RecentSearch) => [r.business, r.city, r.region, r.country, r.area].join("|").toLowerCase();
+  const all = [...added, ...loadRecentSearches()];
+  const unique = all.filter((r, i) => all.findIndex((x) => key(x) === key(r)) === i);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(unique.slice(0, 5)));
   } catch {
     // private browsing: nothing to remember
   }

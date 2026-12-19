@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import re
+import threading
 import uuid
 from contextlib import asynccontextmanager
 
@@ -22,7 +23,7 @@ from auth import (
     redact_run_for_viewer,
     verify_password,
 )
-from crawler import deep_enrich_single_lead, geocode_location
+from crawler import deep_enrich_single_lead, geocode_location, trade_names
 from exporter import build_csv_bytes, build_xlsx_bytes
 from sample_data import sample_run
 from models import (
@@ -43,6 +44,8 @@ from models import (
     VerifyPaymentRequest,
     GeocodePreviewRequest,
     GeocodePreviewResponse,
+    NearbyCityRequest,
+    PlaceSuggestRequest,
     GrantCreditsRequest,
     LeadUpdateRequest,
     LoginRequest,
@@ -53,12 +56,17 @@ from models import (
 from outreach import CATEGORY_CATALOG, generate_followup_sequence, regenerate_outreach_for_tone
 import billing
 import mailer
+import places
 import ratelimit
+import signup_guard
 import secrets
 from storage import (
     CODE_TTL_SECONDS,
     WATCH_INTERVALS,
     count_active_watches,
+    credits_on_hold,
+    has_same_inbox,
+    signups_today,
     create_watch,
     delete_watch,
     get_run_request_payload,
@@ -117,6 +125,8 @@ from storage import (
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    # Read the city list now, so the first visitor does not wait for it.
+    threading.Thread(target=places.warm_up, daemon=True).start()
     yield
 
 
@@ -239,8 +249,18 @@ def _dev_grants_enabled() -> bool:
 @app.post("/api/auth/register")
 async def auth_register(payload: RegisterRequest, request: Request) -> dict[str, object]:
     ratelimit.check("register", _client_ip(request))
-    if get_user_by_email(payload.email):
+    if payload.website:  # a field people never see; only programs fill it in
+        raise HTTPException(status_code=400, detail="We could not create the account. Please try again.")
+    if get_user_by_email(payload.email) or has_same_inbox(payload.email):
         raise HTTPException(status_code=409, detail="An account with this email already exists. Please log in.")
+    problem = await asyncio.to_thread(signup_guard.email_problem, payload.email)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
+    if os.getenv("RATE_LIMITS", "1") != "0" and signups_today(_guest_hash(request)) >= signup_guard.SIGNUPS_PER_DAY:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many new accounts from this connection today. Log in to your account, or try again tomorrow.",
+        )
     user_id = str(uuid.uuid4())
     user = create_user(
         {
@@ -281,13 +301,17 @@ def _token(user: dict) -> str:
     return create_access_token(user["id"], user["email"], version=int(user.get("auth_version") or 0))
 
 
+NO_ACCOUNT_HASH = hash_password(secrets.token_hex(16))
+
+
 @app.post("/api/auth/login")
 async def auth_login(payload: LoginRequest, request: Request) -> dict[str, object]:
     ip = _client_ip(request)
     ratelimit.check("login", ip)
     ratelimit.check("login", f"email:{payload.email.strip().lower()}")
     user = get_user_by_email(payload.email)
-    if not user or not verify_password(payload.password, user.get("password_hash", "")):
+    # Check a password either way, so the answer time does not show which emails have an account.
+    if not verify_password(payload.password, (user or {}).get("password_hash") or NO_ACCOUNT_HASH) or not user:
         if user:
             log_activity("login_failed", user_id=user["id"], ip_hash=hash_ip(ip))
         raise HTTPException(status_code=401, detail="Invalid email or password.")
@@ -379,14 +403,30 @@ async def get_categories() -> dict[str, object]:
                 "default_pitch": c["default_pitch"],
             }
             for c in CATEGORY_CATALOG
-        ]
+        ],
+        "trades": trade_names(),
     }
 
 
 @app.post("/api/geocode-preview", response_model=GeocodePreviewResponse)
 async def preview_location(payload: GeocodePreviewRequest, request: Request) -> GeocodePreviewResponse:
     ratelimit.check("geocode", _client_ip(request))
-    return await geocode_location(payload.country, payload.city, payload.area or "")
+    return await geocode_location(payload.country, payload.city, payload.area or "", payload.region or "")
+
+
+@app.post("/api/places/suggest")
+async def suggest_places(payload: PlaceSuggestRequest, request: Request) -> dict[str, object]:
+    ratelimit.check("suggest", _client_ip(request))
+    return await places.suggest(
+        payload.query, payload.kind, payload.country, payload.city, payload.region, payload.session
+    )
+
+
+@app.post("/api/places/nearby")
+async def nearby_city(payload: NearbyCityRequest, request: Request) -> dict[str, object]:
+    """POST, so the visitor's position never appears in a URL or an access log. It is not saved."""
+    ratelimit.check("suggest", _client_ip(request))
+    return {"city": await asyncio.to_thread(places.nearest_city, payload.lat, payload.lon)}
 
 
 @app.post("/api/runs")
@@ -415,6 +455,14 @@ async def start_run(
                 "This keeps free credits for real people.",
             )
         remaining = int(user.get("credits_total", 0)) - int(user.get("credits_used", 0))
+        on_hold = credits_on_hold(user["id"]) if remaining > 0 else 0
+        if 0 < remaining <= on_hold:
+            raise HTTPException(
+                status_code=402,
+                detail="Your remaining credits are kept for searches that are still running. "
+                "Wait for them to finish, or buy a credit pack.",
+            )
+        remaining -= on_hold
         if remaining <= 0:
             raise HTTPException(
                 status_code=402,

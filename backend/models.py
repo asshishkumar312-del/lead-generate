@@ -15,6 +15,7 @@ class RegisterRequest(BaseModel):
     company: str = Field(default="Independent", min_length=1, max_length=100)
     email: str = Field(..., min_length=5, max_length=140)
     password: str = Field(..., min_length=6, max_length=120)
+    website: str = Field(default="", max_length=200)  # hidden trap for sign-up robots
 
     @field_validator("name", "company", mode="before")
     @classmethod
@@ -54,16 +55,31 @@ class GeocodePreviewRequest(BaseModel):
     country: str = Field(..., min_length=2, max_length=80)
     city: str = Field(..., min_length=2, max_length=100)
     area: Optional[str] = Field(default="", max_length=120)
+    region: Optional[str] = Field(default="", max_length=100)  # state: tells two Springfields apart
 
     @field_validator("country", "city", mode="before")
     @classmethod
     def strip_required(cls, v: str) -> str:
         return (v or "").strip()
 
-    @field_validator("area", mode="before")
+    @field_validator("area", "region", mode="before")
     @classmethod
     def strip_optional(cls, v: Optional[str]) -> str:
         return (v or "").strip()
+
+
+class PlaceSuggestRequest(BaseModel):
+    kind: Literal["city", "area"] = "city"
+    query: str = Field(default="", max_length=80)
+    country: str = Field(default="", max_length=80)
+    city: str = Field(default="", max_length=100)
+    region: str = Field(default="", max_length=100)
+    session: str = Field(default="", max_length=36, pattern=r"^[A-Za-z0-9-]*$")
+
+
+class NearbyCityRequest(BaseModel):
+    lat: float = Field(..., ge=-90, le=90)
+    lon: float = Field(..., ge=-180, le=180)
 
 
 class GeocodePreviewResponse(BaseModel):
@@ -88,11 +104,16 @@ class CreateRunRequest(BaseModel):
     country: str = Field(..., min_length=2, max_length=80)
     city: str = Field(..., min_length=2, max_length=100)
     area: Optional[str] = Field(default="", max_length=120)
+    region: Optional[str] = Field(default="", max_length=100)
     radius_km: int = Field(default=6, ge=1, le=30)
     target_count: int = Field(default=25, ge=5, le=80)
     freshness_mode: FreshnessMode = "balanced_crawl"
     require_phone_or_email: bool = False
     only_missing_website: bool = False
+    require_email: bool = False
+    require_whatsapp: bool = False
+    skip_chains: bool = False
+    exclude_words: Optional[str] = Field(default="", max_length=200)  # comma separated
     deduplicate_across_runs: bool = False
     pitch_goal: str = Field(..., min_length=3, max_length=240)
     sender_name: str = Field(default=NO_NAME, min_length=1, max_length=80)
@@ -103,7 +124,7 @@ class CreateRunRequest(BaseModel):
     def clean_str(cls, v: str) -> str:
         return (v or "").strip()
 
-    @field_validator("custom_keyword", "area", mode="before")
+    @field_validator("custom_keyword", "area", "region", "exclude_words", mode="before")
     @classmethod
     def clean_opt(cls, v: Optional[str]) -> str:
         return (v or "").strip()
