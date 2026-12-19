@@ -66,7 +66,7 @@ export default function AccountPage() {
           <div className="paper-card mx-auto max-w-lg rounded-3xl p-8 text-center">
             <h1 className="text-[24px] font-bold text-[#111216]">Sign in to view your credits</h1>
             <p className="mt-2 text-[14px] text-[#4B4F5C]">
-              Create a free account to get 25 free lead credits, or log in to see your credits and payments.
+              Create a free account to get 5 free leads, or log in to see your credits and payments.
             </p>
             <div className="mt-6 flex items-center justify-center gap-3">
               <Link
@@ -162,7 +162,7 @@ export default function AccountPage() {
                   <span>{user.credits_used.toLocaleString()} credits used</span>
                   <span>
                     {user.plan === "free_trial"
-                      ? `Free account: top ${user.unlocked_per_run} leads of each search shown in full`
+                      ? "Free account: each lead you unlock is shown in full"
                       : "Every lead in full, Excel export and deep scan included"}
                   </span>
                 </div>

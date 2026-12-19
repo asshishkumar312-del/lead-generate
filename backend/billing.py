@@ -21,6 +21,7 @@ import base64
 import hashlib
 import hmac
 import os
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import httpx
@@ -55,6 +56,23 @@ CREDIT_PACKS: list[dict[str, Any]] = [
 
 CURRENCIES = ("USD", "INR")  # USD is the default, as on Studio
 
+# Launch offer: 20% off every pack until the end of 31 Dec 2026 (India time).
+DISCOUNT_PERCENT = 20
+_IST = timezone(timedelta(hours=5, minutes=30))
+DISCOUNT_ENDS = datetime(2026, 12, 31, 23, 59, 59, tzinfo=_IST)
+
+
+def discount_active(now: Optional[datetime] = None) -> bool:
+    return (now or datetime.now(_IST)) <= DISCOUNT_ENDS
+
+
+def price_for(pack: dict[str, Any], currency: str, now: Optional[datetime] = None) -> int:
+    """What the customer pays, in the smallest unit. The server decides, never the page."""
+    base = int(pack["prices"][currency])
+    if not discount_active(now):
+        return base
+    return round(base * (100 - DISCOUNT_PERCENT) / 100)
+
 
 def get_pack(pack_id: str) -> Optional[dict[str, Any]]:
     return next((p for p in CREDIT_PACKS if p["id"] == pack_id), None)
@@ -70,7 +88,9 @@ def public_packs() -> list[dict[str, Any]]:
                 "credits": p["credits"],
                 "blurb": p["blurb"],
                 "popular": bool(p.get("popular")),
-                "prices": {cur: amt / 100 for cur, amt in p["prices"].items()},
+                "prices": {cur: price_for(p, cur) / 100 for cur in p["prices"]},
+                "list_prices": {cur: amt / 100 for cur, amt in p["prices"].items()},
+
             }
         )
     return out

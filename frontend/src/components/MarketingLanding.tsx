@@ -131,7 +131,7 @@ export function MarketingLanding() {
           <div className="grid items-end gap-4 lg:grid-cols-[1.2fr_1fr]">
             <h2 className={H2}>Pay once, use it when you need it</h2>
             <p className="max-w-xl text-[17px] leading-relaxed text-[#3C404B]">
-              One credit is one business with its full contact details. Sign up for 25 free credits, then top up only when you need more.
+              One credit is one business with its full contact details. Sign up for 5 free leads, then top up only when you need more.
             </p>
           </div>
           <div className="mt-10">

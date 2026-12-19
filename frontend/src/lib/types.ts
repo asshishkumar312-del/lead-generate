@@ -261,10 +261,16 @@ export interface CreditPack {
   popular: boolean;
   /** Major units, e.g. 199 (rupees) or 5 (dollars). */
   prices: Record<Currency, number>;
+  /** Before the launch offer; the same as prices when no offer runs. */
+  list_prices?: Record<Currency, number>;
 }
 
 export interface BillingInfo {
   packs: CreditPack[];
+  /** 0 when no launch offer runs. */
+  discount_percent?: number;
+  /** Last day of the offer, "2026-12-31". */
+  discount_ends?: string;
   currencies: Currency[];
   checkout_enabled: boolean;
   test_mode: boolean;

@@ -36,7 +36,7 @@ export default function OpengraphImage() {
           Find local businesses in any city and contact them in one click
         </div>
         <div style={{ fontSize: 30, color: "#4B4F5C" }}>
-          Public phones, emails, WhatsApp · Excel export · 25 free credits
+          Public phones, emails, WhatsApp · Excel export · 5 free leads
         </div>
       </div>
       <div style={{ display: "flex", fontSize: 24, color: "#1d9e75", fontWeight: 700 }}>leads.toolyconvert.com</div>

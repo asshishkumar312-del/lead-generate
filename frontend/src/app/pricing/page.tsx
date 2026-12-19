@@ -42,7 +42,7 @@ export default function PricingPage() {
           </h1>
           <p className="mt-3 text-[15.5px] text-[#4B4F5C]">
             One credit is one business with its full contact details. No subscription, and credits never expire.
-            Start with a free search, then sign up for 25 free credits.
+            Start with a free search, then sign up for 5 free leads.
           </p>
         </div>
 

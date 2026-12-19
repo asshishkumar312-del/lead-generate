@@ -699,7 +699,7 @@ export function OutreachStudio({
               </button>
             </>
           ) : (
-            "It will show on your Follow-ups page on the day you choose."
+            "It will show in your CRM on the day you choose."
           )}
         </p>
         <textarea

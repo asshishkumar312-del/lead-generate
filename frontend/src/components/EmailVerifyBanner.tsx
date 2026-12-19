@@ -45,7 +45,7 @@ export function EmailVerifyBanner() {
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
           <MailCheck className="h-5 w-5 shrink-0 text-amber-700" />
           <p className="min-w-[220px] flex-1 text-[14px] text-[#111216]">
-            <b>Confirm your email</b> to use your free credits. Choose the Google account for {user.email}.
+            <b>Confirm your email</b> to use your free leads. Choose the Google account for {user.email}.
           </p>
           <GoogleButton next="/workspace" confirm={user.email} />
         </div>
@@ -67,7 +67,7 @@ export function EmailVerifyBanner() {
       >
         <MailCheck className="h-5 w-5 shrink-0 text-amber-700" />
         <div className="min-w-[220px] flex-1 text-[14px] text-[#111216]">
-          <b>Confirm your email</b> to use your free credits. Enter the 6-digit code we sent to {user.email}.
+          <b>Confirm your email</b> to use your free leads. Enter the 6-digit code we sent to {user.email}.
           {msg ? <span className="block text-emerald-700">{msg}</span> : null}
           {err ? <span className="block text-rose-700">{err}</span> : null}
         </div>

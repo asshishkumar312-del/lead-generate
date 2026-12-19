@@ -221,7 +221,7 @@ def _require_user(request: Request, token_query: str = "") -> dict:
 GUEST_MAX_LEADS = 10
 GUEST_TRIAL_MESSAGE = (
     "You have used your free guest search. Create a free account to get "
-    f"{PLAN_CONFIGS['free_trial']['credits']} free lead credits."
+    f"{PLAN_CONFIGS['free_trial']['credits']} free leads."
 )
 
 
@@ -821,6 +821,8 @@ async def billing_packs() -> dict[str, object]:
         "currencies": list(billing.CURRENCIES),
         "checkout_enabled": billing.is_configured(),
         "test_mode": billing.is_test_mode(),
+        "discount_percent": billing.DISCOUNT_PERCENT if billing.discount_active() else 0,
+        "discount_ends": billing.DISCOUNT_ENDS.date().isoformat(),
         "free_signup_credits": PLAN_CONFIGS["free_trial"]["credits"],
         "free_unlocked_per_search": PLAN_CONFIGS["free_trial"]["unlocked_per_run"],
         "guest_max_leads": GUEST_MAX_LEADS,
@@ -836,7 +838,7 @@ async def billing_create_order(payload: CreateOrderRequest, request: Request) ->
     pack = billing.get_pack(payload.pack_id)
     if not pack or payload.currency not in billing.CURRENCIES:
         raise HTTPException(status_code=400, detail="Unknown credit pack.")
-    amount = int(pack["prices"][payload.currency])
+    amount = billing.price_for(pack, payload.currency)
     try:
         order = await billing.create_order(
             amount=amount,

@@ -95,13 +95,13 @@ export function UpgradeModal({
         {user ? (
           <>
             <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-              Free accounts show the top 5 leads of each search in full. Buy any credit pack to see every lead,
+              Free accounts get 5 free leads, shown in full. Buy any credit pack to unlock more,
               including the ones already found. One-time payment, credits never expire.
             </p>
           </>
         ) : (
           <p className="mt-2 text-[14px] leading-relaxed text-[#4B4F5C]">
-            Your search settings stay saved. Sign up for 25 free credits (the top 5 leads of each search shown in full). No card needed.
+            Your search settings stay saved. Sign up for 5 free leads. No card needed.
           </p>
         )}
 

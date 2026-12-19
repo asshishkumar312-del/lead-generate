@@ -17,7 +17,7 @@ PLAN_CONFIGS: dict[str, dict[str, Any]] = {
     "free_trial": {
         "id": "free_trial",
         "label": "Free Trial",
-        "credits": 25,
+        "credits": 5,  # five free leads on sign-up, shown in full
         "unlocked_per_run": FREE_TRIAL_UNLOCKED_PER_RUN,
         "can_export_xlsx": False,
         "can_deep_scan": False,

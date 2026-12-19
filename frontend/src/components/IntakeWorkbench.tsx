@@ -847,7 +847,7 @@ export function IntakeWorkbench() {
               ) : (
                 <>
                   1 credit per business shown in full. You have {user.credits_remaining.toLocaleString()}.
-                  {user.plan === "free_trial" ? ` Free plan shows the top ${user.unlocked_per_run} in full.` : ""}
+                  {user.plan === "free_trial" ? " Free plan: each lead you unlock uses one of your free leads." : ""}
                 </>
               )}
             </p>
@@ -866,7 +866,7 @@ export function IntakeWorkbench() {
         user={user}
         reason={
           !user
-            ? "Sign up free to get 25 credits and run this search."
+            ? "Sign up free to get 5 free leads and run this search."
             : user.credits_remaining <= 0
               ? "You have used all your credits. Buy a credit pack to keep finding new businesses."
               : undefined

@@ -11,7 +11,7 @@ const GROUPS: { id: string; title: string; links: { href: string; label: string;
     links: [
       { href: "/workspace", label: "Find leads" },
       { href: "/runs", label: "Saved lists" },
-      { href: "/follow-ups", label: "Follow-ups" },
+      { href: "/follow-ups", label: "CRM" },
       { href: "/watches", label: "Lead Watch" },
       { href: "/features", label: "Features" },
       { href: "/pricing", label: "Pricing" },

@@ -54,7 +54,7 @@ function RegisterForm() {
     return (
       <div className="mx-auto w-full max-w-[520px] px-4 py-8 sm:py-12">
         <p className="mb-4 text-center text-[14px] font-semibold text-emerald-700">
-          Your account is ready, with 25 free lead credits.
+          Your account is ready, with 5 free leads.
         </p>
         <RecoveryKeyPanel
           recoveryKey={recoveryKey}
@@ -70,10 +70,10 @@ function RegisterForm() {
     <div className="mx-auto grid w-full max-w-[1040px] grid-cols-1 gap-8 px-4 py-8 sm:py-12 sm:px-6 lg:grid-cols-12 lg:px-8">
       <div className="order-2 flex flex-col justify-center lg:order-1 lg:col-span-6">
         <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-          Sign up and get 25 free credits
+          Sign up and get 5 free leads
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-[#4B4F5C]">
-          No card needed. Free searches show the top 5 businesses in full.
+          No card needed. Each free lead shows its name, phone, email and website.
         </p>
 
         <div className="mt-6 rounded-2xl border border-[#E4E1D8] bg-white p-5">
@@ -82,8 +82,8 @@ function RegisterForm() {
           </div>
           <ul className="mt-3 space-y-2.5 text-[14px] text-[#272A34]">
             {[
-              "25 free credits, added at once",
-              "The top 5 businesses of each search in full",
+              "5 free leads, added at once",
+              "Name, phone, email and website for each lead",
               "A WhatsApp and email message for each one",
               "Credit packs from $5 if you need more",
             ].map((line) => (

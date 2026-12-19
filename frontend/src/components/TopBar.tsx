@@ -71,7 +71,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
     { id: "home", label: "Home", href: "/" },
     { id: "workspace", label: "Find leads", href: "/workspace", icon: Radar },
     { id: "runs", label: "Saved lists", href: "/runs", icon: FolderKanban, badge: runCount },
-    { id: "followups", label: "Follow-ups", href: "/follow-ups", badge: user?.follow_ups_due ?? 0 },
+    { id: "followups", label: "CRM", href: "/follow-ups", badge: user?.follow_ups_due ?? 0 },
     { id: "watches", label: "Lead Watch", href: "/watches", icon: BellRing, badge: user?.watch_new ?? 0 },
     { id: "pricing", label: "Pricing", href: "/pricing", icon: CreditCard },
   ] as const;

@@ -57,14 +57,14 @@ export const metadata: Metadata = {
     siteName: "Toolyconvert Leads",
     title: "Toolyconvert Leads: find local business leads and contact them",
     description:
-      "Search any city for local businesses, get their public phones and emails, and send ready-made WhatsApp or email messages. 25 free credits.",
+      "Search any city for local businesses, get their public phones and emails, and send ready-made WhatsApp or email messages. 5 free leads.",
     url: "/",
     locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
     title: "Toolyconvert Leads: find local business leads and contact them",
-    description: "Search any city for local businesses and contact them in one click. 25 free credits.",
+    description: "Search any city for local businesses and contact them in one click. 5 free leads.",
   },
   robots: { index: true, follow: true },
 };

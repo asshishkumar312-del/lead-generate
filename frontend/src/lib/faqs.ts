@@ -22,7 +22,7 @@ export const FAQS = [
   },
   {
     q: "How do credits work?",
-    a: "One credit shows one business in full. New accounts get 25 free credits once the email is confirmed. A search that finds nothing, or that fails, costs nothing. Opening a business again, writing messages, follow-ups, proposals and downloads cost no extra credits. Packs are one-time payments, and credits never expire.",
+    a: "One credit shows one business in full. New accounts get 5 free leads once the email is confirmed. A search that finds nothing, or that fails, costs nothing. Opening a business again, writing messages, follow-ups, proposals and downloads cost no extra credits. Packs are one-time payments, and credits never expire.",
   },
   {
     q: "Can I get a refund?",

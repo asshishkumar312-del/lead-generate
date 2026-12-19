@@ -11,6 +11,12 @@ import type { BillingInfo, CreditPack, Currency, UserAccount } from "@/lib/types
  * Everything a credit pack unlocks. Every line here is a feature that exists in
  * the app today; keep it that way (checked 2026-12-18).
  */
+/** "2026-12-31" -> "31 December". */
+export function formatOfferEnd(iso?: string): string {
+  if (!iso) return "31 December";
+  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+}
+
 export const PACK_FEATURES = [
   "Every lead in full: name, phone, email, website and address",
   "1 credit shows 1 business in full. Credits never expire",
@@ -25,8 +31,8 @@ export const PACK_FEATURES = [
 
 export const FREE_FEATURES = (info: Pick<BillingInfo, "free_signup_credits" | "free_unlocked_per_search" | "guest_max_leads">) => [
   `Try 1 search without an account (up to ${info.guest_max_leads} businesses)`,
-  `${info.free_signup_credits} free credits when you sign up, no card needed`,
-  `Up to 20 businesses per search, the top ${info.free_unlocked_per_search} shown in full`,
+  `${info.free_signup_credits} free leads when you sign up, no card needed`,
+  "Up to 20 businesses per search, unlock the ones you want with credits",
   "CSV export of the leads you can see",
 ];
 
@@ -40,7 +46,7 @@ const FALLBACK: BillingInfo = {
   // Until the server answers: buttons work, and the server has the last word when one is pressed.
   checkout_enabled: true,
   test_mode: false,
-  free_signup_credits: 25,
+  free_signup_credits: 5,
   free_unlocked_per_search: 5,
   guest_max_leads: 10,
 };
@@ -116,6 +122,12 @@ export function CreditPacks({
         </p>
       ) : null}
 
+      {info.discount_percent ? (
+        <p className="mt-6 rounded-2xl bg-[#FFCC5C] px-4 py-3 text-center text-[16px] font-bold text-[#2B1E00]">
+          Launch offer: {info.discount_percent}% off every pack until {formatOfferEnd(info.discount_ends)}.
+        </p>
+      ) : null}
+
       <div className={`mt-6 grid gap-4 ${compact ? "sm:grid-cols-3" : "md:grid-cols-3"}`}>
         {info.packs.map((pack) => {
           const price = pack.prices[currency];
@@ -132,8 +144,11 @@ export function CreditPacks({
               ) : null}
               <h3 className="text-[20px] font-extrabold">{pack.label}</h3>
               {!compact ? <p className={`mt-1.5 text-[15px] leading-snug md:min-h-[42px] ${pack.popular ? "text-emerald-100/90" : "text-[#4B4F5C]"}`}>{pack.blurb}</p> : null}
-              <p className="mt-4 flex items-baseline gap-1.5">
+              <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className="text-[46px] font-extrabold leading-none tracking-[-0.045em] lg:text-[56px]">{formatMoney(price, currency)}</span>
+                {pack.list_prices && pack.list_prices[currency] > price ? (
+                  <s className={`text-[18px] ${pack.popular ? "text-emerald-100/70" : "text-[#6B6F7B]"}`}>{formatMoney(pack.list_prices[currency], currency)}</s>
+                ) : null}
                 <span className={`text-[15px] ${pack.popular ? "text-emerald-100/90" : "text-[#4B4F5C]"}`}>one time</span>
               </p>
               <p className={`mt-5 flex items-center gap-2 border-t pt-4 text-[18px] font-bold ${pack.popular ? "border-white/20" : "border-[#E4E1D8]"}`}>

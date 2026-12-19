@@ -74,7 +74,7 @@ function LoginForm() {
               href={`/register?next=${encodeURIComponent(nextUrl)}`}
               className="font-semibold text-emerald-700 hover:underline"
             >
-              Create a free account (25 free credits)
+              Create a free account (5 free leads)
             </Link>
           </p>
 
