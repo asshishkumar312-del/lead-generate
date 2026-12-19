@@ -1423,6 +1423,11 @@ else:
                 .values(email_verified_at=_now())
             )
 
+    def upgrade_password_hash(user_id: str, password_hash: str) -> None:
+        """Same password, stored with a stronger hash. Keeps every device signed in."""
+        with engine.begin() as conn:
+            conn.execute(update(users).where(users.c.public_id == user_id).values(password_hash=password_hash))
+
     def set_user_password(user_id: str, password_hash: str) -> None:
         """New password; bumping auth_version signs out every other device."""
         with engine.begin() as conn:
@@ -1432,7 +1437,6 @@ else:
                 .values(
                     password_hash=password_hash,
                     auth_version=users.c.auth_version + 1,
-                    email_verified_at=func.coalesce(users.c.email_verified_at, _now()),
                     updated_at=_now(),
                 )
             )

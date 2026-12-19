@@ -70,6 +70,8 @@ PLAN_CONFIGS: dict[str, dict[str, Any]] = {
 
 
 def _secret_key() -> bytes:
+    if os.getenv("APP_ENV") == "production" and len(os.getenv("AUTH_SECRET") or "") < 32:
+        raise RuntimeError("AUTH_SECRET is missing or too short. Sign-in tokens could be forged without it.")
     raw = (
         os.getenv("AUTH_SECRET")
         or os.getenv("BLOB_READ_WRITE_TOKEN")
@@ -78,18 +80,26 @@ def _secret_key() -> bytes:
     return hashlib.sha256(raw.encode("utf-8")).digest()
 
 
+HASH_ROUNDS = 600_000  # OWASP's figure for PBKDF2-SHA256
+_OLD_ROUNDS = 120_000  # hashes stored before the round count was part of them
+
+
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
-    return f"pbkdf2_sha256${salt}${dk.hex()}"
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), HASH_ROUNDS)
+    return f"pbkdf2_sha256${HASH_ROUNDS}${salt}${dk.hex()}"
+
+
+def needs_rehash(stored_hash: str) -> bool:
+    return not stored_hash.startswith(f"pbkdf2_sha256${HASH_ROUNDS}$")
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
     try:
-        algo, salt, expected_hex = stored_hash.split("$", 2)
+        algo, *rounds, salt, expected_hex = stored_hash.split("$")
         if algo != "pbkdf2_sha256":
             return False
-        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), int(rounds[0]) if rounds else _OLD_ROUNDS)
         return hmac.compare_digest(dk.hex(), expected_hex)
     except Exception:
         return False

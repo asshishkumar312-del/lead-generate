@@ -189,10 +189,10 @@ export function UpgradeModal({
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={authTab === "register" ? 8 : 1}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={authTab === "register" ? "Password (min 6 chars) *" : "Password *"}
+                    placeholder={authTab === "register" ? "Password (at least 8 characters) *" : "Password *"}
                     className="w-full rounded-xl border border-[#E4E1D8] bg-white py-2.5 pl-9 pr-3 text-[14px] text-[#111216] outline-none focus:border-emerald-600"
                   />
                 </div>

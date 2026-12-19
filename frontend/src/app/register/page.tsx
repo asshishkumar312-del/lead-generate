@@ -169,7 +169,7 @@ function RegisterForm() {
 
             <div>
               <label className="block text-[13px] font-semibold text-[#111216]">
-                Password <span className="font-normal text-[#5F6472]">(min 6 characters)</span>
+                Password <span className="font-normal text-[#5F6472]">(at least 8 characters)</span>
               </label>
               <div className="relative mt-1">
                 <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6472]" />
@@ -177,7 +177,7 @@ function RegisterForm() {
                   type="password"
                 autoComplete="new-password"
                   required
-                  minLength={6}
+                  minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a strong password"

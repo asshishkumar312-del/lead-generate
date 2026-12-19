@@ -31,6 +31,25 @@ _ADDRESS = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[a-z0-9](?:[a-z0-9
 THROWAWAY = "Temporary email addresses cannot be used here. Please use your own email address."
 
 
+_COMMON_PASSWORDS = {
+    "password", "password1", "password12", "password123", "passw0rd", "p@ssw0rd", "p@ssword", "12345678", "123456789",
+    "1234567890", "87654321", "qwertyui", "qwertyuiop", "qwerty123", "1q2w3e4r", "abcd1234", "abc12345", "iloveyou",
+    "india123", "admin123", "welcome1", "welcome123", "letmein1", "sunshine", "princess", "football", "baseball",
+}
+
+
+def password_problem(password: str, email: str) -> str:
+    """Why this password is too easy to guess. Empty when it is fine."""
+    low = password.lower()
+    if len(password) < 8:
+        return "Please use at least 8 characters for your password."
+    if low in _COMMON_PASSWORDS or len(set(low)) < 4:
+        return "This password is too easy to guess. Please choose another one."
+    if low in (email.lower(), email.lower().partition("@")[0]):
+        return "Please do not use your email address as your password."
+    return ""
+
+
 def same_inbox(email: str) -> str:
     """One form for every spelling that reaches the same inbox."""
     local, _, domain = email.strip().lower().partition("@")

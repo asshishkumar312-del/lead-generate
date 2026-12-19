@@ -18,6 +18,7 @@ from auth import (
     decode_access_token,
     get_unlocked_limit_for_viewer,
     hash_password,
+    needs_rehash,
     is_lead_locked_in_run,
     public_user_dict,
     redact_run_for_viewer,
@@ -84,6 +85,7 @@ from storage import (
     mark_email_verified,
     record_mail_sent,
     set_user_password,
+    upgrade_password_hash,
     new_recovery_key,
     recovery_key_matches,
     store_email_code,
@@ -254,6 +256,7 @@ async def auth_register(payload: RegisterRequest, request: Request) -> dict[str,
     if get_user_by_email(payload.email) or has_same_inbox(payload.email):
         raise HTTPException(status_code=409, detail="An account with this email already exists. Please log in.")
     problem = await asyncio.to_thread(signup_guard.email_problem, payload.email)
+    problem = problem or signup_guard.password_problem(payload.password, payload.email)
     if problem:
         raise HTTPException(status_code=422, detail=problem)
     if os.getenv("RATE_LIMITS", "1") != "0" and signups_today(_guest_hash(request)) >= signup_guard.SIGNUPS_PER_DAY:
@@ -268,7 +271,7 @@ async def auth_register(payload: RegisterRequest, request: Request) -> dict[str,
             "name": payload.name,
             "company": payload.company or "Independent",
             "email": payload.email,
-            "password_hash": hash_password(payload.password),
+            "password_hash": await asyncio.to_thread(hash_password, payload.password),
             "plan": "free_trial",
             "credits_total": PLAN_CONFIGS["free_trial"]["credits"],
             "credits_used": 0,
@@ -311,7 +314,9 @@ async def auth_login(payload: LoginRequest, request: Request) -> dict[str, objec
     ratelimit.check("login", f"email:{payload.email.strip().lower()}")
     user = get_user_by_email(payload.email)
     # Check a password either way, so the answer time does not show which emails have an account.
-    if not verify_password(payload.password, (user or {}).get("password_hash") or NO_ACCOUNT_HASH) or not user:
+    stored = (user or {}).get("password_hash") or NO_ACCOUNT_HASH
+    # In a thread: hashing is slow on purpose and must not hold up other visitors.
+    if not await asyncio.to_thread(verify_password, payload.password, stored) or not user:
         if user:
             log_activity("login_failed", user_id=user["id"], ip_hash=hash_ip(ip))
         raise HTTPException(status_code=401, detail="Invalid email or password.")
@@ -320,6 +325,8 @@ async def auth_login(payload: LoginRequest, request: Request) -> dict[str, objec
             status_code=403,
             detail="This account is suspended. Contact support@toolyconvert.com if you think this is a mistake.",
         )
+    if needs_rehash(stored):
+        upgrade_password_hash(user["id"], await asyncio.to_thread(hash_password, payload.password))
     record_login(user["id"])
     log_activity("login", user_id=user["id"], ip_hash=hash_ip(ip))
     token = _token(user)
@@ -746,13 +753,12 @@ async def export_run(
     request: Request,
     format: str = Query(default="csv", pattern="^(csv|xlsx)$"),
     ids: str = Query(default=""),
-    token: str = Query(default=""),
 ) -> Response:
     run = get_run(run_id)
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
 
-    viewer = _get_optional_user(request, token_query=token)
+    viewer = _get_optional_user(request)
     _assert_run_access(run, viewer, request)
     limit = get_unlocked_limit_for_viewer(viewer)
     can_xlsx = bool(viewer and PLAN_CONFIGS.get(viewer.get("plan", ""), {}).get("can_export_xlsx"))
@@ -980,6 +986,13 @@ async def login_with_code(payload: CodeLoginRequest, request: Request) -> dict[s
     return {"token": _token(user), "user": _me(user)}
 
 
+async def _change_password(user: dict, password: str) -> None:
+    problem = signup_guard.password_problem(password, user["email"])
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
+    set_user_password(user["id"], await asyncio.to_thread(hash_password, password))
+
+
 @app.post("/api/auth/password/reset")
 async def reset_password(payload: PasswordResetRequest, request: Request) -> dict[str, object]:
     ratelimit.check("code_check", _client_ip(request))
@@ -988,7 +1001,8 @@ async def reset_password(payload: PasswordResetRequest, request: Request) -> dic
     user = get_user_by_email(payload.email)
     if not user or user.get("status") != "active":
         raise HTTPException(status_code=422, detail=BAD_CODE)
-    set_user_password(user["id"], hash_password(payload.password))
+    await _change_password(user, payload.password)
+    mark_email_verified(user["id"])  # the emailed code proved it
     record_login(user["id"])
     log_activity("password_reset", user_id=user["id"], ip_hash=hash_ip(_client_ip(request)))
     user = get_user_by_id(user["id"]) or user
@@ -1014,7 +1028,7 @@ async def recover_with_key(payload: RecoveryResetRequest, request: Request) -> d
             status_code=422,
             detail="That email and recovery key do not match. Check the key you saved when you signed up.",
         )
-    set_user_password(user["id"], hash_password(payload.password))
+    await _change_password(user, payload.password)
     key = new_recovery_key(user["id"])
     record_login(user["id"])
     log_activity("password_reset", user_id=user["id"], ip_hash=hash_ip(ip), detail={"method": "recovery_key"})
@@ -1027,7 +1041,7 @@ async def regenerate_recovery_key(payload: NewRecoveryKeyRequest, request: Reque
     """Signed-in users can make a new key (the old one stops working)."""
     user = _require_user(request)
     ratelimit.check("login", f"email:{user['email']}")
-    if not verify_password(payload.password, user.get("password_hash", "")):
+    if not await asyncio.to_thread(verify_password, payload.password, user.get("password_hash", "")):
         raise HTTPException(status_code=401, detail="Your password is not correct.")
     key = new_recovery_key(user["id"])
     log_activity("recovery_key_created", user_id=user["id"])

@@ -14,7 +14,7 @@ class RegisterRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=80)
     company: str = Field(default="Independent", min_length=1, max_length=100)
     email: str = Field(..., min_length=5, max_length=140)
-    password: str = Field(..., min_length=6, max_length=120)
+    password: str = Field(..., min_length=8, max_length=120)
     website: str = Field(default="", max_length=200)  # hidden trap for sign-up robots
 
     @field_validator("name", "company", mode="before")
