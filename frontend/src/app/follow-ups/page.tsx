@@ -46,9 +46,9 @@ export default function FollowUpsPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F5]">
       <TopBar activeTab="followups" />
-      <main className="mx-auto w-full max-w-[1000px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
-        <h1 className="text-[28px] font-extrabold tracking-[-0.02em] text-[#111216] sm:text-[34px]">Follow-ups</h1>
-        <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-[#4B4F5C]">
+      <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
+        <h1 className="text-[36px] font-extrabold leading-none tracking-[-0.04em] text-[#111216] sm:text-[52px]">Follow-ups</h1>
+        <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-[#4B4F5C]">
           Who to contact today, and how your sales are going. Sending a message from a list sets a reminder for 3 days later.
         </p>
         {problem ? (
@@ -117,7 +117,8 @@ function Ready({
   ].filter((g) => g.items.length);
 
   return (
-    <>
+    <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-12">
+      <div className="space-y-9">
       {groups.length === 0 ? (
         <Empty
           title="Nothing to follow up"
@@ -127,22 +128,25 @@ function Ready({
         />
       ) : (
         groups.map((g) => (
-          <section key={g.title} className="mt-7">
-            <h2 className="text-[18px] font-bold text-[#111216]">
-              {g.title} ({g.items.length})
+          <section key={g.title}>
+            <h2 className="flex items-center gap-2.5 text-[21px] font-extrabold tracking-[-0.02em] text-[#111216]">
+              {g.title}
+              <span className={`rounded-full px-2.5 py-0.5 text-[14px] tabular-nums ${g.title === "Late" ? "bg-rose-600 text-white" : g.title === "Today" ? "bg-[#FFCC5C] text-[#2B1E00]" : "bg-[#E4DFCF] text-[#111216]"}`}>
+                {g.items.length}
+              </span>
             </h2>
-            <ul className="paper-card mt-3 divide-y divide-[#ECE9E0] rounded-2xl">
+            <ul className="mt-3 divide-y divide-[#E4E1D8] rounded-[22px] bg-white ring-1 ring-[#DAD6CA]">
               {g.items.map((f) => (
-                <li key={f.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <li key={f.id} className="flex flex-col gap-4 p-5 sm:p-6 xl:flex-row xl:items-center xl:justify-between">
                   <div className="min-w-0">
-                    <Link href={`/leads/${f.id}`} className="inline-block py-1 text-[16px] font-bold text-[#111216] hover:underline">
+                    <Link href={`/leads/${f.id}`} className="inline-block py-1 text-[19px] font-extrabold tracking-[-0.015em] text-[#111216] hover:underline">
                       {f.business_name}
                     </Link>
-                    <p className="text-[13.5px] text-[#4B4F5C]">
+                    <p className="text-[15px] text-[#4B4F5C]">
                       {f.sub_category || f.category} in {f.city}. {stageOf(f.status).label}.{" "}
                       <span className={f.follow_up_on < today ? "font-semibold text-rose-700" : ""}>{dayLabel(f.follow_up_on)}</span>
                     </p>
-                    <p className="mt-0.5 flex flex-wrap gap-x-4 text-[13.5px]">
+                    <p className="mt-0.5 flex flex-wrap gap-x-5 text-[15px]">
                       {f.phone ? (
                         <a href={`tel:${f.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1.5 py-1.5 text-emerald-800">
                           <Phone className="h-3.5 w-3.5" />
@@ -156,7 +160,7 @@ function Ready({
                         </a>
                       ) : null}
                     </p>
-                    {f.notes.trim() ? <p className="mt-1 line-clamp-2 text-[13.5px] text-[#4B4F5C]">Note: {f.notes}</p> : null}
+                    {f.notes.trim() ? <p className="mt-1.5 line-clamp-2 rounded-lg bg-[#F3F1EA] px-3 py-2 text-[14.5px] text-[#272A34]">Note: {f.notes}</p> : null}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <select
@@ -197,31 +201,31 @@ function Ready({
         ))
       )}
 
-      <section className="mt-10">
-        <h2 className="text-[18px] font-bold text-[#111216]">Your sales so far</h2>
-        <div className="paper-card mt-3 rounded-2xl p-5">
-          <p className="text-[15px] text-[#4B4F5C]">
+      </div>
+
+      <aside className="rounded-[26px] bg-[#06281E] p-6 text-white sm:p-8 lg:sticky lg:top-24">
+          <h2 className="text-[24px] font-extrabold tracking-[-0.025em]">Your sales so far</h2>
+          <p className="mt-2 text-[16px] leading-relaxed text-emerald-50">
             {contacted === 0
               ? "You have not contacted anyone yet. These numbers fill in as you move businesses through the stages."
               : `${answered} of the ${contacted} businesses you contacted answered (${Math.round((answered / contacted) * 100)}%). ${count("won")} became ${count("won") === 1 ? "a customer" : "customers"}.`}
           </p>
-          <dl className="mt-4 space-y-2.5">
+          <dl className="mt-6 space-y-4">
             {ACTIVE.map((s) => (
-              <div key={s.value} className="grid grid-cols-[112px_1fr_32px] items-center gap-3 text-[14px]">
-                <dt className="text-[#111216]">{s.label}</dt>
-                <dd className="h-3 rounded-full bg-[#F3F1EA]" aria-hidden="true">
-                  <span className="block h-3 rounded-full bg-emerald-700" style={{ width: `${(count(s.value) / most) * 100}%` }} />
+              <div key={s.value} className="grid grid-cols-[1fr_auto] items-end gap-x-3 gap-y-1.5 text-[15px]">
+                <dt className="text-emerald-50">{s.label}</dt>
+                <dd className="order-last col-span-2 h-2.5 rounded-full bg-white/12" aria-hidden="true">
+                  <span className="block h-2.5 rounded-full bg-[#FFCC5C]" style={{ width: `${(count(s.value) / most) * 100}%` }} />
                 </dd>
-                <dd className="text-right font-semibold tabular-nums text-[#111216]">{count(s.value)}</dd>
+                <dd className="text-right text-[20px] font-extrabold leading-none tabular-nums">{count(s.value)}</dd>
               </div>
             ))}
           </dl>
-          <p className="mt-4 text-[13.5px] text-[#4B4F5C]">
+          <p className="mt-6 border-t border-white/15 pt-5 text-[14px] leading-relaxed text-emerald-100/85">
             Last 30 days: {data.messages_30d} {data.messages_30d === 1 ? "message" : "messages"} opened for {data.businesses_messaged_30d}{" "}
             {data.businesses_messaged_30d === 1 ? "business" : "businesses"}. We cannot see whether you pressed send.
           </p>
-        </div>
-      </section>
-    </>
+      </aside>
+    </div>
   );
 }

@@ -15,7 +15,7 @@ const MORE: { title: string; items: string[] }[] = [
   {
     title: "Finding businesses",
     items: [
-      "12 business types, or type your own",
+      "More than 170 business types, or type your own",
       "Any city in the world, up to 5 cities at once",
       "Only those with an email, with WhatsApp, or with no website",
       "Leave out chains, names you don't want, and businesses you already have",
@@ -62,44 +62,57 @@ export default function FeaturesPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <TopBar activeTab="features" />
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-16 pt-8 sm:px-6 sm:pt-14 lg:px-8">
-        <h1 className="max-w-3xl text-balance text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] text-[#111216] sm:text-[48px]">
-          From finding a business to winning it
-        </h1>
-        <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-[#4B4F5C]">
-          Find businesses, see what each one is missing, write to them, send a proposal and follow up, all in one place.
-        </p>
-        <Link
-          href="/workspace"
-          className="mt-6 inline-flex min-h-12 items-center rounded-xl bg-emerald-700 px-6 text-[16px] font-bold text-white hover:bg-emerald-800"
-        >
-          Try a free search
-        </Link>
-
-        <div className="mt-12 space-y-14 sm:mt-16 sm:space-y-20">
-          {PRODUCT_TOUR.map((s, i) => (
-            <section key={s.id}>
-              <h2 className="text-[25px] font-extrabold leading-tight tracking-[-0.02em] text-[#111216] sm:text-[34px]">{s.title}</h2>
-              <p className="mb-5 mt-2 max-w-2xl text-[16px] leading-relaxed text-[#4B4F5C]">{s.text}</p>
-              <ProductShot id={s.id} alt={s.alt} eager={i === 0} />
-            </section>
-          ))}
+      <main className="flex-1 overflow-x-clip">
+        <div className="mx-auto max-w-[1320px] px-4 pb-14 pt-8 sm:px-6 sm:pb-20 sm:pt-14 lg:px-8">
+          <h1 className="max-w-5xl text-balance text-[42px] font-extrabold leading-[1.02] tracking-[-0.045em] text-[#111216] sm:text-[64px] xl:text-[80px]">
+            From finding a business to winning it
+          </h1>
+          <div className="mt-6 flex flex-col items-start gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <p className="max-w-xl text-[17px] leading-relaxed text-[#3C404B] sm:text-[19px]">
+              Find businesses, see what each one is missing, write to them, send a proposal and follow up, all in one place.
+            </p>
+            <Link href="/workspace" className="inline-flex min-h-14 shrink-0 items-center rounded-2xl bg-emerald-700 px-7 text-[17px] font-bold text-white transition-colors hover:bg-emerald-800">
+              Try a free search
+            </Link>
+          </div>
         </div>
 
-        <h2 className="mt-16 text-[25px] font-extrabold tracking-[-0.02em] text-[#111216] sm:text-[34px]">Everything you get</h2>
-        <div className="mt-6 grid gap-x-10 gap-y-8 border-t border-[#D5D1C5] pt-6 sm:grid-cols-2">
-          {MORE.map((g) => (
-            <section key={g.title}>
-              <h3 className="text-[18px] font-bold text-[#111216]">{g.title}</h3>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[15.5px] leading-relaxed text-[#4B4F5C] marker:text-emerald-700">
-                {g.items.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
-            </section>
-          ))}
+        <div className="bg-[#EFEBDF]">
+          <div className="mx-auto max-w-[1320px] space-y-16 px-4 py-14 sm:px-6 sm:py-20 lg:space-y-24 lg:px-8">
+            {PRODUCT_TOUR.map((s, i) => (
+              <section key={s.id} className={`grid items-center gap-7 lg:gap-14 ${i % 2 ? "lg:grid-cols-[2.1fr_1fr]" : "lg:grid-cols-[1fr_2.1fr]"}`}>
+                <div className={i % 2 ? "lg:order-2" : ""}>
+                  <h2 className="text-balance text-[30px] font-extrabold leading-[1.08] tracking-[-0.03em] text-[#111216] sm:text-[40px]">{s.title}</h2>
+                  <p className="mt-3 max-w-xl text-[16.5px] leading-relaxed text-[#3C404B]">{s.text}</p>
+                </div>
+                <ProductShot id={s.id} alt={s.alt} eager={i === 0} flip={i % 2 === 1} />
+              </section>
+            ))}
+            <p className="text-[14px] text-[#4B4F5C]">These are screens of the real app, filled with made-up businesses.</p>
+          </div>
         </div>
 
+        <div className="bg-[#06281E] text-white">
+          <div className="mx-auto max-w-[1320px] px-4 py-14 sm:px-6 sm:py-24 lg:px-8">
+            <h2 className="text-[34px] font-extrabold leading-[1.05] tracking-[-0.035em] sm:text-[52px]">Everything you get</h2>
+            <div className="mt-10 grid gap-x-14 gap-y-10 sm:grid-cols-2">
+              {MORE.map((g) => (
+                <section key={g.title}>
+                  <h3 className="text-[21px] font-bold text-[#FFCC5C]">{g.title}</h3>
+                  <ul className="mt-3 divide-y divide-white/15 border-y border-white/15 text-[16px] leading-snug text-emerald-50">
+                    {g.items.map((x) => (
+                      <li key={x} className="py-3">
+                        {x}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-[1320px] px-4 pb-16 sm:px-6 lg:px-8">
         <h2 className="mt-14 text-[22px] font-bold text-[#111216]">What it does not do</h2>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[15.5px] leading-relaxed text-[#4B4F5C]">
           {NOT_YET.map((x) => (
@@ -117,6 +130,7 @@ export default function FeaturesPage() {
           </Link>
           .
         </p>
+        </div>
       </main>
     </div>
   );

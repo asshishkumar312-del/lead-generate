@@ -1,6 +1,6 @@
 import { TopBar } from "@/components/TopBar";
 import { MarketingLanding } from "@/components/MarketingLanding";
-import { FAQS } from "@/lib/faqs";
+import { HOME_FAQS } from "@/lib/faqs";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 const jsonLd = {
@@ -29,7 +29,7 @@ const jsonLd = {
     },
     {
       "@type": "FAQPage",
-      mainEntity: FAQS.map((f) => ({
+      mainEntity: HOME_FAQS.map((f) => ({
         "@type": "Question",
         name: f.q,
         acceptedAnswer: { "@type": "Answer", text: f.a },

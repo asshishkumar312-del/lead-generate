@@ -123,36 +123,34 @@ export function CreditPacks({
           return (
             <div
               key={pack.id}
-              className={`relative flex flex-col rounded-2xl border bg-white p-5 ${
-                pack.popular ? "border-emerald-500 shadow-[0_18px_40px_-24px_rgba(16,122,87,0.55)]" : "border-[#E4E1D8]"
-              }`}
+              className={`relative flex flex-col rounded-[22px] p-6 sm:p-7 ${pack.popular ? "bg-[#06281E] text-white shadow-[0_34px_60px_-34px_rgba(6,40,30,.8)]" : "bg-white text-[#111216] ring-1 ring-[#DAD6CA]"}`}
             >
               {pack.popular ? (
-                <span className="absolute -top-2.5 right-4 rounded-full bg-emerald-700 px-2.5 py-0.5 text-[12px] font-semibold text-white">
+                <span className="absolute right-5 top-6 rounded-full bg-[#FFCC5C] px-3 py-1 text-[13px] font-bold text-[#2B1E00]">
                   Best value
                 </span>
               ) : null}
-              <h3 className="text-[17px] font-bold text-[#111216]">{pack.label}</h3>
-              {!compact ? <p className="mt-1 text-[14px] text-[#4B4F5C]">{pack.blurb}</p> : null}
+              <h3 className="text-[20px] font-extrabold">{pack.label}</h3>
+              {!compact ? <p className={`mt-1.5 text-[15px] leading-snug md:min-h-[42px] ${pack.popular ? "text-emerald-100/90" : "text-[#4B4F5C]"}`}>{pack.blurb}</p> : null}
               <p className="mt-4 flex items-baseline gap-1.5">
-                <span className="text-[34px] font-extrabold tracking-[-0.03em] text-[#111216]">{formatMoney(price, currency)}</span>
-                <span className="text-[13px] text-[#5F6472]">one time</span>
+                <span className="text-[46px] font-extrabold leading-none tracking-[-0.045em] lg:text-[56px]">{formatMoney(price, currency)}</span>
+                <span className={`text-[15px] ${pack.popular ? "text-emerald-100/90" : "text-[#4B4F5C]"}`}>one time</span>
               </p>
-              <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-800">
+              <p className={`mt-5 flex items-center gap-2 border-t pt-4 text-[18px] font-bold ${pack.popular ? "border-white/20" : "border-[#E4E1D8]"}`}>
                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                 {pack.credits.toLocaleString("en-IN")} credits
               </p>
-              <p className="mt-1.5 text-[12px] text-[#5F6472]">
+              <p className={`mt-1 text-[14px] ${pack.popular ? "text-emerald-100/90" : "text-[#4B4F5C]"}`}>
                 About {currency === "INR" ? `₹${perLead.toFixed(2)}` : `${(perLead * 100).toFixed(1)}¢`} per business
               </p>
               <button
                 type="button"
                 onClick={() => buy(pack)}
                 disabled={busy !== null || !info.checkout_enabled}
-                className={`mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-xl text-[16px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                   pack.popular
-                    ? "bg-emerald-700 text-white hover:bg-emerald-800"
-                    : "border border-[#E4E1D8] bg-[#FAF9F5] text-[#111216] hover:bg-[#F3F1EA]"
+                    ? "bg-white text-[#06281E] hover:bg-emerald-100"
+                    : "bg-[#EFEBDF] text-[#111216] hover:bg-[#E4DFCF]"
                 }`}
               >
                 {busy === pack.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
@@ -175,9 +173,9 @@ export function CreditPacks({
       ) : null}
 
       {!compact ? (
-        <div className="mt-8 grid gap-6 rounded-2xl border border-[#E4E1D8] bg-white p-6 md:grid-cols-2">
+        <div className="mt-4 grid gap-8 rounded-[22px] bg-white p-6 ring-1 ring-[#DAD6CA] sm:p-8 md:grid-cols-2">
           <div>
-            <p className="text-[13px] font-semibold text-emerald-700">Every pack includes</p>
+            <p className="text-[17px] font-bold text-[#111216]">Every pack includes</p>
             <ul className="mt-3 space-y-2">
               {PACK_FEATURES.map((f) => (
                 <li key={f} className="flex gap-2 text-[14px] text-[#111216]">
@@ -188,7 +186,7 @@ export function CreditPacks({
             </ul>
           </div>
           <div>
-            <p className="text-[13px] font-semibold text-[#5F6472]">Free</p>
+            <p className="text-[17px] font-bold text-[#111216]">Free</p>
             <ul className="mt-3 space-y-2">
               {FREE_FEATURES(info).map((f) => (
                 <li key={f} className="flex gap-2 text-[14px] text-[#4B4F5C]">

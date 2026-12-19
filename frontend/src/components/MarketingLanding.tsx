@@ -1,611 +1,197 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { FAQS } from "@/lib/faqs";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  FileSpreadsheet,
-  Kanban,
-  MessageCircle,
-  Search,
-  Sparkles,
-} from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { getSampleExportUrl } from "@/lib/api";
+import { HOME_FAQS } from "@/lib/faqs";
 import { CreditPacks } from "./CreditPacks";
-import { ProductTour } from "./ProductTour";
-import { HowItWorksVideoPlayer } from "./HowItWorksVideoPlayer";
+import { Extras } from "./home/Extras";
+import { HeroSearch, type HeroPlace } from "./home/HeroSearch";
+import { LeadStory } from "./home/LeadStory";
 import { GLOBE_NODES, InteractiveGlobe3D } from "./InteractiveGlobe3D";
-import { SpotlightCard } from "./SpotlightCard";
-
-const SIMPLE_STEPS = [
-  {
-    step: "01",
-    title: "Pick who you want to sell to",
-    description:
-      "Pick a business type, such as restaurants or dental clinics, type a city, and say what you offer.",
-    icon: Search,
-    accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
-  },
-  {
-    step: "02",
-    title: "Get their public contacts",
-    description:
-      "We collect the phone numbers, emails and social pages that businesses publish, and note things you can help with, like a missing website.",
-    icon: Sparkles,
-    accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
-  },
-  {
-    step: "03",
-    title: "Download or send a message",
-    description:
-      "Download the list for Excel, or open WhatsApp or email with the message already written.",
-    icon: MessageCircle,
-    accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
-  },
-];
-
-
 
 const COMPARISON_ROWS = [
-  [
-    "Finding local businesses",
-    "Scroll a map and copy names one by one",
-    "Type a business and a city once",
-  ],
-  [
-    "Getting emails and phone numbers",
-    "Open each website by hand",
-    "Collected for you from public pages",
-  ],
-  [
-    "Keeping the list in order",
-    "Copy and paste into a spreadsheet",
-    "Table, board and map, with CSV and Excel",
-  ],
-  [
-    "Knowing what to offer",
-    "Open every website and look for problems",
-    "Each website checked, with a service to offer",
-  ],
-  [
-    "Remembering to follow up",
-    "Notes in different places",
-    "Reminders for who is late and who is due today",
-  ],
-  [
-    "Writing the first message",
-    "Send everyone the same text",
-    "A message and two follow-ups for each business",
-  ],
-  [
-    "Reaching out",
-    "Type numbers and country codes",
-    "Opens in your WhatsApp or email app",
-  ],
+  ["Finding businesses", "Scroll a map and copy names one by one", "Type a business and a city once"],
+  ["Emails and phone numbers", "Open each website by hand", "Collected for you from public pages"],
+  ["Knowing what to offer", "Look for problems on every website", "Each website checked, with a service to offer"],
+  ["The first message", "Send everyone the same text", "A message and two follow-ups for each business"],
+  ["Remembering to follow up", "Notes in different places", "Reminders for who is late and who is due today"],
+  ["Keeping the list in order", "Copy and paste into a spreadsheet", "Table, board and map, with CSV and Excel"],
 ];
+
+const EXAMPLES = [
+  { title: "Restaurants in Austin", text: "For online menus, table booking, supplies or marketing", img: "/images/light-restaurants.jpg", href: "/workspace?preset=austin-restaurants" },
+  { title: "Dentists in London", text: "For appointment reminders, websites, ads or equipment", img: "/images/light-clinics.jpg", href: "/workspace?preset=london-dental" },
+  { title: "Any other business", text: "Type your own, such as plumbers, gyms or schools", img: "/images/light-team.jpg", href: "/workspace" },
+];
+
+const H2 = "text-balance text-[32px] font-extrabold leading-[1.06] tracking-[-0.035em] text-[#111216] sm:text-[46px] xl:text-[54px]";
+const WRAP = "mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8";
+const INLINE_LINK = "font-semibold text-emerald-800 underline underline-offset-4";
 
 export function MarketingLanding() {
   const router = useRouter();
-  const [selectedCityId, setSelectedCityId] = useState(GLOBE_NODES[0].id);
-
-  const [quickCategory, setQuickCategory] = useState("restaurants");
-  const [quickCity, setQuickCity] = useState("Austin");
-  const [quickCountry, setQuickCountry] = useState("United States");
-
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-
-  function handleQuickLaunch(e: React.FormEvent) {
-    e.preventDefault();
-    const params = new URLSearchParams({
-      category: quickCategory,
-      city: quickCity.trim() || "Austin",
-      country: quickCountry.trim() || "United States",
-    });
-    router.push(`/workspace?${params.toString()}`);
-  }
+  const [cityId, setCityId] = useState(GLOBE_NODES[0].id);
+  const [here, setHere] = useState<[number, number] | null>(null);
+  const [place, setPlace] = useState<HeroPlace>({ city: "", region: "", country: "United States" });
 
   return (
-    <div className="relative overflow-hidden bg-[#FAF9F5]">
-      {/* HERO SECTION */}
-      <section className="relative border-b border-[#E4E1D8] pt-8 pb-12 sm:pt-12 lg:pb-16">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse 65% 50% at 72% 35%, rgba(16, 185, 129, 0.09), rgba(37, 99, 235, 0.05) 45%, transparent 75%)",
+    <div className="overflow-x-clip bg-[#FAF9F5]">
+      <section className={`${WRAP} grid items-center gap-10 pb-14 pt-8 sm:pt-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-8 lg:pb-16 lg:pt-6`}>
+        <div>
+          <h1 className="text-balance text-[42px] font-extrabold leading-[1.02] tracking-[-0.045em] text-[#111216] sm:text-[64px] lg:text-[clamp(50px,5.3vw,78px)]">
+            Find businesses to sell to, in any city
+          </h1>
+          <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.6] text-[#3C404B] sm:text-[19px]">
+            Get their public phone numbers and emails, see what each one is missing, and write to them with a message that fits.
+          </p>
+          <HeroSearch
+            place={place}
+            onPlace={setPlace}
+            onLocated={(p, coords) => {
+              setPlace(p);
+              setHere(coords);
+              const near = GLOBE_NODES.find((n) => n.country === p.country || (n.country === "UAE" && p.country === "United Arab Emirates"));
+              if (near) setCityId(near.id);
+            }}
+          />
+          <p className="mt-5 max-w-[36rem] text-[15px] leading-relaxed text-[#3C404B]">
+            The first search is free and needs no account. Credit packs start at $5, with no subscription.{" "}
+            <a href={getSampleExportUrl("xlsx")} download className={INLINE_LINK}>
+              Download a sample list
+            </a>
+          </p>
+        </div>
+
+        <InteractiveGlobe3D
+          selectedCityId={cityId}
+          here={here}
+          onSelectCity={(node) => {
+            setCityId(node.id);
+            setHere(null);
+            setPlace({ city: node.city, region: "", country: node.country === "UAE" ? "United Arab Emirates" : node.country });
           }}
         />
-
-        <div className="relative mx-auto grid max-w-[1320px] grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55 }}
-            className="lg:col-span-6"
-          >
-            <h1 className="text-balance text-[36px] font-extrabold leading-[1.1] tracking-[-0.03em] text-[#111216] sm:text-[52px] xl:text-[58px]">
-              Find businesses to sell to, in any city
-            </h1>
-
-            <p className="mt-5 max-w-xl text-[16px] leading-[1.65] text-[#4B4F5C] sm:text-[17px]">
-              Get their public phone numbers and emails, see what each one is missing, and write to them with a message
-              that fits.
-            </p>
-
-            {/* HERO QUICK-LAUNCH SEARCH BAR */}
-            <form
-              onSubmit={handleQuickLaunch}
-              className="mt-8 rounded-2xl border border-[#DFDCD2] bg-white p-2 shadow-[0_20px_44px_-18px_rgba(17,18,22,0.14)] focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-500/10"
-            >
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                <div className="sm:col-span-4">
-                  <label className="block px-2.5 pt-1 text-[12px] font-semibold text-[#5F6472]">
-                    Business type
-                  </label>
-                  <select
-                    value={quickCategory}
-                    onChange={(e) => setQuickCategory(e.target.value)}
-                    aria-label="Business type"
-                    className="h-9 w-full bg-transparent px-2.5 text-[16px] sm:text-[15px] font-semibold text-[#111216] outline-none"
-                  >
-                    <option value="restaurants">Restaurants</option>
-                    <option value="cafes">Cafes &amp; Bakeries</option>
-                    <option value="dental_medical">Dental &amp; Medical</option>
-                    <option value="salons_spas">Salons &amp; Spas</option>
-                    <option value="hotels">Hotels &amp; Stays</option>
-                    <option value="fitness">Gyms &amp; Fitness</option>
-                    <option value="real_estate">Real Estate</option>
-                    <option value="auto_repair">Auto Repair</option>
-                    <option value="law_accounting">Law &amp; Accounting</option>
-                    <option value="retail">Retail &amp; Boutiques</option>
-                    <option value="education">Schools &amp; Coaching</option>
-                    <option value="events">Events &amp; Catering</option>
-                  </select>
-                </div>
-
-                <div className="border-t border-[#ECE9E0] sm:col-span-4 sm:border-l sm:border-t-0">
-                  <label className="block px-2.5 pt-1 text-[12px] font-semibold text-[#5F6472]">
-                    City and country
-                  </label>
-                  <div className="flex items-center gap-1 px-2.5">
-                    <input
-                      type="text"
-                      value={quickCity}
-                      onChange={(e) => setQuickCity(e.target.value)}
-                      placeholder="City"
-                      aria-label="City"
-                      className="h-9 w-1/2 min-w-0 bg-transparent text-[16px] sm:text-[15px] font-semibold text-[#111216] outline-none placeholder:text-[#5F6472]"
-                    />
-                    <span className="text-[#D5D1C5]">/</span>
-                    <input
-                      type="text"
-                      value={quickCountry}
-                      onChange={(e) => setQuickCountry(e.target.value)}
-                      placeholder="Country"
-                      aria-label="Country"
-                      className="h-9 w-1/2 min-w-0 bg-transparent text-[16px] sm:text-[15px] text-[#4B4F5C] outline-none placeholder:text-[#5F6472]"
-                    />
-                  </div>
-                </div>
-
-                <div className="sm:col-span-4">
-                  <button
-                    type="submit"
-                    className="flex h-full w-full items-center justify-center gap-2 min-h-12 rounded-xl bg-emerald-700 px-4 py-3 text-[16px] font-bold text-white transition-colors hover:bg-emerald-800"
-                  >
-                    <Search className="h-4 w-4" />
-                    Find leads
-                  </button>
-                </div>
-              </div>
-            </form>
-
-            <p className="mt-4 text-[15px] text-[#4B4F5C]">
-              Your first search is free and needs no account. After that, credit packs start at $5, with no subscription.
-            </p>
-            <p className="mt-1 text-[15px] text-[#4B4F5C]">
-              See a sample file first:{" "}
-              <a href={getSampleExportUrl("xlsx")} download className="inline-block py-1 font-semibold text-emerald-700 underline underline-offset-2">
-                Excel
-              </a>{" "}
-              or{" "}
-              <a href={getSampleExportUrl("csv")} download className="inline-block py-1 font-semibold text-emerald-700 underline underline-offset-2">
-                CSV
-              </a>
-            </p>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, delay: 0.1 }}
-            className="lg:col-span-6"
-          >
-            <InteractiveGlobe3D
-              selectedCityId={selectedCityId}
-              onSelectCity={(node) => {
-                setSelectedCityId(node.id);
-                setQuickCity(node.city);
-                setQuickCountry(node.country);
-              }}
-            />
-          </motion.div>
-        </div>
       </section>
 
-      {/* THE REAL APP */}
-      <section className="mx-auto max-w-[1320px] px-4 pt-12 sm:px-6 sm:pt-16 lg:px-8">
-        <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-          From finding a business to winning it
-        </h2>
-        <p className="mb-6 mt-2 max-w-2xl text-[16px] leading-relaxed text-[#4B4F5C]">
-          A map gives you names. This shows who needs your help, what to say, and who to call back.
-        </p>
-        <ProductTour />
-      </section>
+      <LeadStory />
+      <Extras />
 
-      {/* PLAIN-ENGLISH 3-STEP HOW IT WORKS FOR BUSINESS OWNERS */}
-      <section className="mx-auto max-w-[1320px] px-4 pt-12 pb-4 sm:px-6 sm:pt-16 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-2xl">
-            <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-              How it works
-            </h2>
-          </div>
-        </div>
-
-        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {SIMPLE_STEPS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.step}
-                className="paper-card relative flex flex-col justify-between rounded-2xl p-6"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${item.accent}`}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span className="text-[13px] font-bold text-[#5F6472]">
-                      Step {Number(item.step)}
-                    </span>
-                  </div>
-                  <h3 className="mt-5 text-[19px] font-bold text-[#111216]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
-                    {item.description}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* INTERACTIVE HOW-IT-WORKS VIDEO WALKTHROUGH FOR BUSINESSES */}
-      <HowItWorksVideoPlayer />
-
-      {/* CAPABILITIES BENTO GRID (NON-TECH BUSINESS LANGUAGE) */}
-      <section className="mx-auto max-w-[1320px] px-4 py-12 sm:px-6 lg:px-8">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-              What you can do with a list
-            </h2>
-          </div>
-          <Link
-            href="/workspace"
-            className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-emerald-700 hover:text-emerald-800"
-          >
-            Find leads <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
-          <SpotlightCard className="group overflow-hidden p-0 md:col-span-7">
-            <div className="grid h-full grid-cols-1 sm:grid-cols-12">
-              <div className="p-5 sm:p-7 sm:col-span-7">
-                <h3 className="text-[20px] leading-snug sm:text-[22px] font-bold text-[#111216]">
-                  See who to contact and why
-                </h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
-                  We read the public pages of each business for emails, owner names and social profiles. We also note what is missing, such as online booking, so you know what to offer.
-                </p>
-                <div className="mt-5 flex flex-wrap gap-2 text-[12px]">
-                  <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[#3C404B]">
-                    Emails &amp; WhatsApp links
-                  </span>
-                  <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[#3C404B]">
-                    Social media links
-                  </span>
-                  <span className="rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[#3C404B]">
-                    What is missing
-                  </span>
-                </div>
-              </div>
-              <div className="relative min-h-[220px] overflow-hidden border-t border-[#E4E1D8] sm:col-span-5 sm:border-l sm:border-t-0">
-                <img
-                  src="/images/light-team.jpg"
-                  alt="A small team planning together at a table"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            </div>
-          </SpotlightCard>
-
-          <SpotlightCard
-            className="p-5 sm:p-7 md:col-span-5"
-            spotlightColor="rgba(37, 99, 235, 0.08)"
-          >
-            <h3 className="text-[20px] leading-snug sm:text-[22px] font-bold text-[#111216]">
-              Phone numbers you can use
-            </h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
-              Every number gets its country code, so it works from anywhere. Mobile numbers open in WhatsApp with one tap, and landlines are marked for a call.
-            </p>
-            <div className="mt-5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] p-3.5 text-[12px] font-medium text-[#4B4F5C]">
-              <dl className="space-y-1.5 text-[14px]">
-                <div className="flex justify-between gap-3">
-                  <dt>On the website</dt>
-                  <dd className="text-[#111216]">(512) 555-0147</dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt>In your list</dt>
-                  <dd className="font-semibold text-emerald-700">+1 512-555-0147</dd>
-                </div>
-              </dl>
-            </div>
-          </SpotlightCard>
-
-          <SpotlightCard
-            className="p-5 sm:p-7 md:col-span-5"
-            spotlightColor="rgba(217, 119, 6, 0.08)"
-          >
-            <h3 className="text-[20px] leading-snug sm:text-[22px] font-bold text-[#111216]">
-              Work from a table, a board or a map
-            </h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
-              Move each business from new to won, add notes and a follow-up date, and download the list as CSV or Excel.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-semibold text-[#4B4F5C]">
-              <span className="inline-flex items-center gap-1 rounded-md border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1">
-                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
-                Excel &amp; CSV
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-md border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1">
-                <Kanban className="h-3.5 w-3.5 text-blue-700" />
-                Status board
-              </span>
-            </div>
-          </SpotlightCard>
-
-          <SpotlightCard className="group overflow-hidden p-0 md:col-span-7">
-            <div className="grid h-full grid-cols-1 sm:grid-cols-12">
-              <div className="p-5 sm:p-7 sm:col-span-7">
-                <h3 className="text-[20px] leading-snug sm:text-[22px] font-bold text-[#111216]">
-                  First message and follow-ups, already written
-                </h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
-                  Open a business to get a message for day 1, day 3 and day 7, for WhatsApp and email. Change the tone or edit the text. You send it yourself from your own account.
-                </p>
-              </div>
-              <div className="relative min-h-[220px] overflow-hidden border-t border-[#E4E1D8] sm:col-span-5 sm:border-l sm:border-t-0">
-                <img
-                  src="/images/light-restaurants.jpg"
-                  alt="A busy cafe"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            </div>
-          </SpotlightCard>
-        </div>
-      </section>
-
-      {/* WHO USES IT */}
-      <section className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-              Try an example search
-            </h2>
-          </div>
-          <Link
-            href="/workspace"
-            className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#111216] hover:text-emerald-700"
-          >
-            All business types <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          {[
-            {
-              title: "Restaurants in Austin",
-              pitch:
-                "For online menus, table booking, supplies or marketing.",
-              img: "/images/light-restaurants.jpg",
-              href: "/workspace?preset=austin-restaurants",
-            },
-            {
-              title: "Dentists in London",
-              pitch:
-                "For appointment reminders, websites, ads or equipment.",
-              img: "/images/light-clinics.jpg",
-              href: "/workspace?preset=london-dental",
-            },
-            {
-              title: "Any other business",
-              pitch:
-                "Type your own, such as plumbers, gyms or schools.",
-              img: "/images/light-team.jpg",
-              href: "/workspace",
-            },
-          ].map((card) => (
+      <section className={`${WRAP} pb-16 sm:pb-24`}>
+        <h2 className={H2}>Try a search</h2>
+        <div className="mt-8 grid gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr]">
+          {EXAMPLES.map((x, i) => (
             <Link
-              key={card.title}
-              href={card.href}
-              className="paper-card group flex flex-col overflow-hidden rounded-2xl transition-colors hover:border-emerald-600"
+              key={x.title}
+              href={x.href}
+              className={`group relative isolate flex h-[168px] items-end overflow-hidden rounded-[22px] bg-[#06281E] sm:h-[300px] lg:h-[400px] ${i === 0 ? "md:col-span-2 lg:col-span-1" : ""}`}
             >
-              <div className="relative h-44 overflow-hidden sm:h-52">
-                <img
-                  src={card.img}
-                  alt={card.title}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <div className="flex flex-1 flex-col justify-between p-6">
-                <div>
-                  <h3 className="text-[18px] font-bold text-[#111216] transition-colors group-hover:text-emerald-700">
-                    {card.title}
-                  </h3>
-                  <p className="mt-1.5 text-[15px] leading-relaxed text-[#4B4F5C]">
-                    {card.pitch}
-                  </p>
-                </div>
-                <span className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-semibold text-emerald-700">
-                  Open this search
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+              <Image src={x.img} alt="" fill sizes="(max-width: 767px) 100vw, 560px" className="-z-10 object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
+              <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#06281E] via-[#06281E]/55 to-transparent" />
+              <span className="p-5 text-white sm:p-7">
+                <span className="block text-[23px] font-extrabold tracking-[-0.02em] sm:text-[28px]" style={{ fontFamily: "var(--font-display)" }}>
+                  {x.title}
                 </span>
-              </div>
+                <span className="mt-1 block max-w-[22rem] text-[15px] leading-snug text-white/90">{x.text}</span>
+              </span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* COMPARISON MATRIX */}
-      <section className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-        <div className="max-w-2xl">
-          <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-            Compared with doing it by hand
-          </h2>
-        </div>
-
-        <div className="paper-card mt-8 overflow-hidden rounded-2xl">
-          <div className="hidden border-b border-[#E4E1D8] bg-[#FAF9F5] px-5 py-3.5 text-[12px] font-semibold text-[#5F6472] sm:grid sm:grid-cols-3">
-            <span>Task</span>
-            <span>By hand</span>
-            <span className="text-emerald-700">With Toolyconvert Leads</span>
+      <section className={`${WRAP} pb-16 sm:pb-24`}>
+        <h2 className={H2}>Compared with doing it by hand</h2>
+        <div className="mt-8 sm:mt-10">
+          <div className="hidden grid-cols-[1fr_1.15fr_1.35fr] text-[15px] font-semibold md:grid">
+            <span />
+            <span className="px-6 pb-4 pt-5 text-[#4B4F5C]">By hand</span>
+            <span className="rounded-t-[22px] bg-[#06281E] px-7 pb-4 pt-5 text-emerald-200">With Toolyconvert Leads</span>
           </div>
-          {COMPARISON_ROWS.map(([label, manual, ours]) => (
-            <div
-              key={label}
-              className="grid grid-cols-1 gap-2 border-b border-[#ECE9E0] px-5 py-4 text-[14px] last:border-b-0 sm:grid-cols-3 sm:items-center"
-            >
-              <span className="font-bold text-[#111216] sm:font-semibold">{label}</span>
-              <span className="text-[13px] text-[#5F6472] sm:text-[13.5px]">
-                <span className="mr-1 font-semibold sm:hidden">By hand:</span>
+          {COMPARISON_ROWS.map(([task, manual, ours], i) => (
+            <div key={task} className="border-t border-[#DAD6CA] py-4 md:grid md:grid-cols-[1fr_1.15fr_1.35fr] md:py-0">
+              <p className="text-[17px] font-bold text-[#111216] md:py-5 md:pr-4">{task}</p>
+              <p className="mt-1 text-[15px] text-[#4B4F5C] md:mt-0 md:px-6 md:py-5">
+                <span className="md:hidden">By hand: </span>
                 {manual}
-              </span>
-              <span className="inline-flex items-center gap-2 font-semibold text-emerald-700">
-                <Check className="h-4 w-4 shrink-0" />
+              </p>
+              <p className={`mt-2 flex items-start gap-2.5 text-[16px] font-semibold text-emerald-800 md:mt-0 md:bg-[#06281E] md:px-7 md:py-5 md:text-white ${i === COMPARISON_ROWS.length - 1 ? "md:rounded-b-[22px]" : ""}`}>
+                <Check className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 md:text-emerald-300" strokeWidth={3} />
                 {ours}
-              </span>
+              </p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* PRICING */}
-      <section id="pricing" className="mx-auto max-w-[1320px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[44px]">
-            Pay once, use it when you need it
-          </h2>
-          <p className="mt-3 text-[15.5px] text-[#4B4F5C]">
-            One credit is one business with its full contact details. Try a search free, sign up for 25 free credits,
-            then top up only when you need more.
-          </p>
-        </div>
-        <div className="mt-10">
-          <CreditPacks onPurchased={() => router.push("/workspace")} />
-        </div>
-      </section>
-
-      {/* FAQ ACCORDION */}
-      <section className="mx-auto max-w-[920px] px-4 pb-20 sm:px-6 lg:px-8">
-        <div className="text-center">
-          <h2 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#111216] sm:text-[36px]">
-            Questions and answers
-          </h2>
-        </div>
-
-        <div className="mt-8 space-y-3">
-          {FAQS.map((item, idx) => {
-            const isOpen = openFaq === idx;
-            return (
-              <div key={item.q} className="paper-card overflow-hidden rounded-2xl">
-                <button
-                  type="button"
-                  onClick={() => setOpenFaq(isOpen ? null : idx)}
-                  className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left"
-                >
-                  <span className="text-[15px] font-semibold text-[#111216]">
-                    {item.q}
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-[#4B4F5C] transition-transform duration-200 ${
-                      isOpen ? "rotate-180 text-emerald-700" : ""
-                    }`}
-                  />
-                </button>
-                <AnimatePresence initial={false}>
-                  {isOpen ? (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <div className="border-t border-[#ECE9E0] px-6 py-4 text-[15px] leading-relaxed text-[#4B4F5C]">
-                        {item.a}
-                      </div>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-              </div>
-            );
-          })}
+      <section id="pricing" className="bg-[#EFEBDF] py-16 sm:py-24">
+        <div className={WRAP}>
+          <div className="grid items-end gap-4 lg:grid-cols-[1.2fr_1fr]">
+            <h2 className={H2}>Pay once, use it when you need it</h2>
+            <p className="max-w-xl text-[17px] leading-relaxed text-[#3C404B]">
+              One credit is one business with its full contact details. Sign up for 25 free credits, then top up only when you need more.
+            </p>
+          </div>
+          <div className="mt-10">
+            <CreditPacks compact onPurchased={() => router.push("/workspace")} />
+            <p className="mt-6 text-center text-[16px] text-[#3C404B]">
+              <Link href="/pricing" className={INLINE_LINK}>
+                See everything a pack includes
+              </Link>
+            </p>
+          </div>
         </div>
       </section>
 
-      {/* FINAL CTA */}
-      <section className="border-t border-[#E4E1D8] bg-white py-12 sm:py-16">
-        <div className="mx-auto max-w-3xl px-4 text-center">
-          <h2 className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[46px]">
-            Find your first customers
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-[15.5px] text-[#4B4F5C]">
-            The first search is free and needs no account.
+      <section className={`${WRAP} grid gap-8 py-16 sm:py-24 lg:grid-cols-[1fr_1.6fr] lg:gap-16`}>
+        <div className="lg:sticky lg:top-28 lg:self-start">
+          <h2 className={H2}>Good to know</h2>
+          <p className="mt-4 text-[17px] text-[#3C404B]">
+            More answers are on the{" "}
+            <Link href="/help" className={INLINE_LINK}>
+              help page
+            </Link>
+            .
           </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
-            <Link
-              href="/workspace"
-              className="inline-flex items-center gap-2 min-h-12 rounded-xl bg-emerald-700 px-6 text-[16px] font-bold text-white transition-colors hover:bg-emerald-800"
-            >
+        </div>
+        <div className="border-b border-[#DAD6CA]">
+          {HOME_FAQS.map((f, i) => (
+            <details key={f.q} open={i === 0} className="group border-t border-[#DAD6CA]">
+              <summary className="flex min-h-[68px] cursor-pointer list-none items-center justify-between gap-5 py-4 text-[18px] font-bold leading-snug text-[#111216] sm:text-[20px] [&::-webkit-details-marker]:hidden">
+                {f.q}
+                <Plus className="h-6 w-6 shrink-0 text-emerald-700 transition-transform duration-200 group-open:rotate-45" />
+              </summary>
+              <p className="max-w-2xl pb-6 text-[16.5px] leading-relaxed text-[#3C404B]">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="px-3 pb-3 sm:px-6 sm:pb-6">
+        <div className="relative isolate mx-auto max-w-[1440px] overflow-hidden rounded-[28px] bg-[#06281E] px-6 py-16 text-white sm:px-14 sm:py-24">
+          <svg viewBox="0 0 600 600" aria-hidden="true" className="absolute -right-40 -top-24 -z-10 h-[640px] w-[640px] opacity-40 lg:-right-10 lg:opacity-100">
+            {[270, 205, 140, 75].map((r) => (
+              <circle key={r} cx="300" cy="300" r={r} fill="none" stroke="#1B5B46" strokeWidth="1.5" />
+            ))}
+            {[[300, 95], [165, 262], [412, 384], [498, 188], [225, 300], [300, 440], [372, 278]].map(([x, y], i) => (
+              <circle key={x + y} cx={x} cy={y} r={i % 3 === 0 ? 9 : 6} fill={i % 3 === 0 ? "#FFCC5C" : "#6EE7B7"} />
+            ))}
+          </svg>
+          <h2 className="max-w-3xl text-balance text-[40px] font-extrabold leading-[1.02] tracking-[-0.04em] sm:text-[64px] xl:text-[76px]">
+            Your next customer is already on the map
+          </h2>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/workspace" className="inline-flex min-h-14 items-center rounded-2xl bg-white px-7 text-[17px] font-bold text-[#06281E] transition-colors hover:bg-emerald-100">
               Find leads
             </Link>
-            <a
-              href={getSampleExportUrl("xlsx")}
-              download
-              className="inline-flex min-h-12 items-center rounded-xl border border-[#DFDCD2] bg-white px-5 text-[15px] font-semibold text-[#111216] hover:border-[#111216]"
-            >
-              Download the sample file
-            </a>
+            <Link href="/features" className="inline-flex min-h-14 items-center rounded-2xl border border-white/35 px-7 text-[17px] font-bold text-white transition-colors hover:border-white">
+              See all features
+            </Link>
           </div>
         </div>
       </section>
-
-
     </div>
   );
 }

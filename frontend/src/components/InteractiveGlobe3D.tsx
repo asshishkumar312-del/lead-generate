@@ -2,7 +2,8 @@
 
 import createGlobe from "cobe";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, MapPin } from "lucide-react";
+import { Mail, MapPin, Phone } from "lucide-react";
+import { ScoreRing } from "./home/scenes";
 
 export interface GlobeCityNode {
   id: string;
@@ -13,8 +14,10 @@ export interface GlobeCityNode {
   coords: [number, number];
   dial: string;
   sampleBiz: string;
-  sampleEmail: string;
+  sampleContact: string;
   sampleScore: number;
+  missing: string;
+  offer: string;
 }
 
 export const GLOBE_NODES: GlobeCityNode[] = [
@@ -27,8 +30,10 @@ export const GLOBE_NODES: GlobeCityNode[] = [
     coords: [30.2672, -97.7431],
     dial: "+1",
     sampleBiz: "Juniper Table",
-    sampleEmail: "+1 512-555-0101",
+    sampleContact: "+1 512-555-0101",
     sampleScore: 69,
+    missing: "No online booking",
+    offer: "A booking page",
   },
   {
     id: "london",
@@ -39,8 +44,10 @@ export const GLOBE_NODES: GlobeCityNode[] = [
     coords: [51.5072, -0.1276],
     dial: "+44",
     sampleBiz: "Example Dental Studio",
-    sampleEmail: "+44 20 7946 0018",
-    sampleScore: 92,
+    sampleContact: "+44 20 7946 0018",
+    sampleScore: 74,
+    missing: "Not set up for phones",
+    offer: "A mobile redesign",
   },
   {
     id: "dubai",
@@ -51,8 +58,10 @@ export const GLOBE_NODES: GlobeCityNode[] = [
     coords: [25.2048, 55.2708],
     dial: "+971",
     sampleBiz: "Example Courtyard Hotel",
-    sampleEmail: "hello@hotel.example.com",
-    sampleScore: 89,
+    sampleContact: "hello@hotel.example.com",
+    sampleScore: 71,
+    missing: "Opens without the secure padlock",
+    offer: "A secure website",
   },
   {
     id: "bengaluru",
@@ -63,8 +72,10 @@ export const GLOBE_NODES: GlobeCityNode[] = [
     coords: [12.9716, 77.5946],
     dial: "+91",
     sampleBiz: "Example Coffee House",
-    sampleEmail: "hello@coffee.example.com",
-    sampleScore: 88,
+    sampleContact: "hello@coffee.example.com",
+    sampleScore: 81,
+    missing: "No website at all",
+    offer: "Their first website",
   },
 ];
 
@@ -78,11 +89,14 @@ function locationToAngles(lat: number, lon: number): [number, number] {
 interface InteractiveGlobe3DProps {
   selectedCityId: string;
   onSelectCity: (node: GlobeCityNode) => void;
+  /** The visitor's own position, once they share it: the globe turns there. */
+  here?: [number, number] | null;
 }
 
 export function InteractiveGlobe3D({
   selectedCityId,
   onSelectCity,
+  here = null,
 }: InteractiveGlobe3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pointerInteracting = useRef<number | null>(null);
@@ -96,11 +110,8 @@ export function InteractiveGlobe3D({
     GLOBE_NODES.find((n) => n.id === selectedCityId) || GLOBE_NODES[0];
 
   useEffect(() => {
-    targetFocusRef.current = locationToAngles(
-      activeNode.coords[0],
-      activeNode.coords[1]
-    );
-  }, [activeNode]);
+    targetFocusRef.current = locationToAngles(...(here ?? activeNode.coords));
+  }, [activeNode, here]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -125,21 +136,22 @@ export function InteractiveGlobe3D({
       height: (width || 520) * 2,
       phi: currentPhi,
       theta: currentTheta,
-      dark: 0,
-      diffuse: 1.2,
+      dark: 1,
+      diffuse: 2.2,
       mapSamples: 16000,
-      mapBrightness: 5.5,
-      baseColor: [0.96, 0.96, 0.94],
-      markerColor: [0.04, 0.62, 0.43],
-      glowColor: [0.9, 0.95, 0.93],
-      arcColor: [0.1, 0.45, 0.88],
-      arcWidth: 0.45,
+      mapBrightness: 5,
+      baseColor: [0.12, 0.62, 0.47],
+      markerColor: [1, 0.8, 0.36],
+      glowColor: [0.93, 0.95, 0.9],
+      arcColor: [1, 0.84, 0.5],
+      arcWidth: 0.5,
       arcHeight: 0.28,
       markerElevation: 0.04,
       markers: [
+        ...(here ? [{ location: here, size: 0.11 }] : []),
         ...GLOBE_NODES.map((n) => ({
           location: n.coords,
-          size: n.id === selectedCityId ? 0.085 : 0.045,
+          size: !here && n.id === selectedCityId ? 0.085 : 0.045,
         })),
         { location: [40.7128, -74.006], size: 0.04 },
         { location: [35.6762, 139.6503], size: 0.04 },
@@ -155,8 +167,9 @@ export function InteractiveGlobe3D({
     });
 
     let rafId = 0;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const animate = () => {
-      if (pointerInteracting.current === null) {
+      if (pointerInteracting.current === null && !still) {
         autoSpin += 0.002;
       }
       const [targetPhi, targetTheta] = targetFocusRef.current;
@@ -173,34 +186,32 @@ export function InteractiveGlobe3D({
       });
       rafId = requestAnimationFrame(animate);
     };
-    rafId = requestAnimationFrame(animate);
+    // Only draw while it is on the screen.
+    const visible = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(rafId);
+      if (entry.isIntersecting) rafId = requestAnimationFrame(animate);
+    });
+    visible.observe(canvas);
 
     return () => {
+      visible.disconnect();
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize);
       globe.destroy();
     };
-  }, [selectedCityId]);
+  }, [selectedCityId, here]);
+
+  const contactIcon = activeNode.sampleContact.startsWith("+") ? <Phone className="h-4 w-4 text-emerald-700" /> : <Mail className="h-4 w-4 text-emerald-700" />;
 
   return (
-    <div className="relative flex flex-col items-center justify-center overflow-hidden">
-      {/* Soft luminous mint halo behind light 3D globe */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute h-[260px] w-[260px] rounded-full opacity-70 blur-[70px] sm:h-[400px] sm:w-[400px] sm:blur-[80px]"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(16,185,129,0.16) 0%, rgba(37,99,235,0.08) 50%, transparent 75%)",
-        }}
-      />
-
-      {/* Interactive WebGL Canvas */}
-      <div className="relative aspect-square w-full max-w-[330px] sm:max-w-[490px]">
+    <div className="relative mx-auto w-full max-w-[640px] lg:pb-12">
+      <div className="relative mx-auto aspect-square w-full max-w-[340px] sm:max-w-[520px] lg:max-w-[min(640px,calc(100vh-190px))]">
         <canvas
           ref={canvasRef}
+          role="img"
+          aria-label="A globe you can turn"
           onPointerDown={(e) => {
-            pointerInteracting.current =
-              e.clientX - pointerInteractionMovement.current;
+            pointerInteracting.current = e.clientX - pointerInteractionMovement.current;
             setDragging(true);
           }}
           onPointerUp={() => {
@@ -213,75 +224,53 @@ export function InteractiveGlobe3D({
           }}
           onPointerMove={(e) => {
             if (pointerInteracting.current !== null) {
-              const delta = e.clientX - pointerInteracting.current;
-              pointerInteractionMovement.current = delta * 0.008;
+              pointerInteractionMovement.current = (e.clientX - pointerInteracting.current) * 0.008;
             }
           }}
-          className={`h-full w-full select-none ${
-            dragging ? "cursor-grabbing" : "cursor-grab"
-          }`}
+          className={`h-full w-full touch-pan-y select-none ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
           style={{ contain: "layout paint size" }}
         />
+        {/* Lifts the black sphere to the brand's deep green */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[10%] rounded-full mix-blend-screen"
+          style={{ background: "radial-gradient(circle at 34% 28%, #14805F 0%, #0A4A37 45%, #06281E 100%)" }}
+        />
+      </div>
 
-        {/* Floating Bottom-Right Live Lead Beacon Card */}
-        <div className="hidden sm:block sm:absolute sm:bottom-4 sm:right-2 sm:w-[290px]">
-          <div className="rounded-2xl border border-[#E4E1D8] bg-white/95 p-3.5 shadow-[0_18px_40px_-12px_rgba(17,18,22,0.18)] backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">
-                <CheckCircle2 className="h-3 w-3" />
-                Example in {activeNode.city}
-              </span>
-              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[12px] font-bold text-emerald-800">
-                {activeNode.sampleScore}/100
-              </span>
-            </div>
-            <p className="mt-1.5 text-[14px] font-bold text-[#111216]">
+      <div className="relative z-10 mx-auto -mt-20 w-full max-w-[390px] rounded-[20px] bg-white p-4 shadow-[0_30px_70px_-24px_rgba(6,40,30,.5)] ring-1 ring-[#E4E1D8] sm:-mt-28 sm:p-5 lg:absolute lg:bottom-16 lg:left-0 lg:mt-0">
+        <p className="text-[13px] text-[#4B4F5C]">Made-up example in {activeNode.city}</p>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-[19px] font-extrabold tracking-[-0.02em] text-[#111216]" style={{ fontFamily: "var(--font-display)" }}>
               {activeNode.sampleBiz}
             </p>
-            <p className="truncate text-[13px] text-[#4B4F5C]">
-              {activeNode.sampleEmail}
+            <p className="mt-0.5 flex items-center gap-2 text-[14px] text-[#272A34]">
+              {contactIcon}
+              {activeNode.sampleContact}
             </p>
           </div>
+          <ScoreRing score={activeNode.sampleScore} size={60} />
         </div>
+        <p className="mt-3 border-t border-[#E4E1D8] pt-3 text-[14px] leading-snug text-[#272A34]">
+          <span className="font-semibold text-rose-700">{activeNode.missing}.</span> You could offer: {activeNode.offer.toLowerCase()}.
+        </p>
       </div>
 
-      {/* Mobile Lead Beacon Card below Globe so globe stays unobstructed */}
-      <div className="mb-3 w-full max-w-[330px] sm:hidden">
-        <div className="rounded-2xl border border-[#E4E1D8] bg-white p-3.5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">
-              <CheckCircle2 className="h-3 w-3" />
-              Example in {activeNode.city}
-            </span>
-            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[12px] font-bold text-emerald-800">
-              {activeNode.sampleScore}/100
-            </span>
-          </div>
-          <p className="mt-1 text-[14px] font-bold text-[#111216]">
-            {activeNode.sampleBiz}
-          </p>
-          <p className="truncate text-[13px] text-[#4B4F5C]">
-            {activeNode.sampleEmail}
-          </p>
-        </div>
-      </div>
-
-      {/* City Focus Selector Pills */}
-      <div className="relative z-10 mt-2 flex flex-wrap items-center justify-center gap-1.5">
+      <div className="relative z-10 mt-4 flex flex-wrap justify-center gap-2 lg:absolute lg:inset-x-0 lg:bottom-0 lg:mt-0 lg:justify-start" role="group" aria-label="Example city">
         {GLOBE_NODES.map((node) => {
-          const active = node.id === activeNode.id;
+          const active = !here && node.id === activeNode.id;
           return (
             <button
               key={node.id}
               type="button"
+              aria-pressed={active}
               onClick={() => onSelectCity(node)}
-              className={`inline-flex items-center min-h-10 gap-1.5 rounded-full border px-3.5 py-1 text-[14px] font-medium transition-all ${
-                active
-                  ? "border-emerald-700 bg-emerald-700 text-white shadow-sm"
-                  : "border-[#E4E1D8] bg-white text-[#4B4F5C] hover:border-[#111216] hover:text-[#111216]"
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold transition-colors ${
+                active ? "bg-[#06281E] text-white" : "bg-white text-[#272A34] ring-1 ring-[#DAD6CA] hover:ring-[#111216]"
               }`}
             >
-              <MapPin className="h-3 w-3" />
+              <MapPin className="h-3.5 w-3.5 max-sm:hidden" />
               {node.city}
             </button>
           );

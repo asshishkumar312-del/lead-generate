@@ -28,6 +28,19 @@ const ALIASES: Record<string, string> = {
   retail: "retail_boutiques",
 };
 
+/** Every type the search knows, best match first. With `all`, an empty or already chosen field shows the whole list. */
+export function suggestBusinessTypes(text: string, trades: string[], all = false): { suggestions: { name: string }[] } {
+  const q = text.trim().toLowerCase();
+  const popular = BUSINESS_TYPES.map((t) => t.label);
+  const names = [...new Set([...popular, ...trades])];
+  const chosen = names.some((n) => n.toLowerCase() === q);
+  if (all && (!q || chosen)) return { suggestions: names.map((name) => ({ name })) };
+  if (!q || chosen) return { suggestions: [] };
+  const starts = names.filter((t) => t.toLowerCase().startsWith(q));
+  const inside = names.filter((t) => !starts.includes(t) && t.toLowerCase().includes(` ${q}`));
+  return { suggestions: [...starts, ...inside].slice(0, all ? 20 : 6).map((name) => ({ name })) };
+}
+
 /** A known type uses its category; anything else is searched by the words typed. */
 export function resolveBusiness(text: string): { category: string; keyword: string } {
   const clean = text.trim().toLowerCase();

@@ -49,3 +49,13 @@ export const FAQS = [
     a: "Yes. Searches work worldwide, including India, the UK, the UAE, Canada, Australia, Europe and Singapore, with 12 built-in industries plus any custom business keyword.",
   },
 ];
+
+/** The ones people ask before trying it. The help page has all of them. */
+export const HOME_FAQS = [
+  "Where does the business data come from?",
+  "How do credits work?",
+  "Can I get a refund?",
+  "What does the score mean?",
+  "Are the phone numbers and emails checked?",
+  "Can I search outside the United States?",
+].flatMap((q) => FAQS.filter((f) => f.q === q));

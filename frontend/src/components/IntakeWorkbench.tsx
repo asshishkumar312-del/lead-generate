@@ -11,7 +11,6 @@ import {
   getApiBase,
   getAuthToken,
   getCachedUser,
-  nearbyCity,
   previewGeocode,
   suggestPlaces,
 } from "@/lib/api";
@@ -29,9 +28,11 @@ import {
   loadSavedSearch,
   resolveBusiness,
   saveSearch,
+  suggestBusinessTypes,
 } from "@/lib/searchOptions";
 import type { RecentSearch } from "@/lib/searchOptions";
 import type { CategoryOption, CrawlRunSummary, FreshnessMode, GeocodePreviewResponse, UserAccount } from "@/lib/types";
+import { findMyCity } from "@/lib/locate";
 import { SamplePanel } from "./SamplePanel";
 import { SearchProgress } from "./SearchProgress";
 import { SuggestField } from "./SuggestField";
@@ -144,6 +145,7 @@ export function IntakeWorkbench() {
       city: searchParams.get("city") || "",
       country: searchParams.get("country") || "",
       area: searchParams.get("area") || "",
+      region: searchParams.get("region") || "",
     };
     const start: Partial<RecentSearch> = link.business || link.city ? link : saved;
     setBusiness(start.business || "");
@@ -215,33 +217,14 @@ export function IntakeWorkbench() {
     const say = (text: string) => {
       if (!auto) setLocationNote(text);
     };
-    if (!navigator.geolocation) {
-      say("This browser cannot share a location. Type your city instead.");
-      return;
-    }
     setLocating(true);
     setLocationNote("");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        nearbyCity(pos.coords.latitude, pos.coords.longitude)
-          .then((found) => {
-            if (auto && cityRef.current?.value) return;
-            if (found) choosePlace(found);
-            else say("We found no city near you. Type one instead.");
-          })
-          .catch(() => say("Your location could not be checked. Type your city instead."))
-          .finally(() => setLocating(false));
-      },
-      (err) => {
-        setLocating(false);
-        say(
-          err.code === err.PERMISSION_DENIED
-            ? "Location is blocked in your browser. Allow it, or type your city."
-            : "Your location was not found. Type your city instead.",
-        );
-      },
-      { timeout: 10000, maximumAge: 600000 },
-    );
+    findMyCity()
+      .then(({ city: found }) => {
+        if (!(auto && cityRef.current?.value)) choosePlace(found);
+      })
+      .catch((err: Error) => say(err.message))
+      .finally(() => setLocating(false));
   }
 
   // Fill in the visitor's own city by default. The browser asks for permission first.
@@ -275,17 +258,6 @@ export function IntakeWorkbench() {
     setArea(r.area || "");
     setMoreCities([]);
     setError(null);
-  }
-
-  function suggestBusiness(text: string) {
-    const q = text.trim().toLowerCase();
-    if (!q) return { suggestions: [] };
-    const all = [...new Set([...BUSINESS_TYPES.map((t) => t.label), ...trades])];
-    const starts = all.filter((t) => t.toLowerCase().startsWith(q));
-    const inside = all.filter((t) => !starts.includes(t) && t.toLowerCase().includes(` ${q}`));
-    const found = [...starts, ...inside].slice(0, 6);
-    const done = found.length === 1 && found[0].toLowerCase() === q;
-    return { suggestions: done ? [] : found.map((name) => ({ name })) };
   }
 
   function fail(text: string, field: Field) {
@@ -478,7 +450,7 @@ export function IntakeWorkbench() {
                   setBusiness(s.name);
                   setError(null);
                 }}
-                load={suggestBusiness}
+                load={(text) => suggestBusinessTypes(text, trades)}
                 delay={0}
                 placeholder="Any business type, e.g. plumbers"
                 maxLength={80}
