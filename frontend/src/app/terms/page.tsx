@@ -30,13 +30,14 @@ export default function TermsPage() {
       </p>
       <h2>Accuracy</h2>
       <p>
-        Business details come from OpenStreetMap and from business websites. They can be incomplete or out of date, and we do
+        Business details come from OpenStreetMap, Overture Maps and business websites. They can be incomplete or out of date, and we do
         not guarantee that a phone number or email still works.
       </p>
       <h2>Map data</h2>
       <p>
         Map data is © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a> and is
-        available under the Open Database License.
+        available under the Open Database License. Other listings come from the{" "}
+        <a href="https://overturemaps.org" rel="noopener">Overture Maps Foundation</a> (CDLA Permissive 2.0 and Apache 2.0).
       </p>
       <h2>Questions</h2>
       <p>Write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>

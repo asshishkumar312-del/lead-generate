@@ -6,7 +6,7 @@ export const FAQS = [
   },
   {
     q: "Where does the business data come from?",
-    a: "Every search runs live on public sources: OpenStreetMap business listings for the area you choose, then the public pages of each business's own website for emails, phone numbers and social links. Coverage is best in larger cities and varies by country and business type.",
+    a: "Each search reads two free public sources for the area you choose: OpenStreetMap and Overture Maps, which is updated every month. Then we open each business's own website for emails, phone numbers and social links. Coverage is best in larger cities and varies by country and business type.",
   },
   {
     q: "How does 1-click WhatsApp and email outreach work?",

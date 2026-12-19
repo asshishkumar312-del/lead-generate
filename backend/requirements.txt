@@ -13,3 +13,4 @@ python-dotenv>=1.0
 phonenumbers>=9.0
 dnspython>=2.7
 disposable-email-domains>=0.0.100
+pyarrow>=21

@@ -18,6 +18,8 @@ from bs4 import BeautifulSoup
 
 from models import CreateRunRequest, GeocodePreviewResponse
 from outreach import CATEGORY_CATALOG, score_and_craft_outreach
+import listings
+import listings_store
 import places
 from map_services import GEOCODE_TTL, nominatim_search, overpass_query, photon_search
 from phones import clean_phone
@@ -1187,6 +1189,45 @@ async def deep_enrich_single_lead(
     )
 
 
+async def _query_listings(
+    req: CreateRunRequest, geo: GeocodePreviewResponse, run_id: str, cat_label: str, now: str
+) -> list[dict[str, Any]]:
+    """Public listings of the area (listings.py). A problem here never stops the search."""
+    trade = keyword_stem(req.custom_keyword or "") if req.category == "custom" else req.category
+    try:
+        await asyncio.to_thread(listings_store.prepare, geo.lat, geo.lon, req.radius_km)
+        rows = await asyncio.to_thread(listings.find, trade, geo.lat, geo.lon, req.radius_km, geo.country_code)
+    except Exception:
+        log.exception("listings failed")
+        return []
+    leads = []
+    for r in rows:
+        if (req.skip_chains and r["chain"]) or (req.only_missing_website and r["website"]):
+            continue
+        tags = {"phone": r["phone"], "email": r["email"], "website": r["website"]}
+        tags |= {"contact:facebook": r["facebook"], "contact:instagram": r["instagram"]}
+        lead = _tags_to_lead(
+            tags=tags,
+            name=r["name"],
+            lat=r["lat"],
+            lon=r["lon"],
+            run_id=run_id,
+            category_id=req.category,
+            cat_label=cat_label,
+            default_area=req.area or "",
+            default_city=r["area"] or req.city,
+            default_country=req.country,
+            only_missing_website=False,
+            source_name=listings.SOURCE,
+            now=now,
+            fallback_address=", ".join(x for x in (r["address"], r["area"], r["postcode"]) if x),
+        )
+        if lead:
+            lead["sub_category"] = r["kind"].replace("_", " ").capitalize()
+            leads.append(lead)
+    return leads
+
+
 async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
     try:
         update_run_progress(
@@ -1223,6 +1264,8 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
         now = utc_now()
 
         seen_names: set[str] = get_existing_business_names(run_owner_id(run_id)) if req.deduplicate_across_runs else set()
+        known_names = set(seen_names)
+        extra_leads: list[dict[str, Any]] = []
         if seen_names:
             update_run_progress(
                 run_id,
@@ -1240,6 +1283,7 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
             skip=len(seen_names) + (req.target_count * 4 if strict else 0),
         )
         raw_leads: list[dict[str, Any]] = []
+        listed = asyncio.create_task(_query_listings(req, geo, run_id, cat_label, now))
 
         async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}, trust_env=False) as client:
             elements = await _query_overpass(client, run_id, overpass_ql)
@@ -1274,6 +1318,14 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
                     seen_names.add(name.lower())
                     raw_leads.append(lead)
 
+            for lead in await listed:
+                k = lead["business_name"].lower()
+                if k in known_names or k in chains or excluded(k, req.exclude_words or ""):
+                    continue
+                extra_leads.append(lead)
+            raw_leads = listings.merge(raw_leads, extra_leads)
+            seen_names.update(x["business_name"].lower() for x in raw_leads)
+
             if len(raw_leads) < req.target_count:
                 if not elements:
                     update_run_progress(
@@ -1297,9 +1349,11 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
         if req.skip_chains:
             raw_leads = drop_chains(raw_leads)
         raw_leads.sort(
-            key=lambda x: (1 if x["email"] else 0) * 3 + (1 if x["phone"] else 0) * 2 + (1 if x["website"] else 0),
+            # A website only counts when it may still give us the missing email.
+            key=lambda x: (3 if x["email"] else 1 if x["website"] else 0) + (2 if x["phone"] else 0),
             reverse=True,
         )
+        raw_leads = listings.drop_removed(raw_leads)
         candidates = raw_leads[: min(req.target_count * (4 if strict else 2), 160)]
 
         update_run_progress(
@@ -1328,7 +1382,7 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
             finalize_contacts(lead, geo.country_code)
         await check_emails(candidates)
         seen_phones: set[str] = set()
-        for lead in candidates:
+        for lead in listings.drop_removed(candidates):  # again: a website may have given the phone
             # The same phone twice is the same business listed twice.
             number = re.sub(r"\D", "", lead.get("phone") or "")
             if number and number in seen_phones:
@@ -1340,7 +1394,7 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
                 continue
             if req.require_whatsapp and not lead.get("whatsapp_number"):
                 continue
-            if lead.get("website") or lead.get("email"):
+            if lead.get("website"):
                 lead["source"] = f"{lead['source']} + Public Web"
             enriched = score_and_craft_outreach(
                 lead,

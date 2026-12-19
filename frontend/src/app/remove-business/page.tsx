@@ -16,8 +16,8 @@ export default function RemoveBusinessPage() {
     >
       <h2>Where the details come from</h2>
       <p>
-        Each search reads OpenStreetMap, a free public map, and then the public pages of the business website. We do not buy
-        contact lists.
+        Each search reads two free public sources, OpenStreetMap and Overture Maps, and then the public pages of the business
+        website. We do not buy contact lists.
       </p>
       <h2>Ask us to remove them</h2>
       <p>Write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and include:</p>
@@ -26,12 +26,13 @@ export default function RemoveBusinessPage() {
         <li>the phone number or email to correct or remove</li>
         <li>your role there. Write from an address of the business if you can.</li>
       </ul>
-      <p>We delete the details from the lists stored on our servers. Files that customers already downloaded are outside our control.</p>
+      <p>We delete the details from the lists stored on our servers and leave the business out of new searches. Files that customers already downloaded are outside our control.</p>
       <h2>Stop it at the source</h2>
       <p>
-        New searches read the public map and your website again, so change the details there too. Anyone can edit the map at{" "}
+        Other services use the same public sources, so change the details there too. Anyone can edit the map at{" "}
         <a href="https://www.openstreetmap.org" rel="noopener">openstreetmap.org</a>: find your business, choose Edit, and
-        correct or delete its phone and email.
+        correct or delete its phone and email. Overture Maps takes many details from public Facebook pages, so check
+        yours as well.
       </p>
       <h2>Unwanted messages</h2>
       <p>

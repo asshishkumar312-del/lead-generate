@@ -42,14 +42,15 @@ export default function PrivacyPage() {
       <h2>Businesses in the results</h2>
       <p>
         We collect what a business has published: its name, address, phone, email, website, opening hours and social pages,
-        and sometimes the name of an owner shown on its website. The sources are OpenStreetMap and the business website. A
+        and sometimes the name of an owner shown on its website. The sources are OpenStreetMap, Overture Maps and the
+        business website. A
         business can ask us to <Link href="/remove-business">correct or remove its details</Link>.
       </p>
 
       <h2>Other services</h2>
       <p>
-        The place and business type you search for are sent to public OpenStreetMap services to get results. Your name and
-        email are not. Messages open in your own WhatsApp or email app, and we do not send them for you.
+        The place and business type you search for are sent to public OpenStreetMap services to get results. Overture
+        Maps files are read for the same area. Your name and email are not sent. Messages open in your own WhatsApp or email app, and we do not send them for you.
       </p>
       <p>
         The search page can fill in your city, and your browser asks you first. We use the position once and do not save

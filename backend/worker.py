@@ -26,6 +26,7 @@ import socket
 import time
 
 from crawler import execute_crawl_run
+from listings_store import check_release
 from models import CreateRunRequest
 from storage import (
     LOCK_SECONDS,
@@ -123,6 +124,7 @@ async def main() -> None:
     last_recover = 0.0
     last_purge = 0.0
     last_watch = 0.0
+    last_release = -86400.0
     while not stopping.is_set():
         now = time.monotonic()
         if now - last_watch > WATCH_POLL_SECONDS:
@@ -131,6 +133,9 @@ async def main() -> None:
             except Exception:  # noqa: BLE001 - a scheduler error must not stop searches
                 log.exception("lead watch scheduler failed")
             last_watch = now
+        if now - last_release > 86400:
+            releases = asyncio.create_task(asyncio.to_thread(check_release))  # noqa: F841 - kept so it is not collected
+            last_release = now
         if now - last_recover > 30:
             recovered = await asyncio.to_thread(recover_stale_runs)
             if recovered:

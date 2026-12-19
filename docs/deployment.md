@@ -33,3 +33,15 @@ with `python tools/build_cities.py <folder>`.
   server's address. A key restricted to websites does not work here.
 - `GOOGLE_PLACES_DAILY_CAP` (300) stays under the 10,000 free requests a month. Set a quota in Google Cloud as well.
 - Before turning it on, name Google Maps in the Privacy and Terms pages, with links to Google's terms and privacy policy.
+
+## Public listings (Overture Maps)
+
+Searches read two free sources: OpenStreetMap, and the monthly files of Overture Maps
+(about 100 million places worldwide). Nothing is imported into MySQL. For each search
+the worker downloads only the blocks that cover the area and keeps them for 30 days in
+`/var/lib/leads-listings/listings.db`, at most 500 MB (`LISTINGS_MAX_MB`). The file can
+be deleted at any time. Once a day the worker looks for a new release and, when there is
+one, downloads its index (about 50 MB).
+
+When a business asks to be removed, also add its phone, email or website as one line in
+`/var/lib/leads-listings/removed.txt`. It then stays out of new searches from every source.

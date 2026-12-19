@@ -20,12 +20,16 @@ TimeoutStopSec=90
 # Low priority: the other sites always win the single CPU.
 Nice=10
 CPUWeight=20
-MemoryMax=400M
+# Fetching public listings (listings_store.py) needs up to 400 MB more for a few seconds.
+MemoryMax=800M
 IPAddressDeny=localhost link-local multicast 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 240.0.0.0/4 ::/128 fc00::/7 2001:db8::/32 64:ff9b::/96 ::ffff:0:0/96 2002::/16 200.97.166.50/32
 IPAddressAllow=127.0.0.53/32
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 NoNewPrivileges=yes
 ProtectSystem=strict
+# Temporary copy of public listings, at most 500 MB. Safe to delete, except removed.txt.
+StateDirectory=leads-listings
+Environment=LISTINGS_DIR=/var/lib/leads-listings
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
