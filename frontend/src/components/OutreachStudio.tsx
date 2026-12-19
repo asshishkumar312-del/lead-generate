@@ -10,6 +10,7 @@ import {
   Compass,
   Copy,
   ExternalLink,
+  FileText,
   Globe,
   Loader2,
   Mail,
@@ -29,26 +30,23 @@ import {
   patchLead,
   regenerateLeadDrafts,
 } from "@/lib/api";
-import type { LeadRecord, LeadStatus, OutreachChannel } from "@/lib/types";
+import { STAGES, dayLabel, localDay } from "@/lib/stages";
+import type { LeadRecord, LeadStatus, OutreachChannel, PeerCounts } from "@/lib/types";
+import { BusinessReport } from "./BusinessReport";
 
 interface OutreachStudioProps {
   lead: LeadRecord;
   onLeadUpdated: (updated: LeadRecord) => void;
   showFullPageLink?: boolean;
+  peers?: PeerCounts;
 }
 
-const STATUS_OPTIONS: { value: LeadStatus; label: string }[] = [
-  { value: "new", label: "New" },
-  { value: "qualified", label: "Qualified" },
-  { value: "contacted", label: "Contacted" },
-  { value: "replied", label: "Replied" },
-  { value: "archived", label: "Archived" },
-];
-
+/** Give it key={lead.id}: the text boxes start from the lead once and are never reset while typing. */
 export function OutreachStudio({
   lead,
   onLeadUpdated,
   showFullPageLink = true,
+  peers,
 }: OutreachStudioProps) {
   const [channel, setChannel] = useState<OutreachChannel>(
     lead.recommended_channel || (lead.whatsapp_number ? "whatsapp" : "email")
@@ -63,6 +61,7 @@ export function OutreachStudio({
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [notesState, setNotesState] = useState("");
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [regeneratingTone, setRegeneratingTone] = useState<string | null>(null);
   const [enriching, setEnriching] = useState(false);
@@ -70,22 +69,10 @@ export function OutreachStudio({
   const [activeTouchIdx, setActiveTouchIdx] = useState<number>(0);
 
   useEffect(() => {
-    setChannel(lead.recommended_channel || (lead.whatsapp_number ? "whatsapp" : "email"));
-    setContactName(lead.contact_name || "");
-    setEmail(lead.email || "");
-    setPhone(lead.phone || "");
-    setNotes(lead.notes || "");
-    setEmailSubject(lead.personalized_email_subject || "");
-    setEmailBody(lead.personalized_email_body || "");
-    setWaMessage(lead.personalized_whatsapp || "");
-    setSavedFlag(false);
-    setActionFeedback(null);
-    setActiveTouchIdx(0);
-
     fetchLeadSequence(lead.id)
       .then((res) => setSequence(res.sequence || []))
       .catch(() => setSequence([]));
-  }, [lead]);
+  }, [lead.id]);
 
   const normalizedWaDigits = (lead.whatsapp_number || phone.replace(/\D/g, "")).replace(/\D/g, "");
   const mapUrl =
@@ -131,11 +118,11 @@ export function OutreachStudio({
       setWaMessage(updated.personalized_whatsapp || "");
       setActionFeedback(
         updated.email
-          ? `Deep scan complete — verified ${updated.email} & refreshed score (${updated.lead_score}/100).`
-          : `Deep scan complete — refreshed signals & score (${updated.lead_score}/100).`
+          ? `Checked again. Email: ${updated.email}. Score: ${updated.lead_score} of 100.`
+          : `Checked again. No public email found. Score: ${updated.lead_score} of 100.`
       );
-    } catch {
-      setActionFeedback("Could not reach that business website right now.");
+    } catch (err) {
+      setActionFeedback(err instanceof Error ? err.message : "Could not check that website right now. Please try again.");
     } finally {
       setEnriching(false);
     }
@@ -156,9 +143,23 @@ export function OutreachStudio({
     }
   }
 
-  async function handleStatusChange(nextStatus: LeadStatus) {
-    const updated = await patchLead(lead.id, { status: nextStatus });
-    onLeadUpdated(updated);
+  /** Saves one thing without resetting text the customer is still typing. */
+  async function saveField(updates: Parameters<typeof patchLead>[1]) {
+    try {
+      onLeadUpdated(await patchLead(lead.id, updates));
+      return true;
+    } catch (err) {
+      setActionFeedback(err instanceof Error ? err.message : "Could not save. Please try again.");
+      return false;
+    }
+  }
+
+  const handleStatusChange = (status: LeadStatus) => saveField({ status });
+  const handleFollowUp = (follow_up_on: string) => saveField({ follow_up_on });
+
+  async function handleSaveNotes() {
+    setNotesState("Saving...");
+    setNotesState((await saveField({ notes })) ? "Notes saved." : "Notes were not saved. Please try again.");
   }
 
   async function handleRegenerateTone(tone: "consultative" | "casual" | "ultra_short") {
@@ -196,7 +197,7 @@ export function OutreachStudio({
       message: waMessage,
     });
     onLeadUpdated(updated);
-    setActionFeedback("WhatsApp opened. This business is marked as contacted.");
+    setActionFeedback(`WhatsApp opened. Follow-up set for ${updated.follow_up_on ? dayLabel(updated.follow_up_on) : "later"}.`);
   }
 
   async function handleLaunchEmail() {
@@ -216,7 +217,7 @@ export function OutreachStudio({
       message: emailBody,
     });
     onLeadUpdated(updated);
-    setActionFeedback("Your email app opened. This business is marked as contacted.");
+    setActionFeedback(`Your email app opened. Follow-up set for ${updated.follow_up_on ? dayLabel(updated.follow_up_on) : "later"}.`);
   }
 
   return (
@@ -243,19 +244,26 @@ export function OutreachStudio({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={lead.status}
               onChange={(e) => handleStatusChange(e.target.value as LeadStatus)}
               aria-label="Lead status"
               className="rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#111216] outline-none focus:border-emerald-600"
             >
-              {STATUS_OPTIONS.map((opt) => (
+              {STAGES.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  Status: {opt.label}
+                  Stage: {opt.label}
                 </option>
               ))}
             </select>
+            <Link
+              href={`/leads/${lead.id}/proposal`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-[13px] font-bold text-white hover:bg-emerald-800"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Make a proposal
+            </Link>
             {showFullPageLink ? (
               <Link
                 href={`/leads/${lead.id}`}
@@ -353,19 +361,9 @@ export function OutreachStudio({
         <p className="mt-2 text-[14px] leading-relaxed text-[#111216]">
           {lead.approach_strategy}
         </p>
-        {lead.signals && lead.signals.length > 0 ? (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {lead.signals.map((sig) => (
-              <span
-                key={sig}
-                className="rounded border border-emerald-200 bg-white px-2 py-0.5 text-[12px] text-[#4B4F5C]"
-              >
-                {sig}
-              </span>
-            ))}
-          </div>
-        ) : null}
       </div>
+
+      {lead.analysis ? <BusinessReport lead={lead} analysis={lead.analysis} peers={peers ?? lead.peers} /> : null}
 
       <div className="rounded-xl border border-[#E4E1D8] bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -385,7 +383,7 @@ export function OutreachStudio({
                 ) : (
                   <Radar className="h-3.5 w-3.5" />
                 )}
-                {enriching ? "Reading the website..." : "Look for more details"}
+                {enriching ? "Reading the website..." : "Check again"}
               </button>
             ) : null}
             <button
@@ -505,7 +503,7 @@ export function OutreachStudio({
                     : "border border-[#E4E1D8] bg-[#FAF9F5] text-[#4B4F5C] hover:text-[#111216]"
                 }`}
               >
-                {step.step.split(" · ")[0]}
+                {step.step}
               </button>
             ))}
           </div>
@@ -660,16 +658,64 @@ export function OutreachStudio({
       </div>
 
       <div className="rounded-xl border border-[#E4E1D8] bg-white p-4">
-        <span className="text-[12px] font-semibold text-[#4B4F5C]">
-          Notes
-        </span>
+        <h3 className="text-[15px] font-bold text-[#111216]">Follow-up and notes</h3>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {(
+            [
+              ["Tomorrow", 1],
+              ["In 3 days", 3],
+              ["In a week", 7],
+            ] as const
+          ).map(([label, days]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => handleFollowUp(localDay(days))}
+              aria-pressed={lead.follow_up_on === localDay(days)}
+              className={`min-h-11 rounded-lg border px-3 text-[14px] font-medium ${
+                lead.follow_up_on === localDay(days)
+                  ? "border-emerald-700 bg-emerald-50 text-emerald-800"
+                  : "border-[#E4E1D8] bg-[#FAF9F5] text-[#111216] hover:border-[#111216]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          <input
+            type="date"
+            aria-label="Follow-up date"
+            value={lead.follow_up_on ?? ""}
+            min={localDay()}
+            onChange={(e) => handleFollowUp(e.target.value)}
+            className="min-h-11 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-3 text-[16px] text-[#111216] outline-none focus:border-emerald-600 sm:text-[14px]"
+          />
+        </div>
+        <p className="mt-2 text-[13px] text-[#4B4F5C]">
+          {lead.follow_up_on ? (
+            <>
+              Reminder: {dayLabel(lead.follow_up_on)}.{" "}
+              <button type="button" onClick={() => handleFollowUp("")} className="py-1 font-semibold text-[#111216] underline">
+                Remove
+              </button>
+            </>
+          ) : (
+            "It will show on your Follow-ups page on the day you choose."
+          )}
+        </p>
         <textarea
           rows={2}
+          aria-label="Notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
+          onBlur={() => {
+            if (notes !== (lead.notes || "")) void handleSaveNotes();
+          }}
           placeholder="What they said, when to call again, who to ask for"
-          className="mt-2 w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-2.5 text-[14px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
+          className="mt-3 w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-2.5 text-[16px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white sm:text-[14px]"
         />
+        <p className="mt-1 text-[13px] text-[#5F6472]" role="status">
+          {notesState || "Notes save when you click away."}
+        </p>
 
         {lead.outreach_events && lead.outreach_events.length > 0 ? (
           <div className="mt-4 border-t border-[#ECE9E0] pt-3">

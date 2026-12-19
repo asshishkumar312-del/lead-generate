@@ -63,13 +63,13 @@ export function LeadMapCanvas({
       <div className="relative min-h-[460px] overflow-hidden rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] lg:col-span-8">
         <div className="relative z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#E4E1D8] bg-white px-4 py-2 text-[13px] text-[#4B4F5C]">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-700" /> 75 or more
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-700" /> 60 or more
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-700" /> 55 to 74
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-700" /> 40 to 59
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-600" /> Under 55
+            <span className="h-2.5 w-2.5 rounded-full bg-slate-600" /> Under 40
           </span>
           <span>{geoLeads.length} businesses, placed by distance from each other</span>
         </div>
@@ -87,9 +87,9 @@ export function LeadMapCanvas({
             90 - (((lead.lat as number) - bounds.minLat) / bounds.latSpan) * 70;
           const isSelected = lead.id === selectedLeadId || lead.id === hoveredId;
           const pinColor =
-            lead.lead_score >= 75
+            lead.lead_score >= 60
               ? "bg-emerald-700 border-white text-white"
-              : lead.lead_score >= 55
+              : lead.lead_score >= 40
               ? "bg-amber-700 border-white text-white"
               : "bg-slate-600 border-white text-white";
 

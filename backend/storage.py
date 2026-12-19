@@ -33,7 +33,7 @@ if USE_BLOB:  # pragma: no cover - Vercel only
     from storage_blob import utc_now  # noqa: F401
 else:
     import threading
-    from datetime import timedelta
+    from datetime import date, timedelta
 
     from sqlalchemy import String, and_, case, create_engine, delete, event, func, insert, or_, select, update
     from sqlalchemy import text as text_unit
@@ -321,6 +321,7 @@ else:
             d[key] = d.get(key) or ""
         for key in ("crawled_at", "last_contacted_at", "created_at", "updated_at"):
             d[key] = _iso(d.get(key))
+        d["follow_up_on"] = d["follow_up_on"].isoformat() if d.get("follow_up_on") else None
         return d
 
     def _lead_values(item: dict[str, Any]) -> dict[str, Any]:
@@ -355,6 +356,7 @@ else:
             "source": item.get("source", "Public Business Directory") or "Public Business Directory",
             "crawled_at": _to_dt(item.get("crawled_at")) or _now(),
             "last_contacted_at": _to_dt(item.get("last_contacted_at")),
+            "site_audit": item.get("site_audit") or None,
         }
 
     def insert_leads(items: list[dict[str, Any]]) -> None:
@@ -431,8 +433,29 @@ else:
         "personalized_whatsapp",
     }
 
-    def update_lead(lead_id: str, updates: dict[str, Any]) -> Optional[dict[str, Any]]:
+    # What a fresh look at the website may change. Never from the visitor's own request.
+    _LEAD_CHECKED = {
+        "website",
+        "whatsapp_number",
+        "instagram",
+        "linkedin",
+        "facebook",
+        "lead_score",
+        "signals",
+        "approach_strategy",
+        "recommended_channel",
+        "site_audit",
+    }
+
+    def update_lead(
+        lead_id: str, updates: dict[str, Any], *, checked: Optional[dict[str, Any]] = None
+    ) -> Optional[dict[str, Any]]:
         clean = {k: v for k, v in updates.items() if k in _LEAD_EDITABLE and v is not None}
+        clean.update({k: v for k, v in (checked or {}).items() if k in _LEAD_CHECKED})
+        if "follow_up_on" in updates:  # an empty date clears the reminder
+            clean["follow_up_on"] = date.fromisoformat(updates["follow_up_on"]) if updates["follow_up_on"] else None
+        elif clean.get("status") in ("won", "archived"):
+            clean["follow_up_on"] = None
         if clean:
             with engine.begin() as conn:
                 conn.execute(
@@ -474,7 +497,15 @@ else:
                 update(leads)
                 .where(leads.c.id == pk)
                 .values(
-                    status=case((leads.c.status == "replied", "replied"), else_="contacted"),
+                    status=case(
+                        (leads.c.status.in_(("replied", "proposal", "won")), leads.c.status), else_="contacted"
+                    ),
+                    # Remind in 3 days, unless the customer already chose a date that is still ahead.
+                    follow_up_on=case(
+                        (leads.c.status == "won", None),
+                        (leads.c.follow_up_on > now.date(), leads.c.follow_up_on),
+                        else_=now.date() + timedelta(days=3),
+                    ),
                     last_contacted_at=now,
                     updated_at=now,
                 )
@@ -503,9 +534,80 @@ else:
             return 0
         with engine.begin() as conn:
             res = conn.execute(
-                update(leads).where(leads.c.public_id.in_(lead_ids)).values(status=status, updated_at=_now())
+                update(leads)
+                .where(leads.c.public_id.in_(lead_ids))
+                .values(
+                    status=status,
+                    updated_at=_now(),
+                    **({"follow_up_on": None} if status in ("won", "archived") else {}),
+                )
             )
             return int(res.rowcount or 0)
+
+    def _own_leads():  # type: ignore[no-untyped-def]
+        return leads.join(search_runs, search_runs.c.id == leads.c.run_id).join(
+            users, users.c.id == search_runs.c.user_id
+        )
+
+    def follow_ups_due(user_id: str) -> int:
+        with engine.connect() as conn:
+            return int(
+                conn.execute(
+                    select(func.count())
+                    .select_from(_own_leads())
+                    .where(and_(users.c.public_id == user_id, leads.c.follow_up_on <= _now().date()))
+                ).scalar()
+                or 0
+            )
+
+    def get_pipeline(user_id: str) -> dict[str, Any]:
+        """The account's leads by stage, everything to follow up, and messages opened lately."""
+        mine = users.c.public_id == user_id
+        with engine.connect() as conn:
+            counts = dict(
+                conn.execute(
+                    select(leads.c.status, func.count()).select_from(_own_leads()).where(mine).group_by(leads.c.status)
+                ).all()
+            )
+            rows = conn.execute(
+                select(
+                    leads.c.public_id.label("id"),
+                    search_runs.c.public_id.label("run_id"),
+                    leads.c.business_name,
+                    leads.c.sub_category,
+                    leads.c.category,
+                    leads.c.city,
+                    leads.c.phone,
+                    leads.c.email,
+                    leads.c.status,
+                    leads.c.notes,
+                    leads.c.follow_up_on,
+                    leads.c.last_contacted_at,
+                )
+                .select_from(_own_leads())
+                .where(and_(mine, leads.c.follow_up_on.is_not(None)))
+                .order_by(leads.c.follow_up_on.asc(), leads.c.business_name.asc())
+                .limit(300)
+            ).mappings().all()
+            messages = conn.execute(
+                select(func.count(), func.count(func.distinct(outreach_events.c.lead_id)))
+                .select_from(_own_leads().join(outreach_events, outreach_events.c.lead_id == leads.c.id))
+                .where(and_(mine, outreach_events.c.created_at >= _now() - timedelta(days=30)))
+            ).one()
+        return {
+            "counts": {k: int(v) for k, v in counts.items()},
+            "follow_ups": [
+                {
+                    **dict(r),
+                    "notes": r["notes"] or "",
+                    "follow_up_on": r["follow_up_on"].isoformat(),
+                    "last_contacted_at": _iso(r["last_contacted_at"]),
+                }
+                for r in rows
+            ],
+            "messages_30d": int(messages[0]),
+            "businesses_messaged_30d": int(messages[1]),
+        }
 
     def get_usage_stats() -> dict[str, int]:
         with engine.connect() as conn:

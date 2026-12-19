@@ -28,7 +28,7 @@ export const GLOBE_NODES: GlobeCityNode[] = [
     dial: "+1",
     sampleBiz: "Juniper Table",
     sampleEmail: "+1 512-555-0101",
-    sampleScore: 86,
+    sampleScore: 69,
   },
   {
     id: "london",

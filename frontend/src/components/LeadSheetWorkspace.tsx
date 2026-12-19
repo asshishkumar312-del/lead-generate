@@ -17,6 +17,7 @@ import {
   MessageCircle,
   Phone,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Table2,
   X,
@@ -31,6 +32,7 @@ import {
   patchLead,
 } from "@/lib/api";
 import { runTitle } from "@/lib/searchOptions";
+import { GOOD_SCORE, STAGES, dayLabel, localDay, scoreChip, stageOf } from "@/lib/stages";
 import type { CrawlRunDetail, LeadRecord, LeadStatus, UserAccount } from "@/lib/types";
 import { LeadMapCanvas } from "./LeadMapCanvas";
 import { OutreachStudio } from "./OutreachStudio";
@@ -44,26 +46,27 @@ type FilterMode = "all" | "has_email" | "whatsapp" | "no_website" | "hot" | "con
 type SortField = "score" | "name";
 type ViewMode = "table" | "kanban" | "map";
 
-const STATUS_STYLE: Record<LeadStatus, string> = {
-  new: "bg-[#F3F1EA] text-[#111216] border border-[#E4E1D8]",
-  qualified: "bg-blue-50 text-blue-800 border border-blue-200",
-  contacted: "bg-amber-50 text-amber-800 border border-amber-200",
-  replied: "bg-emerald-100 text-emerald-800 border border-emerald-200",
-  archived: "bg-gray-100 text-gray-500 border border-gray-200",
-};
-
-const KANBAN_COLUMNS: { status: LeadStatus; title: string; dot: string }[] = [
-  { status: "new", title: "New Leads", dot: "bg-slate-400" },
-  { status: "qualified", title: "Qualified", dot: "bg-blue-600" },
-  { status: "contacted", title: "Contacted", dot: "bg-amber-500" },
-  { status: "replied", title: "Replied / Interested", dot: "bg-emerald-700" },
-];
+const WORKED_ON: LeadStatus[] = ["contacted", "replied", "proposal", "won"];
 
 export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
   const [run, setRun] = useState<CrawlRunDetail>(initialRun);
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
   const [sortBy, setSortBy] = useState<SortField>("score");
+  const [moreFilters, setMoreFilters] = useState(false);
+  const [stage, setStage] = useState("");
+  const [area, setArea] = useState("");
+  const [problem, setProblem] = useState("");
+  const [reach, setReach] = useState("");
+  const [due, setDue] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const extraFilters = [stage, area, problem, reach, due].filter(Boolean).length;
+
+  function clearFilters() {
+    setSearch("");
+    setFilterMode("all");
+    for (const reset of [setStage, setArea, setProblem, setReach, setDue]) reset("");
+  }
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
@@ -109,7 +112,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
     const withPhone = run.leads.filter((l) => Boolean(l.phone)).length;
     const withWa = run.leads.filter((l) => Boolean(l.whatsapp_number)).length;
     const contacted = run.leads.filter(
-      (l) => l.status === "contacted" || l.status === "replied"
+      (l) => WORKED_ON.includes(l.status)
     ).length;
     const avgScore =
       total > 0
@@ -124,14 +127,21 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
       if (filterMode === "has_email" && !lead.email) return false;
       if (filterMode === "whatsapp" && !lead.whatsapp_number) return false;
       if (filterMode === "no_website" && lead.website) return false;
-      if (filterMode === "hot" && lead.lead_score < 75) return false;
+      if (filterMode === "hot" && lead.lead_score < GOOD_SCORE) return false;
       if (
         filterMode === "contacted" &&
-        lead.status !== "contacted" &&
-        lead.status !== "replied"
+        !WORKED_ON.includes(lead.status)
       ) {
         return false;
       }
+      if (stage && lead.status !== stage) return false;
+      if (area && lead.area !== area) return false;
+      if (problem && !lead.analysis?.problems.some((p) => p.key === problem)) return false;
+      if (reach === "phone" && !lead.phone) return false;
+      if (reach === "checked_email" && !lead.analysis?.contacts.email?.ok) return false;
+      if (reach === "both" && !(lead.phone && lead.email)) return false;
+      if (due === "due" && !(lead.follow_up_on && lead.follow_up_on <= localDay())) return false;
+      if (due === "set" && !lead.follow_up_on) return false;
       if (!q) return true;
       return (
         lead.business_name.toLowerCase().includes(q) ||
@@ -148,7 +158,62 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
       }
       return b.lead_score - a.lead_score;
     });
-  }, [run.leads, search, filterMode, sortBy]);
+  }, [run.leads, search, filterMode, sortBy, stage, area, problem, reach, due]);
+
+  // Only choices that exist in this list, with how many businesses each one has.
+  const filterFields = useMemo(() => {
+    const count = (pairs: [string, string][]) => {
+      const seen = new Map<string, { label: string; n: number }>();
+      for (const [value, label] of pairs) {
+        if (!value) continue;
+        const entry = seen.get(value);
+        seen.set(value, { label: entry?.label ?? label, n: (entry?.n ?? 0) + 1 });
+      }
+      return [...seen].sort((a, b) => b[1].n - a[1].n).map(([v, e]): [string, string] => [v, `${e.label} (${e.n})`]);
+    };
+    return [
+      {
+        label: "What to fix",
+        any: "Anything",
+        value: problem,
+        set: setProblem,
+        options: count(
+          run.leads.flatMap((l) =>
+            (l.analysis?.problems ?? []).map((p): [string, string] => [p.key, p.key === "old_footer" ? "Website looks out of date" : p.title])
+          )
+        ),
+      },
+      {
+        label: "Contact details",
+        any: "Any",
+        value: reach,
+        set: setReach,
+        options: [
+          ["phone", "Has a phone number"],
+          ["both", "Has phone and email"],
+          ["checked_email", "Email domain checked"],
+        ] as [string, string][],
+      },
+      { label: "Area", any: "All areas", value: area, set: setArea, options: count(run.leads.map((l) => [l.area, l.area])) },
+      {
+        label: "Stage",
+        any: "All stages",
+        value: stage,
+        set: setStage,
+        options: count(run.leads.map((l) => [l.status, stageOf(l.status).label])),
+      },
+      {
+        label: "Follow-up",
+        any: "Any",
+        value: due,
+        set: setDue,
+        options: [
+          ["due", "Due today or earlier"],
+          ["set", "Has a date"],
+        ] as [string, string][],
+      },
+    ];
+  }, [run.leads, problem, reach, area, stage, due]);
 
   function handleLeadUpdated(updated: LeadRecord) {
     setRun((prev) => ({
@@ -158,8 +223,12 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
   }
 
   async function handleQuickStatus(leadId: string, nextStatus: LeadStatus) {
-    const updated = await patchLead(leadId, { status: nextStatus });
-    handleLeadUpdated(updated);
+    setSaveError("");
+    try {
+      handleLeadUpdated(await patchLead(leadId, { status: nextStatus }));
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "The stage was not saved. Please try again.");
+    }
   }
 
   function toggleRowCheck(leadId: string) {
@@ -182,6 +251,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
   async function handleBulkStatus(status: LeadStatus) {
     if (checkedIds.length === 0) return;
     setBulkBusy(true);
+    setSaveError("");
     try {
       await bulkUpdateLeadStatus(checkedIds, status);
       const idSet = new Set(checkedIds);
@@ -190,6 +260,8 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
         leads: prev.leads.map((l) => (idSet.has(l.id) ? { ...l, status } : l)),
       }));
       setCheckedIds([]);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "The stages were not saved. Please try again.");
     } finally {
       setBulkBusy(false);
     }
@@ -331,6 +403,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search this list"
+              aria-label="Search this list"
               className="w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] py-1.5 pl-8 pr-3 text-[13px] text-[#111216] outline-none focus:border-emerald-600 focus:bg-white"
             />
           </div>
@@ -363,8 +436,17 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMoreFilters((v) => !v)}
+            aria-expanded={moreFilters}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1 text-[13px] font-medium text-[#111216] hover:border-[#111216]"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Filters{extraFilters ? ` (${extraFilters})` : ""}
+          </button>
+          <div className="inline-flex rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] p-0.5 max-sm:order-last">
             {(
               [
                 ["table", "Table", Table2],
@@ -406,6 +488,38 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           </button>
         </div>
       </div>
+      {moreFilters ? (
+        <div className="grid grid-cols-1 gap-3 border border-b-0 border-[#E4E1D8] bg-white px-4 py-4 min-[480px]:grid-cols-2 lg:grid-cols-5">
+          {filterFields.map((f) => (
+            <label key={f.label} className="block text-[13px] font-medium text-[#4B4F5C]">
+              {f.label}
+              <select
+                value={f.value}
+                onChange={(e) => f.set(e.target.value)}
+                className="mt-1 h-11 w-full rounded-lg border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 text-[16px] text-[#111216] outline-none focus:border-emerald-600 sm:text-[14px]"
+              >
+                <option value="">{f.any}</option>
+                {f.options.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <p className="text-[13px] text-[#4B4F5C] min-[480px]:col-span-2 lg:col-span-5">
+            Showing {filteredLeads.length} of {run.leads.length}.{" "}
+            <button type="button" onClick={clearFilters} className="py-1 font-semibold text-[#111216] underline">
+              Clear all filters
+            </button>
+          </p>
+        </div>
+      ) : null}
+      {saveError ? (
+        <p role="alert" className="border border-b-0 border-rose-200 bg-rose-50 px-4 py-2.5 text-[14px] text-rose-800">
+          {saveError}
+        </p>
+      ) : null}
         </>
       ) : null}
 
@@ -429,6 +543,14 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-semibold text-blue-800 hover:bg-blue-50"
             >
               Mark qualified
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkStatus("archived")}
+              className="rounded-lg border border-[#E4E1D8] bg-white px-2.5 py-1 font-semibold text-[#4B4F5C] hover:border-[#111216]"
+            >
+              Not interested
             </button>
             <button
               type="button"
@@ -463,18 +585,18 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           onSelectLead={(id) => setSelectedLeadId(id)}
         />
       ) : viewMode === "kanban" ? (
-        <div className="grid grid-cols-1 gap-4 rounded-b-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-4 md:grid-cols-2 lg:grid-cols-4">
-          {KANBAN_COLUMNS.map((col) => {
-            const colLeads = filteredLeads.filter((l) => l.status === col.status);
+        <div className="grid grid-cols-1 gap-4 rounded-b-2xl border border-[#E4E1D8] bg-[#FAF9F5] p-4 md:grid-cols-2 lg:grid-cols-3">
+          {STAGES.filter((s) => s.value !== "archived").map((col) => {
+            const colLeads = filteredLeads.filter((l) => l.status === col.value);
             return (
               <div
-                key={col.status}
+                key={col.value}
                 className="flex flex-col rounded-xl border border-[#E4E1D8] bg-white p-3"
               >
                 <div className="mb-3 flex items-center justify-between border-b border-[#ECE9E0] pb-2.5">
                   <span className="flex items-center gap-2 text-[14px] font-bold text-[#111216]">
                     <span className={`h-2 w-2 rounded-full ${col.dot}`} />
-                    {col.title}
+                    {col.label}
                   </span>
                   <span className="rounded-full bg-[#FAF9F5] px-2 py-0.5 text-[12px] font-semibold text-[#4B4F5C]">
                     {colLeads.length}
@@ -509,7 +631,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                           >
                             {lead.business_name}
                           </span>
-                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[12px] font-bold text-emerald-800">
+                          <span className={`rounded px-1.5 py-0.5 text-[12px] font-bold ${scoreChip(lead.lead_score)}`}>
                             {lead.lead_score}
                           </span>
                         </div>
@@ -554,11 +676,9 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                               aria-label={`Move ${lead.business_name}`}
                               className="rounded border border-[#E4E1D8] bg-white px-1.5 py-0.5 text-[12px] font-medium text-[#111216]"
                             >
-                              <option value="new">New</option>
-                              <option value="qualified">Qualified</option>
-                              <option value="contacted">Contacted</option>
-                              <option value="replied">Replied</option>
-                              <option value="archived">Archived</option>
+                              {STAGES.map((s) => (
+                                <option key={s.value} value={s.value}>{s.label}</option>
+                              ))}
                             </select>
                           )}
                         </div>
@@ -580,8 +700,17 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               <p className="mt-1 text-[14px] text-[#4B4F5C]">
                 {run.leads.length === 0
                   ? "No credits were used. Try a wider area or a more common business type."
-                  : "Clear the search box or choose All."}
+                  : "Remove a filter to see more."}
               </p>
+              {run.leads.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-[#D5D1C5] bg-white px-5 text-[14px] font-semibold text-[#111216] hover:border-[#111216]"
+                >
+                  Clear all filters
+                </button>
+              ) : null}
               {run.leads.length === 0 ? (
                 <Link
                   href={`/workspace?${new URLSearchParams({
@@ -599,7 +728,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
           ) : (
             <>
               {/* MOBILE CARD LIST (< md) */}
-              <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2 lg:hidden">
+              <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2 lg:grid-cols-3 xl:hidden">
                 {filteredLeads.map((lead) => {
                   const locked = Boolean(lead.locked);
                   return (
@@ -633,11 +762,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                           </div>
                         </div>
                         <span
-                          className={`shrink-0 rounded px-2 py-0.5 text-[12px] font-bold ${
-                            lead.lead_score >= 75
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-amber-100 text-amber-800"
-                          }`}
+                          className={`shrink-0 rounded px-2 py-0.5 text-[12px] font-bold ${scoreChip(lead.lead_score)}`}
                         >
                           {lead.lead_score}
                         </span>
@@ -665,6 +790,18 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                           </span>
                         ) : null}
                       </div>
+
+                      {!locked && lead.analysis?.problems.length ? (
+                        <p className="mt-2.5 text-[13.5px] text-[#4B4F5C]">
+                          {lead.analysis.problems[0].title}
+                          {lead.analysis.problems.length > 1 ? ` and ${lead.analysis.problems.length - 1} more` : ""}
+                        </p>
+                      ) : null}
+                      {lead.follow_up_on ? (
+                        <p className={`mt-1 text-[13px] font-medium ${lead.follow_up_on <= localDay() ? "text-rose-700" : "text-[#4B4F5C]"}`}>
+                          Follow up: {dayLabel(lead.follow_up_on)}
+                        </p>
+                      ) : null}
 
                       <div
                         className="mt-3 flex items-center justify-between gap-2 border-t border-[#ECE9E0] pt-3"
@@ -694,14 +831,12 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                               }
                               aria-label={`Status for ${lead.business_name}`}
                               className={`rounded-lg px-2.5 py-1.5 text-[12px] font-semibold outline-none ${
-                                STATUS_STYLE[lead.status]
+                                stageOf(lead.status).chip
                               }`}
                             >
-                              <option value="new">New</option>
-                              <option value="qualified">Qualified</option>
-                              <option value="contacted">Contacted</option>
-                              <option value="replied">Replied</option>
-                              <option value="archived">Archived</option>
+                              {STAGES.map((s) => (
+                                <option key={s.value} value={s.value}>{s.label}</option>
+                              ))}
                             </select>
                             <button
                               type="button"
@@ -720,7 +855,7 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               </div>
 
               {/* DESKTOP SPREADSHEET TABLE (>= md) */}
-              <div className="hidden overflow-x-auto lg:block">
+              <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full min-w-[1000px] border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-[#FAF9F5]">
                 <tr className="border-b border-[#E4E1D8] text-[12px] text-[#5F6472]">
@@ -734,12 +869,12 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                     />
                   </th>
                   <th className="px-3 py-3 font-semibold">Business</th>
-                  <th className="px-4 py-3 font-semibold">Owner</th>
+                  <th className="px-4 py-3 font-semibold">What to fix</th>
                   <th className="px-4 py-3 font-semibold">Phone</th>
                   <th className="px-4 py-3 font-semibold">Email and website</th>
-                  <th className="px-4 py-3 font-semibold">What to say</th>
+                  <th className="px-4 py-3 font-semibold">Follow-up</th>
                   <th className="px-4 py-3 font-semibold text-center">Score</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Stage</th>
                   <th className="px-4 py-3 font-semibold text-right">Message</th>
                 </tr>
               </thead>
@@ -791,6 +926,9 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                           {lead.sub_category ? `${lead.sub_category}, ` : ""}
                           {lead.area || lead.city}
                         </span>
+                        {!locked && lead.contact_name ? (
+                          <span className="basis-full">Ask for {lead.contact_name}</span>
+                        ) : null}
                         {locked && lead.signals?.[0] ? (
                           <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[12px] font-medium text-amber-800">
                             {lead.signals[0]}
@@ -799,15 +937,22 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5 align-top">
+                    <td className="min-w-[170px] max-w-[240px] px-4 py-3.5 align-top text-[13px] text-[#4B4F5C]">
                       {locked ? (
-                        <span className="select-none text-[13px] text-[#5F6472] blur-[4px]">
-                          Hidden contact
-                        </span>
-                      ) : lead.contact_name ? (
-                        <span className="font-medium text-[#111216]">{lead.contact_name}</span>
+                        <span className="select-none text-[#5F6472] blur-[4px]">Hidden on the free plan</span>
+                      ) : lead.analysis?.problems.length ? (
+                        <>
+                          {lead.analysis.problems[0].title}
+                          {lead.analysis.problems.length > 1 ? (
+                            <span className="block text-[12px] text-[#5F6472]">
+                              and {lead.analysis.problems.length - 1} more
+                            </span>
+                          ) : null}
+                        </>
+                      ) : lead.analysis?.website.state === "not_checked" ? (
+                        "Website not checked"
                       ) : (
-                        <span className="text-[13px] text-[#5F6472]">Not listed</span>
+                        "Nothing obvious"
                       )}
                     </td>
 
@@ -865,25 +1010,19 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                       </div>
                     </td>
 
-                    <td className="max-w-[260px] px-4 py-3.5 align-top">
-                      <p
-                        className={`line-clamp-2 text-[13px] leading-snug text-[#4B4F5C] ${
-                          locked ? "select-none blur-[4.5px]" : ""
-                        }`}
-                      >
-                        {lead.approach_strategy}
-                      </p>
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top text-[13px]">
+                      {lead.follow_up_on ? (
+                        <span className={lead.follow_up_on <= localDay() ? "font-semibold text-rose-700" : "text-[#111216]"}>
+                          {dayLabel(lead.follow_up_on)}
+                        </span>
+                      ) : (
+                        <span className="text-[#5F6472]">Not set</span>
+                      )}
                     </td>
 
                     <td className="px-4 py-3.5 align-top text-center">
                       <span
-                        className={`inline-flex items-center justify-center rounded px-2 py-0.5 text-[12px] font-semibold tabular-nums ${
-                          lead.lead_score >= 75
-                            ? "bg-emerald-100 text-emerald-800"
-                            : lead.lead_score >= 55
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-[#F3F1EA] text-[#4B4F5C]"
-                        }`}
+                        className={`inline-flex items-center justify-center rounded px-2 py-0.5 text-[12px] font-semibold tabular-nums ${scoreChip(lead.lead_score)}`}
                       >
                         {lead.lead_score}
                       </span>
@@ -906,14 +1045,12 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
                           }
                           aria-label={`Status for ${lead.business_name}`}
                           className={`rounded-md px-2 py-1 text-[12px] font-semibold outline-none ${
-                            STATUS_STYLE[lead.status]
+                            stageOf(lead.status).chip
                           }`}
                         >
-                          <option value="new">New</option>
-                          <option value="qualified">Qualified</option>
-                          <option value="contacted">Contacted</option>
-                          <option value="replied">Replied</option>
-                          <option value="archived">Archived</option>
+                          {STAGES.map((s) => (
+                            <option key={s.value} value={s.value}>{s.label}</option>
+                          ))}
                         </select>
                       )}
                     </td>
@@ -992,6 +1129,8 @@ export function LeadSheetWorkspace({ initialRun }: LeadSheetWorkspaceProps) {
               </div>
             </div>
             <OutreachStudio
+              key={selectedLead.id}
+              peers={run.peers}
               lead={selectedLead}
               onLeadUpdated={handleLeadUpdated}
               showFullPageLink

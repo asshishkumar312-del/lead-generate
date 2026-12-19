@@ -16,7 +16,10 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from analysis import audit_of, find_problems
 from phones import clean_phone
+
+STAGE_NAMES = {"proposal": "Proposal sent", "archived": "Not interested"}
 
 # key, heading, Excel column width
 CONTACT_COLUMNS = [
@@ -34,12 +37,15 @@ CONTACT_COLUMNS = [
     ("opening_hours", "Opening Hours", 24),
     ("lead_score", "Lead Score", 11),
     ("signals_text", "What We Noticed", 48),
+    ("offers_text", "What You Could Offer", 48),
     ("instagram", "Instagram", 28),
     ("facebook", "Facebook", 28),
     ("linkedin", "LinkedIn", 28),
     ("map_link", "Google Maps", 30),
     ("category", "Category", 22),
-    ("status", "Status", 12),
+    ("status", "Status", 16),
+    ("follow_up_on", "Follow Up On", 14),
+    ("checked_on", "Last Checked", 14),
     ("notes", "Notes", 30),
 ]
 MESSAGE_COLUMNS = [
@@ -78,7 +84,10 @@ def _row(lead: dict[str, Any]) -> dict[str, Any]:
     row["signals_text"] = "; ".join(_text(s) for s in (lead.get("signals") or []))
     if lead.get("lat") and lead.get("lon"):
         row["map_link"] = f"https://www.google.com/maps/search/?api=1&query={lead['lat']},{lead['lon']}"
-    row["status"] = row["status"].capitalize()
+    offers = [p["offer"] for p in find_problems(lead) if p["key"] != "unreachable"]
+    row["offers_text"] = "; ".join(dict.fromkeys(offers))
+    row["checked_on"] = _text(audit_of(lead).get("checked_at") or lead.get("crawled_at"))[:10]
+    row["status"] = STAGE_NAMES.get(row["status"], row["status"].capitalize())
     row["best_channel"] = _best_channel(row)
     row["lead_score"] = int(lead.get("lead_score") or 0)
     return row
@@ -137,9 +146,9 @@ def _write_sheet(ws, columns, rows: list[dict[str, Any]], wrap: set[str], height
                 cell.fill = ALT_FILL
             if key == "lead_score":
                 cell.alignment = Alignment(horizontal="center", vertical="center")
-                if value >= 75:
+                if value >= 60:
                     cell.fill = HIGH_FILL
-                elif value >= 55:
+                elif value >= 40:
                     cell.fill = MID_FILL
             if value and key in LINK_KEYS and str(value).startswith(("http://", "https://")) and len(value) < 2000:
                 cell.hyperlink, cell.font = value, LINK_FONT

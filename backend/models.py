@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
 
 FreshnessMode = Literal["fast_directory", "balanced_crawl", "deep_crawl"]
-LeadStatus = Literal["new", "qualified", "contacted", "replied", "archived"]
+LeadStatus = Literal["new", "qualified", "contacted", "replied", "proposal", "won", "archived"]
 OutreachChannel = Literal["whatsapp", "email"]
 PlanId = Literal["free_trial", "starter", "growth", "agency_scale"]
 
@@ -146,6 +147,20 @@ class LeadUpdateRequest(BaseModel):
     personalized_email_subject: Optional[str] = None
     personalized_email_body: Optional[str] = None
     personalized_whatsapp: Optional[str] = None
+    # "2026-12-24", or "" to remove the reminder.
+    follow_up_on: Optional[str] = None
+
+    @field_validator("follow_up_on")
+    @classmethod
+    def real_date(cls, v: Optional[str]) -> Optional[str]:
+        if v:
+            try:
+                day = date.fromisoformat(v)
+            except ValueError as exc:
+                raise ValueError("Please choose a valid date.") from exc
+            if not 2020 <= day.year <= 2100:
+                raise ValueError("Please choose a valid date.")
+        return v
 
 
 class OutreachLogRequest(BaseModel):

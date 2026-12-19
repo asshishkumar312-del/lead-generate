@@ -22,6 +22,8 @@ import type {
   LeadWatch,
   WatchFrequency,
   WatchList,
+  Pipeline,
+  ProposalDraft,
 } from "./types";
 
 const TOKEN_KEY = "vantage_auth_token";
@@ -274,12 +276,22 @@ export async function patchLead(
     personalized_email_subject: string;
     personalized_email_body: string;
     personalized_whatsapp: string;
+    /** "2026-12-24", or "" to remove the reminder. */
+    follow_up_on: string;
   }>
 ): Promise<LeadRecord> {
   return apiFetch<LeadRecord>(`/api/leads/${encodeURIComponent(leadId)}`, {
     method: "PATCH",
     body: JSON.stringify(updates),
   });
+}
+
+export async function fetchPipeline(): Promise<Pipeline> {
+  return apiFetch<Pipeline>("/api/pipeline");
+}
+
+export async function fetchProposal(leadId: string): Promise<ProposalDraft> {
+  return apiFetch<ProposalDraft>(`/api/leads/${encodeURIComponent(leadId)}/proposal`);
 }
 
 export async function logLeadOutreach(

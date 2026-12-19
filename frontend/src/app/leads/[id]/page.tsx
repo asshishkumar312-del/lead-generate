@@ -33,7 +33,7 @@ export default function LeadDetailPage() {
           <div className="paper-card rounded-2xl p-6">
             <div className="flex items-center gap-2 font-semibold text-rose-700">
               <AlertCircle className="h-5 w-5" />
-              Lead not found
+              We could not open this business
             </div>
             <p className="mt-2 text-[14px] text-[#4B4F5C]">{error}</p>
             <Link
@@ -41,13 +41,13 @@ export default function LeadDetailPage() {
               className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#111216] px-4 py-2 text-[14px] font-bold text-white"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Campaigns
+              Back to saved lists
             </Link>
           </div>
         ) : !lead ? (
           <div className="flex items-center justify-center py-24 text-[14px] text-[#4B4F5C]">
             <Loader2 className="mr-2 h-4 w-4 animate-spin text-emerald-600" />
-            Loading lead profile...
+            Opening this business...
           </div>
         ) : (
           <div>
@@ -68,8 +68,9 @@ export default function LeadDetailPage() {
 
             <div className="paper-card rounded-2xl p-6 sm:p-8">
               <OutreachStudio
+                key={lead.id}
                 lead={lead}
-                onLeadUpdated={(updated) => setLead(updated)}
+                onLeadUpdated={(updated) => setLead({ ...updated, peers: lead.peers })}
                 showFullPageLink={false}
               />
             </div>

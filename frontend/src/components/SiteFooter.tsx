@@ -11,7 +11,9 @@ const GROUPS: { id: string; title: string; links: { href: string; label: string;
     links: [
       { href: "/workspace", label: "Find leads" },
       { href: "/runs", label: "Saved lists" },
+      { href: "/follow-ups", label: "Follow-ups" },
       { href: "/watches", label: "Lead Watch" },
+      { href: "/features", label: "Features" },
       { href: "/pricing", label: "Pricing" },
       { href: "/account", label: "Account" },
     ],
@@ -39,7 +41,7 @@ const GROUPS: { id: string; title: string; links: { href: string; label: string;
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-[#E4E1D8] bg-[#FAF9F5]">
+    <footer className="print:hidden border-t border-[#E4E1D8] bg-[#FAF9F5]">
       <div className="mx-auto grid max-w-[1320px] grid-cols-2 gap-x-6 gap-y-9 px-4 py-10 sm:px-6 md:gap-10 md:py-12 [&>div:first-child]:col-span-2 md:[&>div:first-child]:col-span-1 md:grid-cols-[1.4fr_repeat(3,1fr)] lg:px-8">
         <div>
           <Link href="/" className="inline-flex items-center gap-2" aria-label="Toolyconvert Leads home">

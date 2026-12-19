@@ -24,7 +24,7 @@ import type { UserAccount } from "@/lib/types";
 import { CommandPalette } from "./CommandPalette";
 
 interface TopBarProps {
-  activeTab?: "home" | "workspace" | "runs" | "watches" | "pricing" | "detail" | "info";
+  activeTab?: "home" | "workspace" | "runs" | "followups" | "features" | "watches" | "pricing" | "detail" | "info";
   runCount?: number;
 }
 
@@ -73,6 +73,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
     { id: "home", label: "Home", href: "/" },
     { id: "workspace", label: "Find leads", href: "/workspace", icon: Radar },
     { id: "runs", label: "Saved lists", href: "/runs", icon: FolderKanban, badge: runCount },
+    { id: "followups", label: "Follow-ups", href: "/follow-ups", badge: user?.follow_ups_due ?? 0 },
     { id: "watches", label: "Lead Watch", href: "/watches", icon: BellRing, badge: user?.watch_new ?? 0 },
     { id: "pricing", label: "Pricing", href: "/pricing", icon: CreditCard },
   ] as const;
@@ -105,7 +106,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
                   <Link
                     key={item.id}
                     href={item.href}
-                    className={`${item.id === "home" ? "hidden xl:inline-flex" : "inline-flex"} items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-all lg:px-3 ${
+                    className={`${item.id === "home" ? "hidden xl:inline-flex" : "inline-flex"} items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-all xl:px-3 ${
                       isActive
                         ? "bg-[#111216] text-white"
                         : "text-[#4B4F5C] hover:bg-[#F3F1EA] hover:text-[#111216]"
@@ -146,7 +147,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
               <>
                 <Link
                   href="/account"
-                  className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/90 px-3 py-1 text-[13px] font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 lg:inline-flex"
+                  className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/90 px-3 py-1 text-[13px] font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 xl:inline-flex"
                 >
                   <Coins className="h-3.5 w-3.5 text-emerald-700" />
                   <span className="tabular-nums">
@@ -162,8 +163,8 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1.5 text-[12px] font-semibold text-[#111216] hover:border-[#111216]"
                 >
                   <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  <span className="text-[13px] lg:hidden">{user.credits_remaining}</span>
-                  <span className="hidden lg:inline">{user.name.split(" ")[0]}</span>
+                  <span className="text-[13px] xl:hidden">{user.credits_remaining}</span>
+                  <span className="hidden xl:inline">{user.name.split(" ")[0]}</span>
                 </Link>
               </>
             ) : (
@@ -186,7 +187,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
 
             <Link
               href="/workspace"
-              className={`hidden ${activeTab === "workspace" ? "" : "sm:inline-flex"} shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-800 sm:px-3.5 sm:text-[13px]`}
+              className={`hidden ${activeTab === "workspace" ? "" : user ? "sm:inline-flex" : "sm:inline-flex lg:hidden xl:inline-flex"} shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-800 sm:px-3.5 sm:text-[13px]`}
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>New search</span>
@@ -198,7 +199,7 @@ export function TopBar({ activeTab = "home", runCount }: TopBarProps) {
         {mobileMenuOpen ? (
           <div className="mx-auto mt-2 max-w-[1320px] rounded-2xl border border-[#E4E1D8] bg-white p-4 shadow-xl lg:hidden">
             <nav className="grid grid-cols-2 gap-2">
-              {[...navItems, { id: "info", label: "Help", href: "/help" } as const].map((item) => {
+              {[...navItems, { id: "features", label: "Features", href: "/features" } as const, { id: "info", label: "Help", href: "/help" } as const].map((item) => {
                 const isActive = activeTab === item.id;
                 return (
                   <Link

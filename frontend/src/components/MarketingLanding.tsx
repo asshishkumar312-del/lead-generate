@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { getSampleExportUrl } from "@/lib/api";
 import { CreditPacks } from "./CreditPacks";
+import { ProductTour } from "./ProductTour";
 import { HowItWorksVideoPlayer } from "./HowItWorksVideoPlayer";
 import { GLOBE_NODES, InteractiveGlobe3D } from "./InteractiveGlobe3D";
 import { SpotlightCard } from "./SpotlightCard";
@@ -64,7 +65,17 @@ const COMPARISON_ROWS = [
   [
     "Keeping the list in order",
     "Copy and paste into a spreadsheet",
-    "Table, board, map, CSV and Excel",
+    "Table, board and map, with CSV and Excel",
+  ],
+  [
+    "Knowing what to offer",
+    "Open every website and look for problems",
+    "Each website checked, with a service to offer",
+  ],
+  [
+    "Remembering to follow up",
+    "Notes in different places",
+    "Reminders for who is late and who is due today",
   ],
   [
     "Writing the first message",
@@ -123,7 +134,8 @@ export function MarketingLanding() {
             </h1>
 
             <p className="mt-5 max-w-xl text-[16px] leading-[1.65] text-[#4B4F5C] sm:text-[17px]">
-              Choose a business type and a city. You get a list with public phone numbers, emails and websites, and a message ready to send to each one.
+              Get their public phone numbers and emails, see what each one is missing, and write to them with a message
+              that fits.
             </p>
 
             {/* HERO QUICK-LAUNCH SEARCH BAR */}
@@ -195,7 +207,7 @@ export function MarketingLanding() {
             </form>
 
             <p className="mt-4 text-[15px] text-[#4B4F5C]">
-              Your first search is free and needs no account.
+              Your first search is free and needs no account. After that, credit packs start at $5, with no subscription.
             </p>
             <p className="mt-1 text-[15px] text-[#4B4F5C]">
               See a sample file first:{" "}
@@ -225,6 +237,17 @@ export function MarketingLanding() {
             />
           </motion.div>
         </div>
+      </section>
+
+      {/* THE REAL APP */}
+      <section className="mx-auto max-w-[1320px] px-4 pt-12 sm:px-6 sm:pt-16 lg:px-8">
+        <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
+          From finding a business to winning it
+        </h2>
+        <p className="mb-6 mt-2 max-w-2xl text-[16px] leading-relaxed text-[#4B4F5C]">
+          A map gives you names. This shows who needs your help, what to say, and who to call back.
+        </p>
+        <ProductTour />
       </section>
 
       {/* PLAIN-ENGLISH 3-STEP HOW IT WORKS FOR BUSINESS OWNERS */}
@@ -334,11 +357,11 @@ export function MarketingLanding() {
               <dl className="space-y-1.5 text-[14px]">
                 <div className="flex justify-between gap-3">
                   <dt>On the website</dt>
-                  <dd className="text-[#111216]">098765 43210</dd>
+                  <dd className="text-[#111216]">(512) 555-0147</dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt>In your list</dt>
-                  <dd className="font-semibold text-emerald-700">+91 98765 43210</dd>
+                  <dd className="font-semibold text-emerald-700">+1 512-555-0147</dd>
                 </div>
               </dl>
             </div>
@@ -352,7 +375,7 @@ export function MarketingLanding() {
               Work from a table, a board or a map
             </h3>
             <p className="mt-2 text-[15px] leading-relaxed text-[#4B4F5C]">
-              Mark each business as new, contacted or replied, filter the best ones, and download the list as CSV or Excel.
+              Move each business from new to won, add notes and a follow-up date, and download the list as CSV or Excel.
             </p>
             <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-semibold text-[#4B4F5C]">
               <span className="inline-flex items-center gap-1 rounded-md border border-[#E4E1D8] bg-[#FAF9F5] px-2.5 py-1">
@@ -463,7 +486,7 @@ export function MarketingLanding() {
       <section className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <div className="max-w-2xl">
           <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-[#111216] sm:text-[40px]">
-            What it saves you
+            Compared with doing it by hand
           </h2>
         </div>
 

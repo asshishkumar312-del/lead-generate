@@ -1,5 +1,5 @@
 export type FreshnessMode = "fast_directory" | "balanced_crawl" | "deep_crawl";
-export type LeadStatus = "new" | "qualified" | "contacted" | "replied" | "archived";
+export type LeadStatus = "new" | "qualified" | "contacted" | "replied" | "proposal" | "won" | "archived";
 export type OutreachChannel = "whatsapp" | "email";
 export type PlanId = "free_trial" | "credits" | "starter" | "growth" | "agency_scale";
 
@@ -25,6 +25,8 @@ export interface UserAccount {
   has_password?: boolean;
   /** New businesses found by Lead Watch since the user last looked. */
   watch_new?: number;
+  /** Reminders for today or earlier. */
+  follow_ups_due?: number;
 }
 
 export interface CategoryOption {
@@ -82,6 +84,79 @@ export interface OutreachEvent {
   created_at: string;
 }
 
+export interface LeadProblem {
+  key: string;
+  title: string;
+  why: string;
+  offer: string;
+  opener: string;
+  level: "big" | "small";
+}
+
+interface ContactCheck {
+  ok: boolean | null;
+  label: string;
+  source: string;
+}
+
+/** Worked out by backend/analysis.py from what the search saved. */
+export interface LeadAnalysis {
+  problems: LeadProblem[];
+  website: {
+    state: "none" | "unreachable" | "checked" | "not_checked";
+    checks: { ok: boolean; label: string }[];
+    platform: string;
+    checked_at: string | null;
+  };
+  contacts: { phone: ContactCheck | null; email: ContactCheck | null; checked_at: string | null };
+  score_parts: { label: string; points: number; group: "reach" | "need" }[];
+}
+
+/** Counts for a whole list, to compare one business with. */
+export interface PeerCounts {
+  total: number;
+  with_website: number;
+  with_email: number;
+  with_social: number;
+  sites_checked: number;
+  mobile_ready: number;
+  with_booking: number;
+}
+
+export interface FollowUp {
+  id: string;
+  run_id: string;
+  business_name: string;
+  sub_category: string;
+  category: string;
+  city: string;
+  phone: string;
+  email: string;
+  status: LeadStatus;
+  notes: string;
+  follow_up_on: string;
+  last_contacted_at: string | null;
+}
+
+export interface Pipeline {
+  counts: Partial<Record<LeadStatus, number>>;
+  follow_ups: FollowUp[];
+  messages_30d: number;
+  businesses_messaged_30d: number;
+}
+
+export interface ProposalDraft {
+  business_name: string;
+  contact_name: string;
+  address: string;
+  sender_name: string;
+  sender_company: string;
+  intro: string;
+  findings: { title: string; why: string }[];
+  work: { title: string; detail: string }[];
+  next_steps: string[];
+}
+
 export interface LeadRecord {
   id: string;
   run_id: string;
@@ -115,6 +190,10 @@ export interface LeadRecord {
   source: string;
   crawled_at: string;
   last_contacted_at: string | null;
+  follow_up_on?: string | null;
+  /** Missing on leads that are still hidden. */
+  analysis?: LeadAnalysis;
+  peers?: PeerCounts;
   locked?: boolean;
   has_email?: boolean;
   has_phone?: boolean;
@@ -162,6 +241,7 @@ export interface CrawlRunSummary {
 
 export interface CrawlRunDetail extends CrawlRunSummary {
   leads: LeadRecord[];
+  peers?: PeerCounts;
   unlocked_count?: number;
   locked_count?: number;
   viewer_plan?: string;

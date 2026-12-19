@@ -16,8 +16,10 @@ export const PACK_FEATURES = [
   "1 credit shows 1 business in full. Credits never expire",
   "Excel file with leads, messages and a summary, plus CSV",
   "Deep website scan for owner names, emails and WhatsApp links",
-  "Ready-to-send email and WhatsApp messages in 3 tones",
-  "Two follow-up messages, and a board to track replies",
+  "What each business is missing, and what you could offer",
+  "Email and WhatsApp messages in 3 tones, with two follow-ups",
+  "A proposal with your own logo and prices",
+  "Follow-up reminders and a board from new to won",
   "Skips businesses you already have, so every search brings new ones",
 ];
 
@@ -35,7 +37,8 @@ const FALLBACK: BillingInfo = {
     { id: "agency", label: "Agency", credits: 1500, blurb: "For teams running campaigns across many cities.", popular: false, prices: { INR: 999, USD: 25 } },
   ],
   currencies: ["USD", "INR"],
-  checkout_enabled: false,
+  // Until the server answers: buttons work, and the server has the last word when one is pressed.
+  checkout_enabled: true,
   test_mode: false,
   free_signup_credits: 25,
   free_unlocked_per_search: 5,
@@ -153,7 +156,7 @@ export function CreditPacks({
                 }`}
               >
                 {busy === pack.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                {info.checkout_enabled ? `Buy ${pack.label}` : "Payments open soon"}
+                {info.checkout_enabled ? `Buy ${pack.label}` : "Payments are paused"}
               </button>
             </div>
           );

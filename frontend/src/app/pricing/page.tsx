@@ -1,10 +1,20 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CreditPacks } from "@/components/CreditPacks";
 import { ShieldCheck } from "lucide-react";
 import { TopBar } from "@/components/TopBar";
+
+const CREDIT_RULES = [
+  ["1 credit", "One business in full, saved in your account."],
+  ["A search with no results", "Free. A search that fails is free too."],
+  ["Lead Watch", "1 credit for each new business, never more than the limit you set. A check that finds nothing is free."],
+  ["Messages, follow-ups, proposals", "No extra credits. The same goes for downloads and opening a business again."],
+  ["Expiry", "Credits never expire, and nothing renews by itself."],
+  ["Refunds", "A pack you have not used can be refunded in full within 7 days. A pack you have started using cannot."],
+];
 
 export default function PricingPage() {
   const router = useRouter();
@@ -39,6 +49,25 @@ export default function PricingPage() {
         <div className="mt-10">
           <CreditPacks onPurchased={() => router.push("/account")} />
         </div>
+
+        <section className="mx-auto mt-16 max-w-[900px]">
+          <h2 className="text-[26px] font-extrabold tracking-[-0.02em] text-[#111216]">How credits work</h2>
+          <dl className="mt-5 divide-y divide-[#E4E1D8] border-y border-[#E4E1D8]">
+            {CREDIT_RULES.map(([what, rule]) => (
+              <div key={what} className="grid gap-1 py-3.5 text-[15px] sm:grid-cols-[240px_1fr] sm:gap-6">
+                <dt className="font-semibold text-[#111216]">{what}</dt>
+                <dd className="text-[#4B4F5C]">{rule}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-4 text-[15px] text-[#4B4F5C]">
+            The full rules are in the{" "}
+            <Link href="/refunds" className="font-semibold text-emerald-800 underline underline-offset-2">
+              refund policy
+            </Link>
+            .
+          </p>
+        </section>
 
         <section className="paper-card mt-16 rounded-2xl p-6 sm:p-10">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">

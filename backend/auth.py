@@ -213,8 +213,12 @@ def redact_lead_dict(lead: dict[str, Any]) -> dict[str, Any]:
     strategy = lead.get("approach_strategy") or ""
     teaser = " ".join(strategy.split()[:6])
     return {
-        **lead,
+        **{k: v for k, v in lead.items() if k != "site_audit"},
         "locked": True,
+        # Older leads name the owner in a signal, and an exact spot on the map gives the business away.
+        "signals": [s for s in (lead.get("signals") or []) if not s.startswith("Decision-maker")],
+        "lat": round(lead["lat"], 2) if lead.get("lat") is not None else None,
+        "lon": round(lead["lon"], 2) if lead.get("lon") is not None else None,
         "has_email": bool(lead.get("email")),
         "has_phone": bool(lead.get("phone")),
         "has_whatsapp": bool(lead.get("whatsapp_number")),

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import math
 from collections import Counter
 import re
@@ -10,6 +11,8 @@ import uuid
 from typing import Any
 from urllib.parse import parse_qs, urljoin, urlparse
 
+import dns.exception
+import dns.resolver
 import httpx
 from bs4 import BeautifulSoup
 
@@ -27,6 +30,8 @@ from storage import (
     update_run_progress,
     utc_now,
 )
+
+log = logging.getLogger("leads.crawler")
 
 USER_AGENT = "ToolyconvertLeads/1.0 (+https://www.toolyconvert.com/contact; public business directory research)"
 
@@ -856,6 +861,49 @@ def _extract_wa_from_href(href: str) -> str:
     return ""
 
 
+def _meta(soup: BeautifulSoup, name: str) -> str:
+    tag = soup.find("meta", attrs={"name": re.compile(rf"^{name}$", re.I)})
+    return str(tag.get("content") or "").strip() if tag else ""
+
+
+def email_domain_accepts(email: str) -> bool | None:
+    """Does the part after the @ take mail at all? None when the lookup itself failed.
+    This does not prove that the person's own mailbox exists."""
+    resolver = dns.resolver.Resolver()
+    resolver.lifetime = 3.0
+    domain = email.rpartition("@")[2]
+    try:
+        return [str(r.exchange) for r in resolver.resolve(domain, "MX")] != ["."]
+    except dns.resolver.NXDOMAIN:
+        return False
+    except dns.resolver.NoAnswer:
+        try:
+            resolver.resolve(domain, "A")  # mail may go straight to the domain's own address
+            return True
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+            return False
+        except dns.exception.DNSException:
+            return None
+    except (dns.exception.DNSException, UnicodeError):
+        return None
+
+
+async def check_emails(leads: list[dict[str, Any]]) -> None:
+    """Looks each email domain up once and notes the answer next to the address."""
+    by_domain: dict[str, str] = {x["email"].rpartition("@")[2]: x["email"] for x in leads if x.get("email")}
+    lookups = {d: asyncio.create_task(asyncio.to_thread(email_domain_accepts, e)) for d, e in by_domain.items()}
+    if lookups:  # a slow name server must not hold the whole search up
+        await asyncio.wait(lookups.values(), timeout=10)
+    accepts = {d: task.result() if task.done() else None for d, task in lookups.items()}
+    for lead in leads:
+        audit = lead.setdefault("_site_audit", {})
+        if lead.get("email"):
+            audit["email"] = lead["email"]
+            audit["email_domain_ok"] = accepts[lead["email"].rpartition("@")[2]]
+        if lead.get("phone") and audit.get("phone_from"):
+            audit["phone"] = lead["phone"]
+
+
 def _parse_page_contacts(html: str, base_url: str) -> dict[str, Any]:
     soup = BeautifulSoup(html, "html.parser")
     emails: list[str] = []
@@ -923,6 +971,10 @@ def _parse_page_contacts(html: str, base_url: str) -> dict[str, Any]:
         "contact_links": list(dict.fromkeys(contact_links))[:3],
         "has_viewport": has_viewport,
         "has_booking": has_booking,
+        "has_title": bool(soup.title and soup.title.get_text(strip=True)),
+        "has_description": bool(_meta(soup, "description")),
+        "has_h1": bool(soup.find("h1")),
+        "noindex": "noindex" in _meta(soup, "robots").lower(),
         **tech_sigs,
     }
 
@@ -939,8 +991,11 @@ async def _enrich_website(
 
     async with sem:
         try:
+            began = time.monotonic()
             page = await fetch_html(client, url, timeout=7.0)
+            load_ms = int((time.monotonic() - began) * 1000)
             if page is None:
+                lead["_site_audit"] = {"unreachable": True, "checked_at": utc_now()}
                 return lead
 
             final_url, html = page
@@ -948,6 +1003,7 @@ async def _enrich_website(
             parsed = _parse_page_contacts(html, final_url)
 
             all_emails = list(parsed["emails"])
+            had_email, had_phone = bool(lead["email"]), bool(lead["phone"])
             if not lead["email"] and all_emails:
                 lead["email"] = _pick_best_email(all_emails)
             if not lead["phone"] and parsed["phones"]:
@@ -971,6 +1027,12 @@ async def _enrich_website(
                 "platform": parsed["platform"],
                 "has_marketing_pixel": parsed["has_marketing_pixel"],
                 "copyright_year": parsed["copyright_year"],
+                "has_title": parsed["has_title"],
+                "has_description": parsed["has_description"],
+                "has_h1": parsed["has_h1"],
+                "noindex": parsed["noindex"],
+                "load_ms": load_ms,
+                "checked_at": utc_now(),
             }
 
             if deep_subpages and (not lead["email"] or not lead["contact_name"] or not lead["whatsapp_number"]):
@@ -1006,6 +1068,10 @@ async def _enrich_website(
                     except Exception:
                         continue
 
+            if lead["email"] and not had_email:
+                audit["email_from"] = "website"
+            if lead["phone"] and not had_phone:
+                audit["phone_from"] = "website"
             lead["_site_audit"] = audit
         except Exception:
             pass
@@ -1026,6 +1092,11 @@ async def deep_enrich_single_lead(
     sem = asyncio.Semaphore(1)
     async with make_safe_client(user_agent=USER_AGENT) as web_client:
         updated = await _enrich_website(web_client, sem, {**lead}, deep_subpages=True)
+    before, fresh = lead.get("site_audit") or {}, updated.setdefault("_site_audit", {})
+    for field in ("email", "phone"):  # still the address or number we took from their site
+        if before.get(f"{field}_from") and before.get(field) == updated.get(field):
+            fresh.setdefault(f"{field}_from", before[f"{field}_from"])
+    await check_emails([updated])
     if updated.get("phone") and updated["phone"] != lead.get("phone"):
         geo = await geocode_location(lead.get("country") or "", lead.get("city") or "", "")
         finalize_contacts(updated, geo.country_code)
@@ -1176,6 +1247,14 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
         final_leads: list[dict[str, Any]] = []
         for lead in candidates:
             finalize_contacts(lead, geo.country_code)
+        await check_emails(candidates)
+        seen_phones: set[str] = set()
+        for lead in candidates:
+            # The same phone twice is the same business listed twice.
+            number = re.sub(r"\D", "", lead.get("phone") or "")
+            if number and number in seen_phones:
+                continue
+            seen_phones.add(number)
             if req.require_phone_or_email and not (lead.get("phone") or lead.get("email")):
                 continue
             if req.require_email and not lead.get("email"):
@@ -1209,13 +1288,14 @@ async def execute_crawl_run(run_id: str, req: CreateRunRequest) -> None:
             log_line=f"Completed: {len(final_leads)} leads saved ({with_email} emails, {with_phone} phones).",
             completed_at=utc_now(),
         )
-    except Exception as exc:
+    except Exception:
+        log.exception("search %s failed", run_id)
         update_run_progress(
             run_id,
             status="failed",
             progress_pct=100,
-            current_stage="Unexpected error",
-            error_message=str(exc),
-            log_line=f"Error: {exc}",
+            current_stage="Search stopped",
+            error_message="Something went wrong on our side, so no credits were used. Please try the search again.",
+            log_line="The search stopped early. No credits were used.",
             completed_at=utc_now(),
         )

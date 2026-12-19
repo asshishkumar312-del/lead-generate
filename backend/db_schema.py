@@ -21,6 +21,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     Column,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -182,11 +183,15 @@ leads = Table(
     Column("source", String(120), nullable=False, server_default="Public Business Directory"),
     Column("crawled_at", TS, nullable=False),
     Column("last_contacted_at", TS, nullable=True),
+    # What one look at the website found (see analysis.py), and the date to follow up.
+    Column("site_audit", JSON, nullable=True),
+    Column("follow_up_on", Date, nullable=True),
     Column("created_at", TS, nullable=False),
     Column("updated_at", TS, nullable=False),
     Index("uq_leads_public_id", "public_id", unique=True),
     Index("ix_leads_run_score", "run_id", "lead_score"),
     Index("ix_leads_business_name", "business_name"),
+    Index("ix_leads_follow_up", "follow_up_on"),
 )
 
 outreach_events = Table(

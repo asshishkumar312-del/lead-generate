@@ -268,9 +268,9 @@ export function HowItWorksVideoPlayer() {
                           <span className="text-right">Score</span>
                         </div>
                         {[
-                          ["Juniper Table", "+1 512-555-0101", "hello@juniper-table.example.com", "86"],
-                          ["Copper Kettle Kitchen", "+1 512-555-0102", "info@copperkettle.example.com", "81"],
-                          ["Harbor Street Pizza", "+1 512-555-0108", "Not listed", "64"],
+                          ["Copper Kettle Kitchen", "+1 512-555-0102", "info@copperkettle.example.com", "92"],
+                          ["Juniper Table", "+1 512-555-0101", "hello@juniper-table.example.com", "69"],
+                          ["Harbor Street Pizza", "+1 512-555-0108", "Not listed", "63"],
                         ].map((row, idx) => (
                           <motion.div
                             key={row[0]}

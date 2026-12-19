@@ -55,13 +55,14 @@ from models import (
     RegisterRequest,
     SelectPlanRequest,
 )
-from outreach import CATEGORY_CATALOG, generate_followup_sequence, regenerate_outreach_for_tone
+from outreach import CATEGORY_CATALOG, generate_followup_sequence, regenerate_outreach_for_tone, write_messages
 import billing
 import google_auth
 import mailer
 import places
 import ratelimit
 import signup_guard
+from analysis import analyse, peers, proposal
 import secrets
 from storage import (
     CODE_TTL_SECONDS,
@@ -72,6 +73,8 @@ from storage import (
     link_google,
     signups_today,
     create_watch,
+    follow_ups_due,
+    get_pipeline,
     delete_watch,
     get_run_request_payload,
     get_watch,
@@ -302,6 +305,7 @@ def _me(user: dict) -> dict[str, object]:
         "has_recovery_key": bool(user.get("recovery_key_hash")),
         "has_password": bool(user.get("password_hash")),
         "watch_new": unseen_watch_leads(user["id"]),
+        "follow_ups_due": follow_ups_due(user["id"]),
     }
 
 
@@ -570,7 +574,35 @@ async def get_run_detail(run_id: str, request: Request) -> dict[str, object]:
         raise HTTPException(status_code=404, detail="Run not found")
     viewer = _get_optional_user(request)
     _assert_run_access(run, viewer, request)
-    return redact_run_for_viewer(run, viewer)
+    seen = redact_run_for_viewer(run, viewer)
+    seen["leads"] = [x if x["locked"] else _public_lead(x) for x in seen["leads"]]
+    seen["peers"] = peers(run["leads"])
+    return seen
+
+
+def _public_lead(lead: dict) -> dict[str, object]:
+    """A lead as the page gets it: with the findings instead of the raw website check."""
+    return {**{k: v for k, v in lead.items() if k != "site_audit"}, "analysis": analyse(lead)}
+
+
+@app.get("/api/pipeline")
+async def pipeline(request: Request) -> dict[str, object]:
+    return get_pipeline(_require_user(request)["id"])
+
+
+@app.get("/api/leads/{lead_id}/proposal")
+async def lead_proposal(lead_id: str, request: Request) -> dict[str, object]:
+    lead = get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    _assert_lead_unlocked(lead, request)
+    ctx = lead.get("run_context") or {}
+    return proposal(
+        lead,
+        ctx.get("pitch_goal") or "Local digital growth",
+        ctx.get("sender_name") or "",
+        ctx.get("sender_company") or "",
+    )
 
 
 @app.get("/api/runs/{run_id}/stream")
@@ -639,7 +671,8 @@ async def get_lead_detail(lead_id: str, request: Request) -> dict[str, object]:
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
     _assert_lead_unlocked(lead, request)
-    return lead
+    run = get_run(lead["run_id"]) or {}
+    return {**_public_lead(lead), "peers": peers(run.get("leads") or [])}
 
 
 @app.patch("/api/leads/{lead_id}")
@@ -648,8 +681,7 @@ async def patch_lead(lead_id: str, payload: LeadUpdateRequest, request: Request)
     if not existing:
         raise HTTPException(status_code=404, detail="Lead not found")
     _assert_lead_unlocked(existing, request)
-    updated = update_lead(lead_id, payload.model_dump(exclude_none=True))
-    return updated  # type: ignore[return-value]
+    return _public_lead(update_lead(lead_id, payload.model_dump(exclude_none=True)) or existing)
 
 
 @app.post("/api/leads/{lead_id}/outreach")
@@ -665,7 +697,7 @@ async def record_outreach(lead_id: str, payload: OutreachLogRequest, request: Re
         subject=payload.subject or "",
         message=payload.message,
     )
-    return updated  # type: ignore[return-value]
+    return _public_lead(updated or existing)
 
 
 @app.post("/api/leads/{lead_id}/regenerate")
@@ -686,8 +718,7 @@ async def regenerate_lead_drafts(
         sender_name=ctx.get("sender_name") or NO_NAME,
         sender_company=ctx.get("sender_company") or NO_COMPANY,
     )
-    updated = update_lead(lead_id, drafts)
-    return updated  # type: ignore[return-value]
+    return _public_lead(update_lead(lead_id, drafts) or existing)
 
 
 @app.post("/api/leads/{lead_id}/enrich")
@@ -701,31 +732,20 @@ async def enrich_single_lead(lead_id: str, request: Request) -> dict[str, object
         raise HTTPException(status_code=402, detail="Deep website scan is included with any credit pack.")
     ratelimit.check("deep_scan", viewer["id"])
     ctx = existing.get("run_context") or {}
-    enriched = await deep_enrich_single_lead(
-        existing,
-        pitch_goal=ctx.get("pitch_goal") or "Local digital growth & direct lead capture",
-        sender_name=ctx.get("sender_name") or NO_NAME,
-        sender_company=ctx.get("sender_company") or NO_COMPANY,
-    )
-    # Persist updated contact + signals via update_lead and return hydrated record
-    update_payload = {
-        "contact_name": enriched.get("contact_name", ""),
-        "email": enriched.get("email", ""),
-        "phone": enriched.get("phone", ""),
-        "personalized_email_subject": enriched.get("personalized_email_subject", ""),
-        "personalized_email_body": enriched.get("personalized_email_body", ""),
-        "personalized_whatsapp": enriched.get("personalized_whatsapp", ""),
+    sender = {
+        "pitch_goal": ctx.get("pitch_goal") or "Local digital growth & direct lead capture",
+        "sender_name": ctx.get("sender_name") or NO_NAME,
+        "sender_company": ctx.get("sender_company") or NO_COMPANY,
     }
-    updated = update_lead(lead_id, update_payload)
-    if updated:
-        updated["signals"] = enriched.get("signals", updated.get("signals", []))
-        updated["lead_score"] = enriched.get("lead_score", updated.get("lead_score", 50))
-        updated["approach_strategy"] = enriched.get("approach_strategy", updated.get("approach_strategy", ""))
-        updated["instagram"] = enriched.get("instagram", updated.get("instagram", ""))
-        updated["linkedin"] = enriched.get("linkedin", updated.get("linkedin", ""))
-        updated["facebook"] = enriched.get("facebook", updated.get("facebook", ""))
-        updated["whatsapp_number"] = enriched.get("whatsapp_number", updated.get("whatsapp_number", ""))
-    return updated or existing
+    enriched = await deep_enrich_single_lead(existing, **sender)
+    keys = ["contact_name", "email", "phone"]
+    # Messages the customer has edited or restyled stay as they are.
+    drafts = ("personalized_email_subject", "personalized_email_body", "personalized_whatsapp")
+    untouched = write_messages(existing, tone="consultative", **sender)
+    if all(existing.get(k) == untouched[k] for k in drafts):
+        keys += drafts
+    updated = update_lead(lead_id, {k: enriched.get(k, "") for k in keys}, checked=enriched)
+    return _public_lead(updated or existing)
 
 
 @app.get("/api/leads/{lead_id}/sequence")
