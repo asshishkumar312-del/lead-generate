@@ -10,6 +10,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { GoogleButton } from "@/components/GoogleButton";
 import { loginUser, registerUser } from "@/lib/api";
 import { CreditPacks } from "./CreditPacks";
 import type { UserAccount } from "@/lib/types";
@@ -141,6 +142,10 @@ export function UpgradeModal({
               >
                 Log in
               </button>
+            </div>
+
+            <div className="-mt-5 mb-4">
+              <GoogleButton next="/workspace" />
             </div>
 
             <form onSubmit={handleInlineAuth} className="relative space-y-3">

@@ -73,10 +73,13 @@ users = Table(
     # the password without email; a new key replaces the old one.
     Column("recovery_key_hash", String(64), nullable=True),
     Column("recovery_key_created_at", TS, nullable=True),
+    # Google's permanent id for the person; their email address can change.
+    Column("google_sub", String(64), nullable=True),
     Column("created_at", TS, nullable=False),
     Column("updated_at", TS, nullable=False),
     Index("uq_users_public_id", "public_id", unique=True),
     Index("uq_users_email", "email", unique=True),
+    Index("uq_users_google_sub", "google_sub", unique=True),
     Index("ix_users_created", "created_at"),
 )
 

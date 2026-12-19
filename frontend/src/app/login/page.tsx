@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { GoogleButton } from "@/components/GoogleButton";
+import { safeNext } from "@/lib/safeNext";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CheckCircle2, Lock, Mail } from "lucide-react";
@@ -10,7 +12,7 @@ import { fetchAuthOptions, loginUser } from "@/lib/api";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("next") || "/workspace";
+  const nextUrl = safeNext(searchParams.get("next"));
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -81,6 +83,8 @@ function LoginForm() {
               {error}
             </div>
           ) : null}
+
+          <GoogleButton next={nextUrl} />
 
           <div className="mt-6 space-y-4">
             <div>

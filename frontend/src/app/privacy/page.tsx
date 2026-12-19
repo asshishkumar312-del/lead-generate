@@ -16,6 +16,10 @@ export default function PrivacyPage() {
       <ul>
         <li>Your name, business name and email address.</li>
         <li>Your password and recovery key, stored only in a scrambled form that we cannot read back.</li>
+        <li>
+          If you use Continue with Google: your name, email address and Google account ID. We use them only to sign you in.
+          We cannot see your Google password, emails, contacts or files.
+        </li>
         <li>Your searches, lists, notes, message drafts and Lead Watches.</li>
         <li>A log of actions such as sign-in, search and download, used to help you and to prevent misuse.</li>
       </ul>

@@ -41,6 +41,13 @@ class LoginRequest(BaseModel):
         return (v or "").strip().lower()
 
 
+class GoogleSignInRequest(BaseModel):
+    code: str = Field(..., min_length=10, max_length=1024)
+    verifier: str = Field(..., min_length=43, max_length=128, pattern=r"^[A-Za-z0-9_.~-]+$")
+    nonce: str = Field(..., min_length=20, max_length=128)
+    confirm: bool = False  # confirming the email of the account already signed in
+
+
 class SelectPlanRequest(BaseModel):
     plan: PlanId
     billing_cycle: Literal["monthly", "annual"] = "annual"

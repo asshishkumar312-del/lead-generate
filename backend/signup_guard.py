@@ -3,7 +3,8 @@
 Checks the address without sending anything: known throwaway inboxes, mistyped
 providers, domains that cannot receive mail, and the same inbox written in another
 way (jo.hn+2@gmail.com is john@gmail.com). Whether the person owns the inbox can
-only be proved with an emailed code (REQUIRE_EMAIL_VERIFICATION, needs a mail service).
+only be proved by Google sign-in (google_auth.py) or an emailed code. REQUIRE_EMAIL_VERIFICATION=1
+keeps free credits locked until one of them has.
 
 EMAIL_DNS_CHECK=0 skips the domain lookup (tests, offline work).
 """
@@ -85,6 +86,10 @@ def _domain_problem(domain: str) -> str:
             return ""
     except dns.exception.DNSException:
         return ""  # our lookup failed: never turn a real person away for that
+
+
+def is_throwaway(email: str) -> bool:
+    return _is_throwaway(email.strip().lower().partition("@")[2])
 
 
 def email_problem(email: str) -> str:

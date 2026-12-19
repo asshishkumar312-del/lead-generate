@@ -485,12 +485,33 @@ export async function verifyEmail(code: string): Promise<UserAccount> {
 
 // ---------------------------------------------------------------- recovery without email
 
-export async function fetchAuthOptions(): Promise<{ email_codes: boolean }> {
+export interface AuthOptions {
+  email_codes: boolean;
+  /** Empty when Google sign-in is switched off. */
+  google_client_id?: string;
+  google_redirect_uri?: string;
+}
+
+export async function fetchAuthOptions(): Promise<AuthOptions> {
   try {
-    return await apiFetch<{ email_codes: boolean }>("/api/auth/options");
+    return await apiFetch<AuthOptions>("/api/auth/options");
   } catch {
     return { email_codes: false };
   }
+}
+
+export async function signInWithGoogle(payload: {
+  code: string;
+  verifier: string;
+  nonce: string;
+  confirm: boolean;
+}): Promise<{ user: UserAccount; created: boolean; password_removed: boolean }> {
+  const res = await apiFetch<{ token: string; user: UserAccount; created: boolean; password_removed: boolean }>(
+    "/api/auth/google",
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+  setAuthSession(res.token, res.user);
+  return res;
 }
 
 export async function recoverWithKey(

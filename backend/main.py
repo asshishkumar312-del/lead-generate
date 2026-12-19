@@ -44,6 +44,7 @@ from models import (
     FailedPaymentRequest,
     VerifyPaymentRequest,
     GeocodePreviewRequest,
+    GoogleSignInRequest,
     GeocodePreviewResponse,
     NearbyCityRequest,
     PlaceSuggestRequest,
@@ -56,6 +57,7 @@ from models import (
 )
 from outreach import CATEGORY_CATALOG, generate_followup_sequence, regenerate_outreach_for_tone
 import billing
+import google_auth
 import mailer
 import places
 import ratelimit
@@ -67,6 +69,7 @@ from storage import (
     count_active_watches,
     credits_on_hold,
     has_same_inbox,
+    link_google,
     signups_today,
     create_watch,
     delete_watch,
@@ -112,6 +115,7 @@ from storage import (
     get_run,
     get_usage_stats,
     get_user_by_email,
+    get_user_by_google,
     get_user_by_id,
     grant_user_credits,
     init_db,
@@ -296,6 +300,7 @@ def _me(user: dict) -> dict[str, object]:
         "is_admin": is_admin(user),
         "email_verified": bool(user.get("email_verified_at")),
         "has_recovery_key": bool(user.get("recovery_key_hash")),
+        "has_password": bool(user.get("password_hash")),
         "watch_new": unseen_watch_leads(user["id"]),
     }
 
@@ -452,14 +457,18 @@ async def start_run(
     else:
         if (
             os.getenv("REQUIRE_EMAIL_VERIFICATION") == "1"
-            and mailer.available()
+            and (mailer.available() or google_auth.available())
             and user.get("plan") == "free_trial"
             and not user.get("email_verified_at")
         ):
+            how = (
+                "enter the 6-digit code we emailed you."
+                if mailer.available()
+                else "press Confirm with Google at the top of this page."
+            )
             raise HTTPException(
                 status_code=403,
-                detail="Please confirm your email first: enter the 6-digit code we emailed you. "
-                "This keeps free credits for real people.",
+                detail=f"Please confirm your email first: {how} This keeps free credits for real people.",
             )
         remaining = int(user.get("credits_total", 0)) - int(user.get("credits_used", 0))
         on_hold = credits_on_hold(user["id"]) if remaining > 0 else 0
@@ -1010,9 +1019,81 @@ async def reset_password(payload: PasswordResetRequest, request: Request) -> dic
 
 
 @app.get("/api/auth/options")
-async def auth_options() -> dict[str, bool]:
-    """Tells the pages which recovery options exist right now."""
-    return {"email_codes": mailer.available()}
+async def auth_options() -> dict[str, object]:
+    """Tells the pages which ways to sign in and recover exist right now."""
+    on = google_auth.available()
+    return {
+        "email_codes": mailer.available(),
+        "google_client_id": google_auth.client_id() if on else "",
+        "google_redirect_uri": google_auth.redirect_uri() if on else "",
+    }
+
+
+@app.post("/api/auth/google")
+async def google_sign_in(payload: GoogleSignInRequest, request: Request) -> dict[str, object]:
+    """Signs in, signs up, or confirms the email of the account that is already signed in."""
+    ip = _client_ip(request)
+    ratelimit.check("login", ip)
+    if not google_auth.available():
+        raise HTTPException(status_code=503, detail="Google sign-in is switched off. Please use your email and password.")
+    current = _get_optional_user(request)
+    try:
+        person = await google_auth.sign_in(payload.code, payload.verifier, payload.nonce)
+    except google_auth.GoogleError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    if payload.confirm and current and current["email"] != person["email"]:
+        raise HTTPException(status_code=409, detail=f"Please choose the Google account for {current['email']}.")
+    user = get_user_by_google(person["sub"]) or get_user_by_email(person["email"])
+    created = password_removed = False
+    if not user:
+        if signup_guard.is_throwaway(person["email"]):
+            raise HTTPException(status_code=422, detail=signup_guard.THROWAWAY)
+        if has_same_inbox(person["email"]):
+            raise HTTPException(
+                status_code=409,
+                detail="You already have an account with another spelling of this email. Please log in with your password.",
+            )
+        user_id = str(uuid.uuid4())
+        create_user(
+            {
+                "id": user_id,
+                "name": person["name"][:80],
+                "company": "Independent",
+                "email": person["email"],
+                "password_hash": "",  # no password can match an empty one
+                "plan": "free_trial",
+                "credits_total": PLAN_CONFIGS["free_trial"]["credits"],
+                "credits_used": 0,
+                "billing_status": "trial",
+            }
+        )
+        link_google(user_id, person["sub"], drop_password=False)
+        log_activity("signup", user_id=user_id, ip_hash=hash_ip(ip), detail={"method": "google"})
+        created = True
+    else:
+        user_id = user["id"]
+        if user.get("status") == "suspended":
+            raise HTTPException(
+                status_code=403,
+                detail="This account is suspended. Contact support@toolyconvert.com if you think this is a mistake.",
+            )
+        if user.get("google_sub") and user["google_sub"] != person["sub"]:
+            raise HTTPException(
+                status_code=409,
+                detail="This account is linked to a different Google account. Contact support@toolyconvert.com.",
+            )
+        if not user.get("google_sub"):
+            # Someone else may have opened this account with an address that was not theirs. Their
+            # password stops working, unless the person is signed in to it right now.
+            own = bool(current and current["id"] == user_id)
+            password_removed = not user.get("email_verified_at") and bool(user.get("password_hash")) and not own
+            link_google(user_id, person["sub"], drop_password=password_removed)
+    record_login(user_id)
+    log_activity("login", user_id=user_id, ip_hash=hash_ip(ip), detail={"method": "google"})
+    user = get_user_by_id(user_id)
+    assert user
+    return {"token": _token(user), "user": _me(user), "created": created, "password_removed": password_removed}
 
 
 @app.post("/api/auth/password/recover")

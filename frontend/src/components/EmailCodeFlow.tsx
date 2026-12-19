@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { safeNext } from "@/lib/safeNext";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, KeyRound, Lock, Mail } from "lucide-react";
@@ -13,7 +14,7 @@ const input =
 export function EmailCodeFlow({ mode }: { mode: "login" | "reset" }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("next") || "/workspace";
+  const nextUrl = safeNext(searchParams.get("next"));
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");

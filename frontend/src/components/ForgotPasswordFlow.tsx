@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { safeNext } from "@/lib/safeNext";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowRight, KeyRound, Lock, Mail } from "lucide-react";
@@ -22,7 +23,7 @@ const icon = "pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y
 export function ForgotPasswordFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("next") || "/workspace";
+  const nextUrl = safeNext(searchParams.get("next"));
   const [emailCodes, setEmailCodes] = useState(false);
   const [method, setMethod] = useState<Method>("key");
   const [email, setEmail] = useState("");

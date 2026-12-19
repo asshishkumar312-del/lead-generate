@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { MailCheck } from "lucide-react";
+import { GoogleButton } from "@/components/GoogleButton";
 import { fetchAuthOptions, fetchCurrentUser, requestEmailCode, verifyEmail } from "@/lib/api";
 import type { UserAccount } from "@/lib/types";
 
@@ -12,11 +13,12 @@ export function EmailVerifyBanner() {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [codes, setCodes] = useState(false);
 
   useEffect(() => {
-    // Only when email sending is switched on; otherwise there is no code to enter.
     fetchAuthOptions().then((o) => {
-      if (!o.email_codes) return;
+      if (!o.email_codes && !o.google_client_id) return; // no way to confirm right now
+      setCodes(o.email_codes);
       fetchCurrentUser()
         .then(setUser)
         .catch(() => setUser(null));
@@ -35,6 +37,20 @@ export function EmailVerifyBanner() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (!codes) {
+    return (
+      <div className="mx-auto mt-4 w-full max-w-[1120px] px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <MailCheck className="h-5 w-5 shrink-0 text-amber-700" />
+          <p className="min-w-[220px] flex-1 text-[14px] text-[#111216]">
+            <b>Confirm your email</b> to use your free credits. Choose the Google account for {user.email}.
+          </p>
+          <GoogleButton next="/workspace" confirm={user.email} />
+        </div>
+      </div>
+    );
   }
 
   return (

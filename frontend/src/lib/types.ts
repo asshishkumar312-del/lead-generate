@@ -21,6 +21,8 @@ export interface UserAccount {
   is_admin?: boolean;
   email_verified?: boolean;
   has_recovery_key?: boolean;
+  /** False for accounts that only sign in with Google. */
+  has_password?: boolean;
   /** New businesses found by Lead Watch since the user last looked. */
   watch_new?: number;
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { GoogleButton } from "@/components/GoogleButton";
+import { safeNext } from "@/lib/safeNext";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import {
@@ -17,7 +19,7 @@ import { RecoveryKeyPanel } from "@/components/RecoveryKeyPanel";
 function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("next") || "/workspace";
+  const nextUrl = safeNext(searchParams.get("next"));
 
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
@@ -114,6 +116,8 @@ function RegisterForm() {
               {error}
             </div>
           ) : null}
+
+          <GoogleButton next={nextUrl} />
 
           <div className="mt-5 space-y-3.5">
             <div>

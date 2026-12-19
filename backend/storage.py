@@ -570,6 +570,23 @@ else:
         with engine.connect() as conn:
             return _user_dict(conn.execute(_user_select().where(users.c.email == norm)).mappings().first())
 
+    def get_user_by_google(sub: str) -> Optional[dict[str, Any]]:
+        with engine.connect() as conn:
+            return _user_dict(conn.execute(_user_select().where(users.c.google_sub == sub)).mappings().first())
+
+    def link_google(user_id: str, sub: str, *, drop_password: bool) -> None:
+        """Google proved the address. drop_password also signs out every device: whoever set that
+        password never proved the inbox was theirs."""
+        values: dict[str, Any] = {
+            "google_sub": sub,
+            "email_verified_at": func.coalesce(users.c.email_verified_at, _now()),
+            "updated_at": _now(),
+        }
+        if drop_password:
+            values |= {"password_hash": "", "recovery_key_hash": None, "recovery_key_created_at": None, "auth_version": users.c.auth_version + 1}
+        with engine.begin() as conn:
+            conn.execute(update(users).where(users.c.public_id == user_id).values(**values))
+
     def has_same_inbox(email: str) -> bool:
         """True when an account uses this inbox in another spelling (dots or +tags)."""
         from signup_guard import same_inbox

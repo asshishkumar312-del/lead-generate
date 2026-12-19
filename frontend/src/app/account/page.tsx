@@ -198,7 +198,7 @@ export default function AccountPage() {
               </div>
             </div>
 
-            <RecoveryKeyCard user={user} onUser={setUser} />
+            {user.has_password === false ? null : <RecoveryKeyCard user={user} onUser={setUser} />}
 
             {/* BUY CREDITS */}
             <div className="paper-card rounded-2xl p-6">
